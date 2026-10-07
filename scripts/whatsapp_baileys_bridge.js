@@ -191,6 +191,9 @@ async function startSock() {
       }
     }
 
+    const senderName = msg.pushName || fromJid.split('@')[0];
+    console.log(`[Baileys Bridge] Incoming WhatsApp message from ${senderName} (${fromJid}): "${body}"`);
+
     try {
       // 1. Send typing indicator
       await sock.sendPresenceUpdate('composing', fromJid);
