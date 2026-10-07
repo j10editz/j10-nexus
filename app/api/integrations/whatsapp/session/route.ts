@@ -44,6 +44,7 @@ export async function POST() {
     const configId =
       process.env.NEXT_PUBLIC_META_WHATSAPP_CONFIG_ID?.trim() ||
       process.env.META_WHATSAPP_CONFIG_ID?.trim() ||
+      process.env.WhatsApp_Embedded_Signup_Configuration_ID?.trim() ||
       "";
 
     if (!appId || !configId) {

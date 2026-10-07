@@ -252,9 +252,26 @@ export default function UnifiedInboxPage() {
     };
   }, [isLivePersisted, fetchThreadMessages, loadThreads]);
 
+  const filteredThreads = useMemo(() => {
+    let result = filterInboxThreads(threads, {
+      channel: channelFilter,
+      stage: stageFilter,
+      search: searchQuery,
+      priorityOnly,
+    });
+    if (slaFilter === "breached") {
+      result = result.filter((t) => t.slaStatus === "breached");
+    } else if (slaFilter === "warning") {
+      result = result.filter((t) => t.slaStatus === "warning");
+    }
+    return result;
+  }, [threads, channelFilter, stageFilter, searchQuery, priorityOnly, slaFilter]);
+
   const activeThread = useMemo(() => {
-    return threads.find((t) => t.id === selectedThreadId) || threads[0] || null;
-  }, [threads, selectedThreadId]);
+    if (filteredThreads.length === 0) return null;
+    const match = filteredThreads.find((t) => t.id === selectedThreadId);
+    return match || filteredThreads[0] || null;
+  }, [filteredThreads, selectedThreadId]);
 
   // Auto-scroll to bottom of conversation whenever thread or messages update
   useEffect(() => {
@@ -292,21 +309,6 @@ export default function UnifiedInboxPage() {
       console.error("Failed to toggle AI bot status:", err);
     }
   };
-
-  const filteredThreads = useMemo(() => {
-    let result = filterInboxThreads(threads, {
-      channel: channelFilter,
-      stage: stageFilter,
-      search: searchQuery,
-      priorityOnly,
-    });
-    if (slaFilter === "breached") {
-      result = result.filter((t) => t.slaStatus === "breached");
-    } else if (slaFilter === "warning") {
-      result = result.filter((t) => t.slaStatus === "warning");
-    }
-    return result;
-  }, [threads, channelFilter, stageFilter, searchQuery, priorityOnly, slaFilter]);
 
   const totalUnread = useMemo(() => {
     return threads.reduce((sum, t) => sum + t.unreadCount, 0);
@@ -892,7 +894,11 @@ export default function UnifiedInboxPage() {
                 <div className="flex items-center gap-2">
                   {activeThread.channel === "telegram" ? (
                     <a
-                      href={activeThread.contactIdentifier.startsWith("@") ? `https://t.me/${activeThread.contactIdentifier.slice(1)}` : "https://t.me/"}
+                      href={
+                        activeThread.contactIdentifier.startsWith("@")
+                          ? `https://t.me/${activeThread.contactIdentifier.slice(1)}`
+                          : "https://t.me/j10_nexus_leads_bot"
+                      }
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex h-7 items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 text-[11px] font-medium text-sky-400 transition hover:bg-sky-500/20"
@@ -1151,8 +1157,14 @@ export default function UnifiedInboxPage() {
               </div>
             </>
           ) : (
-            <div className="flex flex-1 items-center justify-center text-xs text-white/40">
-              Select a conversation to begin dispatch.
+            <div className="flex flex-1 flex-col items-center justify-center p-8 text-center text-xs text-white/40">
+              <InboxIcon className="w-10 h-10 mb-3 opacity-40 text-zinc-500" />
+              <p className="font-semibold text-sm text-zinc-300">No conversation selected</p>
+              <p className="mt-1 text-zinc-500 max-w-xs">
+                {channelFilter === "all"
+                  ? "Select a conversation from the left to view messages and dispatch replies."
+                  : `There are currently no active conversations in the ${CHANNEL_METADATA[channelFilter]?.label || channelFilter} channel.`}
+              </p>
             </div>
           )}
         </div>
@@ -1480,7 +1492,15 @@ export default function UnifiedInboxPage() {
                 </Link>
               </div>
             </div>
-          ) : null}
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center p-6 text-center text-xs text-white/30">
+              <Users className="w-8 h-8 mb-2 opacity-30 text-zinc-500" />
+              <p className="font-medium text-zinc-400">No Contact Selected</p>
+              <p className="mt-1 text-[11px] text-zinc-500 max-w-[200px]">
+                Customer details, deal stage, and instant billing will appear here when a conversation is open.
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>

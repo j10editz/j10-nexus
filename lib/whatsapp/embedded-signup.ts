@@ -997,9 +997,10 @@ export async function getWhatsAppConnectionStatus(
     credentialState === "expired" ||
     credentialState === "revoked" ||
     credentialState === "reconnect_required";
+  const isQrBridge = cfg.transport === "qr_bridge";
   const isConnected =
     integration.status === "connected" &&
-    Boolean(cfg.webhook_subscribed) &&
+    (isQrBridge || Boolean(cfg.webhook_subscribed)) &&
     !credentialBlocksUse;
 
   return {

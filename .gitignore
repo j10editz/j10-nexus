@@ -49,3 +49,6 @@ supabase/.temp/
 
 # locally generated, schema-only legacy-adoption evidence
 /.j10-adoption/
+
+# baileys WhatsApp Web multi-device session credentials
+baileys_auth_info/

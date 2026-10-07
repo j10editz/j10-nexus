@@ -1312,8 +1312,13 @@ export default function ConnectionsDashboardPage() {
 
       {/* WhatsApp transport selection and connection modal */}
       {showWhatsAppModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md">
-          <div className="w-full max-w-lg rounded-2xl border border-white/[0.12] bg-[#0E0F14] p-6 shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowWhatsAppModal(false);
+          }}
+        >
+          <div className="relative w-full max-w-lg rounded-2xl border border-white/[0.12] bg-[#0E0F14] p-6 shadow-2xl">
             <WhatsAppConnectionChoice
               onMetaSuccess={() => {
                 setShowWhatsAppModal(false);
