@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
+import { resolveWebhookConnection } from "@/lib/integrations/webhooks/resolve-connection";
 import { dispatchShopifyOrderEvent } from "@/lib/omnichannel/dispatcher";
 import {
   hmacSha256Base64,
@@ -24,18 +25,21 @@ export async function POST(request: Request) {
       process.env.SHOPIFY_API_SECRET?.trim() ||
       "";
 
-    // Enforce HMAC-SHA256 Base64 check when secret is configured
-    if (webhookSecret && hmacHeader) {
-      const calculatedHmac = hmacSha256Base64(webhookSecret, rawBody);
-      if (!safeStringEqual(hmacHeader, calculatedHmac)) {
-        return NextResponse.json(
-          { success: false, error: "Invalid Shopify webhook HMAC signature." },
-          { status: 401 }
-        );
-      }
+    if (!webhookSecret) {
+      return NextResponse.json(
+        { success: false, error: "Shopify webhook secret is not configured." },
+        { status: 503 }
+      );
     }
 
-    let payload: Record<string, any>;
+    if (!safeStringEqual(hmacHeader, hmacSha256Base64(webhookSecret, rawBody))) {
+      return NextResponse.json(
+        { success: false, error: "Invalid Shopify webhook HMAC signature." },
+        { status: 401 }
+      );
+    }
+
+    let payload;
     try {
       payload = JSON.parse(rawBody);
     } catch {
@@ -56,20 +60,17 @@ export async function POST(request: Request) {
 
     const supabase = createWebhookServiceClient();
 
-    // Resolve workspace by connected Shopify integration
-    const { data: integ } = await supabase
-      .from("integrations")
-      .select("id, workspace_id")
-      .eq("provider", "shopify")
-      .eq("status", "connected")
-      .limit(1)
-      .maybeSingle();
-
-    const workspaceId = integ?.workspace_id || "00000000-0000-0000-0000-000000000001";
+    const connection = await resolveWebhookConnection(supabase, "shopify", shopDomain.trim().toLowerCase());
+    if (!connection) {
+      return NextResponse.json(
+        { success: false, error: "Unknown Shopify store." },
+        { status: 404 }
+      );
+    }
 
     const result = await dispatchShopifyOrderEvent(supabase, {
-      workspaceId,
-      integrationId: integ?.id,
+      workspaceId: connection.workspace_id,
+      integrationId: connection.id,
       topic,
       orderId,
       checkoutId,

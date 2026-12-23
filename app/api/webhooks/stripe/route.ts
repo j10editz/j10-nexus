@@ -12,31 +12,23 @@ export async function POST(request: Request) {
     const signature = request.headers.get("stripe-signature");
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
 
-    if (webhookSecret) {
-      const verification = verifyStripeWebhookSignature({
-        rawBody,
-        signatureHeader: signature,
-        secret: webhookSecret,
-      });
+    if (!webhookSecret) {
+      return NextResponse.json(
+        { error: "STRIPE_WEBHOOK_SECRET is not configured." },
+        { status: 500 }
+      );
+    }
 
-      if (!verification.valid) {
-        return NextResponse.json(
-          { error: verification.error || "Invalid Stripe signature." },
-          { status: 400 }
-        );
-      }
-    } else {
-      const isDev =
-        process.env.NODE_ENV !== "production" ||
-        process.env.J10_AI_MODE === "development";
-      if (!isDev) {
-        return NextResponse.json(
-          { error: "STRIPE_WEBHOOK_SECRET is not configured." },
-          { status: 500 }
-        );
-      }
-      console.warn(
-        "Stripe webhook invoked without STRIPE_WEBHOOK_SECRET in development/test mode."
+    const verification = verifyStripeWebhookSignature({
+      rawBody,
+      signatureHeader: signature,
+      secret: webhookSecret,
+    });
+
+    if (!verification.valid) {
+      return NextResponse.json(
+        { error: verification.error || "Invalid Stripe signature." },
+        { status: 400 }
       );
     }
 
