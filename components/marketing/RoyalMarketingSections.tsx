@@ -8,7 +8,7 @@ import MascotPortal from "./MascotPortal";
 import s from "./royal-marketing.module.css";
 
 const stages=[
-  {name:"Lead captured",summary:"A new inquiry arrives from your website, ad, call or form.",outcome:"The opportunity is saved instantly, with its source and contact details."},
+  {name:"Lead captured",summary:"A new inquiry arrives from your website, ad, message or form.",outcome:"The opportunity is saved instantly, with its source and contact details."},
   {name:"J10 answers",summary:"J10 responds using the business information and rules you approved.",outcome:"The customer receives a fast, consistent answer without waiting on your team."},
   {name:"Lead qualified",summary:"The AI operator asks the right questions to understand intent and fit.",outcome:"High-value opportunities are identified and ready for action."},
   {name:"Appointment booked",summary:"Qualified customers choose a real available time.",outcome:"The appointment enters your connected booking flow automatically."},

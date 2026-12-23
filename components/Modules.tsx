@@ -56,7 +56,6 @@ const modules: Module[] = [
       "AI Research Assistant",
       "AI Project Manager",
       "AI Executive Assistant",
-      "AI Voice & Phone Agents",
     ],
   },
   {
@@ -306,7 +305,6 @@ const modules: Module[] = [
       "Sell Workflows",
       "Sell AI Employees",
       "Sell Websites",
-      "Sell Voice Agents",
       "Sell Integrations",
       "Sell Designs",
       "Sell Plugins",

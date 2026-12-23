@@ -20,7 +20,7 @@ import { ALL_42_INTEGRATIONS, type IntegrationDrawerData } from "@/lib/integrati
 const CATEGORIES = [
   "All",
   "Messaging",
-  "Voice & SMS",
+  "SMS",
   "Email",
   "Scheduling",
   "Payments",

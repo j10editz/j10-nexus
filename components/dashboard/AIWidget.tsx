@@ -87,10 +87,10 @@ const suggestions = [
       "Build an autonomous revenue workflow to qualify customer inquiries and sync deal details to CRM.",
   },
   {
-    label: "Missed-Call Recovery",
+    label: "Lead Recovery",
     icon: MessageSquare,
     prompt:
-      "Configure instant text-back recovery for missed phone calls and abandoned customer chats.",
+      "Configure follow-up for abandoned customer chats.",
   },
   {
     label: "Collect Deposits & Payments",

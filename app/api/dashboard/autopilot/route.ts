@@ -71,6 +71,12 @@ export async function GET() {
         revenue24h,
         activePipelineValue,
         aiTasksCompleted24h: aiTasks24h,
+        // No live source yet: never return the sample values.
+        projectedMrr: 0,
+        pipelineAtRisk: 0,
+        staleLeadsCount: 0,
+        aiAttributedRevenue: 0,
+        autonomousActions: [],
         isSimulated: !hasData,
       },
     });

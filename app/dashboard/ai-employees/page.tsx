@@ -173,57 +173,6 @@ function mapEmployee(
   };
 }
 
-const DEFAULT_SPECIALISTS: Employee[] = [
-  {
-    id: "ai-emp-1",
-    name: "J10 Receptionist",
-    role: "Inbound Welcome & Appointment Booking",
-    department: "Customer Support",
-    status: "Running",
-    tasksCompleted: 1420,
-    revenueGenerated: 34500,
-    lastActive: "Just now",
-    avatar: "JR",
-    model: "GPT-4o",
-  },
-  {
-    id: "ai-emp-2",
-    name: "J10 Revenue Agent",
-    role: "Lead Qualification & Deal Closer",
-    department: "Sales",
-    status: "Running",
-    tasksCompleted: 980,
-    revenueGenerated: 86400,
-    lastActive: "Just now",
-    avatar: "RA",
-    model: "GPT-4o",
-  },
-  {
-    id: "ai-emp-3",
-    name: "J10 Support Agent",
-    role: "24/7 Omnichannel Customer Resolution",
-    department: "Customer Support",
-    status: "Running",
-    tasksCompleted: 4210,
-    revenueGenerated: 21800,
-    lastActive: "Just now",
-    avatar: "SA",
-    model: "GPT-4o",
-  },
-  {
-    id: "ai-emp-4",
-    name: "J10 Recovery Agent",
-    role: "Missed-Call & Abandoned Lead Recovery",
-    department: "Operations",
-    status: "Running",
-    tasksCompleted: 615,
-    revenueGenerated: 49200,
-    lastActive: "4m ago",
-    avatar: "RC",
-    model: "GPT-4o",
-  },
-];
-
 export default function AIEmployeesPage() {
   const [supabase] =
     useState(() =>

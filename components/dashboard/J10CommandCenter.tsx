@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import J10ThinkingState from "@/components/dashboard/J10ThinkingState";
-import { DEMO_REVENUE_DASHBOARD_DATA } from "@/lib/dashboard/demo-fixture";
 import type { RevenueCommandDashboardData } from "@/types/revenue-dashboard";
 
 type Props = {
@@ -20,21 +19,11 @@ const money = new Intl.NumberFormat("en-US", {
 });
 
 export default function J10CommandCenter({ userName, initialWorkspaceName }: Props) {
-  const [data, setData] = useState<RevenueCommandDashboardData>(DEMO_REVENUE_DASHBOARD_DATA);
-  const [live, setLive] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState<RevenueCommandDashboardData | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!live) {
-      setData(DEMO_REVENUE_DASHBOARD_DATA);
-      setError("");
-      return;
-    }
-
     const controller = new AbortController();
-    setLoading(true);
-    setError("");
     fetch("/api/dashboard/revenue-command", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Live workspace is unavailable");
@@ -44,10 +33,17 @@ export default function J10CommandCenter({ userName, initialWorkspaceName }: Pro
       })
       .catch((reason) => {
         if (reason?.name !== "AbortError") setError(reason?.message || "Live workspace is unavailable");
-      })
-      .finally(() => setLoading(false));
+      });
     return () => controller.abort();
-  }, [live]);
+  }, []);
+
+  if (!data) {
+    return (
+      <div className="j10-command-page">
+        {error ? <div className="j10-command-notice">{error}.</div> : <J10ThinkingState label="J10 is reading your workspace" />}
+      </div>
+    );
+  }
 
   const firstName = userName.trim().split(" ")[0] || "there";
   const appointments = [...data.appointments.today, ...data.appointments.upcoming].slice(0, 3);
@@ -63,8 +59,6 @@ export default function J10CommandCenter({ userName, initialWorkspaceName }: Pro
 
   return (
     <div className="j10-command-page">
-      {loading && <div className="j10-thinking-overlay"><J10ThinkingState label="J10 is reading your workspace" /></div>}
-
       <section className="j10-command-heading">
         <div>
           <p className="j10-command-eyebrow">Command Center</p>
@@ -73,14 +67,8 @@ export default function J10CommandCenter({ userName, initialWorkspaceName }: Pro
         </div>
         <div className="j10-command-controls">
           <span className="j10-operator-status"><i /> J10 Operator active</span>
-          <div className="j10-mode-switch" aria-label="Dashboard data">
-            <button className={!live ? "active" : ""} onClick={() => setLive(false)}>Sample</button>
-            <button className={live ? "active" : ""} onClick={() => setLive(true)}>Live</button>
-          </div>
         </div>
       </section>
-
-      {error && <div className="j10-command-notice">{error}. Showing the last available workspace data.</div>}
 
       <section className="j10-metric-grid" aria-label="Business snapshot">
         {metrics.map((metric, index) => (

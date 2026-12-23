@@ -45,7 +45,7 @@ export default function BookingPage() {
         <div><span>Today</span><strong>4</strong><small>3 confirmed</small></div>
         <div><span>This week</span><strong>12</strong><small>84% capacity</small></div>
         <div><span>Booking rate</span><strong>30.8%</strong><small>+4.2% this month</small></div>
-        <div><span>Needs attention</span><strong>3</strong><small>2 deposits pending</small></div>
+        <div><span>Needs attention</span><strong>3</strong><small>Pending bookings</small></div>
       </section>
 
       <div className="j10-booking-toolbar">
@@ -75,7 +75,6 @@ export default function BookingPage() {
             <div><dt><CalendarDays size={16} /> Date & time</dt><dd>Wed, Apr 23<br /><span>{selected.time} (1 hour)</span></dd></div>
             <div><dt><MapPin size={16} /> Service</dt><dd>{selected.service}<br /><span>3 bedrooms · Standard</span></dd></div>
             <div><dt><UserRound size={16} /> Assigned to</dt><dd>Jessica Martin<br /><span>Cleaning Specialist</span></dd></div>
-            <div className="gold"><dt>Deposit</dt><dd>$50 <em>Pending</em></dd></div>
             <div><dt><Bell size={16} /> Reminders</dt><dd><span>24 hours before · Scheduled</span><br /><span>2 hours before · Scheduled</span></dd></div>
           </dl>
           <div className="j10-detail-actions"><button onClick={() => confirm("Deposit request prepared.")}>Request deposit</button><button onClick={() => confirm("Reminder sent.")}>Send reminder</button></div>
