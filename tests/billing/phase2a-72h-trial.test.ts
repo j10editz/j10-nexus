@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, afterEach, vi } from "vitest";
 
 import {
   getTrialRuntimeStatus,
@@ -19,11 +19,13 @@ import { TrialDashboardBanner } from "../../components/trial/TrialDashboardBanne
 const root = process.cwd();
 
 describe("Phase 2A — Canonical 72-Hour Trial Experience Hardening", () => {
+  afterEach(() => vi.useRealTimers());
+
   describe("1. Accurate Activation Copy & 14-Day Eradication", () => {
     const canonicalActivationCopy = "Your 72-hour free trial starts after you complete and approve Outcome Onboarding.";
 
-    it("ensures LaunchHome.tsx uses exact activation copy and zero 14-day copy", () => {
-      const home = readFileSync(resolve(root, "components/marketing/LaunchHome.tsx"), "utf8");
+    it("ensures RoyalHero.tsx uses exact activation copy and zero 14-day copy", () => {
+      const home = readFileSync(resolve(root, "components/marketing/RoyalHero.tsx"), "utf8");
       expect(home).toContain("Start Free 72-Hour Trial");
       expect(home).toContain(canonicalActivationCopy);
       expect(home).not.toMatch(/14-day\s+free\s+trial/i);
@@ -67,7 +69,7 @@ describe("Phase 2A — Canonical 72-Hour Trial Experience Hardening", () => {
     });
 
     it("never claims the trial begins immediately upon empty workspace creation", () => {
-      const home = readFileSync(resolve(root, "components/marketing/LaunchHome.tsx"), "utf8");
+      const home = readFileSync(resolve(root, "components/marketing/RoyalHero.tsx"), "utf8");
       const onboarding = readFileSync(resolve(root, "app/onboarding/page.tsx"), "utf8");
       expect(home).not.toMatch(/trial begins immediately upon creating a workspace/i);
       expect(home).not.toMatch(/trial starts immediately when you create a workspace/i);
@@ -217,6 +219,7 @@ describe("Phase 2A — Canonical 72-Hour Trial Experience Hardening", () => {
 
     // State 4: active paid subscription with an old/expired trial_ends_at
     it("State 4: active paid subscription with old/expired trial_ends_at is never locked and AI execution allowed", async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T12:00:00.000Z") });
       const serverNow = new Date("2026-10-01T12:00:00.000Z");
       const oldTrialEndsAt = "2026-05-01T12:00:00.000Z"; // Ended months ago
 
@@ -268,6 +271,7 @@ describe("Phase 2A — Canonical 72-Hour Trial Experience Hardening", () => {
 
     // State 5: paid cancellation scheduled at period end
     it("State 5: paid cancellation scheduled at period end remains fully accessible until period end", async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T12:00:00.000Z") });
       const serverNow = new Date("2026-10-01T12:00:00.000Z");
       const futurePeriodEnd = "2026-10-25T12:00:00.000Z";
 

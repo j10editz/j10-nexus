@@ -102,22 +102,24 @@ export default async function StatusPage() {
   const latency = dbComponent?.latencyMs ?? 0;
 
   return (
-    <main className="j10-canvas min-h-screen text-white">
+    <main className="min-h-screen bg-[#03030a] text-white">
       <Navbar />
 
-      <section className="mx-auto max-w-5xl px-5 py-16 sm:py-24 lg:px-8">
-        {/* Header Telemetry Card */}
-        <div className="j10-surface rounded-2xl p-6 sm:p-8 border border-white/[0.08] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Activity className="w-4 h-4 text-cyan-300" aria-hidden="true" />
-              <span className="text-xs font-bold uppercase tracking-wider text-cyan-300">
-                Live System Telemetry
-              </span>
-            </div>
-            <h1 className="text-2xl font-extrabold text-white">
-              Operational Health Overview
-            </h1>
+      <section className="relative overflow-hidden">
+        <div className="pointer-events-none absolute left-1/2 top-0 h-80 w-[48rem] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(105,42,221,0.2),transparent_70%)] blur-3xl" />
+        <div className="relative mx-auto max-w-5xl px-5 py-16 sm:py-24 lg:px-8">
+          {/* Header Telemetry Card */}
+          <div className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <Activity className="w-4 h-4 text-[#efc76b]" aria-hidden="true" />
+                <span className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-[#efc76b]">
+                  Live System Telemetry
+                </span>
+              </div>
+              <h1 className="text-2xl font-extrabold text-white sm:text-3xl">
+                Operational Health <span className="text-[#ad71ff]">Overview</span>
+              </h1>
             <p className="mt-1 text-xs text-[#8d96a8]">
               Evidence-based status of 6 core infrastructure, automation, and
               gateway connectors.
@@ -149,7 +151,7 @@ export default async function StatusPage() {
         </div>
 
         {/* 6 Monitored Components Table / Grid */}
-        <div className="mt-8 rounded-2xl border border-white/[0.08] bg-[#0b1020] overflow-hidden">
+        <div className="mt-8 rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 overflow-hidden">
           <div className="px-6 py-4 border-b border-white/[0.08] bg-white/[0.02] flex items-center justify-between">
             <h2 className="text-xs font-bold uppercase tracking-wider text-white/80">
               Monitored Service Components ({health.components.length})
@@ -175,7 +177,7 @@ export default async function StatusPage() {
                       {svc.category}
                     </span>
                     {typeof svc.latencyMs === "number" && (
-                      <span className="text-[10px] font-mono text-cyan-400/80 bg-cyan-950/30 px-1.5 py-0.5 rounded border border-cyan-800/30">
+                      <span className="text-[10px] font-mono text-[#efc76b] bg-[#161021] px-1.5 py-0.5 rounded border border-[#efc76b]/30">
                         {svc.latencyMs}ms
                       </span>
                     )}
@@ -195,7 +197,7 @@ export default async function StatusPage() {
         </div>
 
         {/* Informational Guidance Notice */}
-        <div className="mt-6 rounded-xl bg-white/[0.02] border border-white/[0.06] p-4 text-xs text-[#8d96a8] space-y-1.5">
+        <div className="mt-6 rounded-2xl bg-[#0e0b1a]/60 border border-[#8a65c6]/20 p-4 text-xs text-[#aaa4ba] space-y-1.5">
           <p className="font-semibold text-white/90">
             Telemetry &amp; Status Governance
           </p>
@@ -211,6 +213,7 @@ export default async function StatusPage() {
             <strong className="text-slate-300">Unknown</strong> when credentials
             are not provisioned in the current environment.
           </p>
+        </div>
         </div>
       </section>
 

@@ -1,6 +1,7 @@
-import { ArrowUpRight, CalendarCheck, Inbox, Sparkles } from "lucide-react";
+import { ArrowUpRight, CalendarCheck, Inbox, MessageCircle } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import ScrollReveal from "@/components/marketing/ScrollReveal";
 
 const columns = [
   { title: "Platform", links: [["Product Overview", "/#product"], ["AI Receptionist", "/#services"], ["Integrations", "/integrations"], ["Unified Inbox", "/#j10-products"], ["Automations", "/#j10-workflow"], ["Pricing", "/pricing"]] },
@@ -9,7 +10,7 @@ const columns = [
 ] as const;
 
 const outcomes = [
-  { label: "Answer every lead", icon: Sparkles },
+  { label: "Answer every lead", icon: MessageCircle },
   { label: "Keep conversations together", icon: Inbox },
   { label: "Book without the back-and-forth", icon: CalendarCheck },
 ] as const;
@@ -54,6 +55,7 @@ export default function Footer() {
           <span>AI Revenue &amp; Operations System</span>
         </div>
       </div>
+      <ScrollReveal />
     </footer>
   );
 }

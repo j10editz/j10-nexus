@@ -2,37 +2,39 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Sparkles, Building2, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { PUBLIC_PLANS, type PlanDefinition } from "@/lib/billing/plans";
 
 export default function Pricing() {
   const [interval, setInterval] = useState<"month" | "year">("month");
 
   return (
-    <div className="relative mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8">
+    <div className="relative mx-auto max-w-[1280px] px-5 lg:px-8">
       {/* Header */}
       <div className="mx-auto max-w-3xl text-center">
-        <p className="text-xs font-bold uppercase tracking-[0.25em] text-cyan-300">
-          J10 Commercial Plans
+        <p className="text-[11px] font-extrabold uppercase tracking-[0.25em] text-[#efc76b]">
+          Simple, Transparent Pricing
         </p>
-        <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-white sm:text-6xl">
-          Operating capacity built for your business.
+        <h1 className="mt-3 text-4xl font-extrabold tracking-[-0.04em] text-white sm:text-6xl">
+          Operating capacity built{" "}
+          <span className="text-[#ad71ff]">for your business.</span>
         </h1>
-        <p className="mt-5 text-base leading-7 text-[#a9b1c0] sm:text-lg">
-          Every plan connects the same unified J10 revenue workflow. Scale your message volume and AI agent capacity as your customer demand grows.
+        <p className="mt-5 text-base leading-7 text-[#aaa4ba] sm:text-lg">
+          Every plan connects the same unified J10 revenue workflow. Start with what you need and scale your message volume and AI operator capacity as demand grows.
         </p>
 
         {/* Monthly / Annual Toggle */}
-        <div className="mt-10 flex items-center justify-center">
-          <div className="inline-flex items-center rounded-full border border-white/[0.12] bg-white/[0.04] p-1 backdrop-blur-md">
+        <div className="mt-10 flex items-center justify-center" role="group" aria-label="Billing frequency">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#9674dc]/35 bg-[#121027] p-1.5">
             <button
               type="button"
               id="billing-interval-monthly"
+              aria-pressed={interval === "month"}
               onClick={() => setInterval("month")}
-              className={`rounded-full px-5 py-2 text-xs font-semibold transition-all duration-200 ${
+              className={`cursor-pointer rounded-full px-5 py-2 text-xs font-semibold transition-all duration-200 ${
                 interval === "month"
-                  ? "bg-cyan-500 text-black shadow-md shadow-cyan-500/20"
-                  : "text-[#a9b1c0] hover:text-white"
+                  ? "border border-[#aa7aff] bg-[#5922e8] text-white shadow-[0_0_22px_rgba(114,62,229,0.46)]"
+                  : "text-[#d6cde6] hover:text-white"
               }`}
             >
               Monthly Billing
@@ -40,15 +42,16 @@ export default function Pricing() {
             <button
               type="button"
               id="billing-interval-annual"
+              aria-pressed={interval === "year"}
               onClick={() => setInterval("year")}
-              className={`flex items-center gap-2 rounded-full px-5 py-2 text-xs font-semibold transition-all duration-200 ${
+              className={`flex cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-xs font-semibold transition-all duration-200 ${
                 interval === "year"
-                  ? "bg-cyan-500 text-black shadow-md shadow-cyan-500/20"
-                  : "text-[#a9b1c0] hover:text-white"
+                  ? "border border-[#aa7aff] bg-[#5922e8] text-white shadow-[0_0_22px_rgba(114,62,229,0.46)]"
+                  : "text-[#d6cde6] hover:text-white"
               }`}
             >
               <span>Annual Billing</span>
-              <span className="rounded-full bg-cyan-400/20 px-2 py-0.5 text-[10px] font-bold text-cyan-200 border border-cyan-400/30">
+              <span className="rounded-full border border-[#efc76b]/35 bg-[#efc76b]/15 px-2 py-0.5 text-[10px] font-bold text-[#f1cb70]">
                 2 Months Free
               </span>
             </button>
@@ -57,23 +60,20 @@ export default function Pricing() {
       </div>
 
       {/* Pricing Grid */}
-      <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {PUBLIC_PLANS.map((plan: PlanDefinition) => {
           const isPopular = plan.popular;
           const isEnterprise = plan.quoteOnly || plan.id === "enterprise";
 
-          // Calculate displayed price
           let displayAmount = plan.price;
-          let subText = "/month";
+          const subText = "/mo";
           let billingNote = "Billed monthly";
 
           if (isEnterprise) {
             displayAmount = plan.price;
-            subText = "/month";
             billingNote = "Starting from $199 · Custom quote";
           } else if (interval === "year" && plan.annualPrice) {
             displayAmount = Math.round(plan.annualPrice / 12);
-            subText = "/month";
             billingNote = `$${plan.annualPrice} billed annually (10x monthly)`;
           }
 
@@ -81,38 +81,27 @@ export default function Pricing() {
             <article
               key={plan.id}
               id={`pricing-card-${plan.id}`}
-              className={`relative flex flex-col justify-between overflow-hidden rounded-[24px] p-6 sm:p-7 transition-all duration-300 ${
+              className={`relative flex flex-col justify-between rounded-[21px] p-6 sm:p-7 transition-all duration-300 ${
                 isPopular
-                  ? "j10-surface-glow border-cyan-400/50 shadow-[0_20px_60px_rgba(47,107,255,0.25)] bg-[#0d1629]/90"
-                  : "j10-surface border-white/[0.09] bg-[#090e1c]/80 hover:border-white/[0.18]"
+                  ? "border border-[#a66fff] bg-[#0e0a1b]/90 shadow-[0_0_45px_rgba(119,48,215,0.22)]"
+                  : "border border-[#74569e]/45 bg-[#0e0a1b]/75 hover:border-[#b27aff]/60"
               }`}
             >
-              {/* Popular Hero Badge */}
               {isPopular && (
-                <>
-                  <div className="absolute inset-x-0 top-0 h-1.5 j10-gradient" />
-                  <div className="mb-4 flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400/15 border border-cyan-400/30 px-3 py-1 text-[10px] font-bold text-cyan-200">
-                      <Sparkles size={12} className="text-cyan-300" />
-                      MOST POPULAR HERO PLAN
-                    </span>
-                  </div>
-                </>
+                <span className="absolute -top-3 right-5 inline-flex items-center rounded-full bg-[#7130ea] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-md">
+                  Most Popular
+                </span>
               )}
 
-              {/* Quote Only Badge */}
               {isEnterprise && (
-                <div className="mb-4 flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-500/15 border border-purple-500/30 px-3 py-1 text-[10px] font-bold text-purple-200">
-                    <Building2 size={12} className="text-purple-300" />
-                    QUOTE-BASED CUSTOM SLA
-                  </span>
-                </div>
+                <span className="absolute -top-3 right-5 inline-flex items-center rounded-full border border-[#efc76b]/45 bg-[#161021] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#efc76b]">
+                  Custom SLA
+                </span>
               )}
 
               <div>
-                <h2 className="text-2xl font-bold text-white tracking-tight">{plan.name}</h2>
-                <p className="mt-2 text-xs leading-5 text-[#8d96a8] min-h-[40px]">
+                <h2 className="text-2xl font-bold tracking-tight text-white">{plan.name}</h2>
+                <p className="mt-2 min-h-[44px] text-xs leading-5 text-[#aaa1ba]">
                   {plan.description}
                 </p>
 
@@ -120,12 +109,12 @@ export default function Pricing() {
                 <div className="mt-5 border-y border-white/[0.08] py-4">
                   <div className="flex items-baseline gap-1">
                     {isEnterprise && (
-                      <span className="text-xs font-semibold uppercase text-purple-300 mr-1">From</span>
+                      <span className="mr-1 text-xs font-semibold uppercase text-[#efc76b]">From</span>
                     )}
                     <span className="text-4xl font-extrabold text-white">${displayAmount}</span>
-                    <span className="text-xs font-medium text-[#8d96a8]">{subText}</span>
+                    <span className="text-xs font-medium text-[#aaa1b7]">{subText}</span>
                   </div>
-                  <p className="mt-1 text-[11px] font-medium text-cyan-300/80">
+                  <p className="mt-1 text-[11px] font-medium text-[#efc76b]">
                     {billingNote}
                   </p>
                   <p className="mt-2 text-xs font-semibold text-white/90">
@@ -135,13 +124,13 @@ export default function Pricing() {
 
                 {/* Capabilities */}
                 <div className="mt-5">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-white/60 mb-2.5">
-                    Included Capabilities:
+                  <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-[#9c94aa]">
+                    Included Capabilities
                   </p>
-                  <ul className="space-y-2.5 text-xs leading-5 text-[#cbd3e3]">
+                  <ul className="space-y-2.5 text-xs leading-5 text-[#ded8e7]">
                     {plan.features.map((feature: string) => (
                       <li key={feature} className="flex items-start gap-2">
-                        <Check size={14} className="mt-0.5 shrink-0 text-cyan-300" />
+                        <Check size={15} className="mt-0.5 shrink-0 text-[#efc76b]" />
                         <span>{feature}</span>
                       </li>
                     ))}
@@ -150,32 +139,32 @@ export default function Pricing() {
               </div>
 
               {/* CTA Action */}
-              <div className="mt-8 pt-4 border-t border-white/[0.06]">
+              <div className="mt-8 border-t border-white/[0.08] pt-4">
                 {isEnterprise ? (
                   <Link
-                    href="mailto:sales@j10nexus.com?subject=J10%20NEXUS%20Enterprise%20Inquiry"
+                    href="/contact?topic=enterprise"
                     id={`cta-${plan.id}`}
-                    className="block w-full rounded-xl py-3 text-center text-xs font-semibold transition-all border border-purple-400/40 bg-purple-500/10 text-purple-200 hover:bg-purple-500/20 hover:border-purple-400/60"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#efc76b]/55 bg-[#161021] py-3 text-xs font-bold text-[#efc76b] transition hover:bg-[#efc76b]/10"
                   >
-                    Contact Sales
+                    Contact Sales <ArrowRight size={14} />
                   </Link>
                 ) : (
                   <Link
                     href={`/login?intent=signup&plan=${plan.id}&interval=${interval}&trial=1`}
                     id={`cta-${plan.id}`}
-                    className={`block w-full rounded-xl py-3 text-center text-xs font-semibold transition-all ${
+                    className={`inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-bold transition ${
                       isPopular
-                        ? "j10-gradient text-white shadow-[0_12px_28px_rgba(47,107,255,0.3)] hover:brightness-110"
-                        : "border border-white/[0.15] bg-white/[0.04] text-white hover:bg-white/[0.08]"
+                        ? "border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] text-white shadow-[0_0_25px_rgba(100,49,187,0.3)] hover:brightness-110"
+                        : "border border-[#a676ff]/45 bg-[#161027] text-white hover:border-[#a676ff] hover:bg-[#21153b]"
                     }`}
                   >
-                    Start 72-Hour Free Trial
+                    Start 72-Hour Free Trial <ArrowRight size={14} />
                   </Link>
                 )}
-                <p className="mt-2 text-center text-[10px] text-[#6b768a]">
+                <p className="mt-2.5 text-center text-[10px] text-[#9c94aa]">
                   {isEnterprise
                     ? "Tailored SLA · Dedicated onboarding"
-                    : "Your 72-hour free trial starts after you complete and approve Outcome Onboarding."}
+                    : "72-hour free trial starts after Outcome Onboarding approval."}
                 </p>
               </div>
             </article>
@@ -183,13 +172,39 @@ export default function Pricing() {
         })}
       </div>
 
-      {/* Disclosures & Legal Notes */}
+      {/* Disclosures & Bottom CTA */}
       <div className="mx-auto mt-12 max-w-4xl space-y-3">
-        <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 text-center text-xs leading-relaxed text-[#8d96a8]">
+        <div className="rounded-2xl border border-[#8a65c6]/25 bg-[#0e0b1a]/75 p-4 text-center text-xs leading-relaxed text-[#aaa4ba]">
           <strong className="text-white">Provider Usage Disclosures:</strong> Third-party provider infrastructure fees (including Meta WhatsApp Cloud API conversation charges, AI model compute, and telephony carriers) are billed separately based on direct provider consumption.
         </div>
-        <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-center text-[11px] leading-relaxed text-[#758197]">
+        <div className="rounded-2xl border border-[#8a65c6]/20 bg-[#0e0b1a]/55 p-3 text-center text-[11px] leading-relaxed text-[#9c94aa]">
           Your 72-hour free trial starts after you complete and approve Outcome Onboarding. Enterprise tier requires a custom sales agreement. Subscriptions can be modified or canceled anytime directly in workspace billing settings.
+        </div>
+      </div>
+
+      <div className="mt-12 rounded-[24px] border border-[#8b5ce5]/50 bg-[radial-gradient(ellipse_at_center,rgba(65,24,122,0.7),rgba(8,6,23,0.8))] px-6 py-10 text-center">
+        <p className="text-[11px] font-extrabold uppercase tracking-[0.25em] text-[#efc76b]">
+          Guided Setup
+        </p>
+        <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+          Not sure which plan fits <span className="text-[#ad71ff]">your volume?</span>
+        </h2>
+        <p className="mx-auto mt-2 max-w-xl text-sm text-[#aaa4ba]">
+          Start with Growth free for 72 hours after Outcome Onboarding, or talk with our team for multi-location and custom capacity.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href={`/login?intent=signup&plan=growth&interval=${interval}&trial=1`}
+            className="inline-flex items-center gap-2 rounded-xl border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] px-5 py-3 text-xs font-bold text-white shadow-[0_0_25px_rgba(100,49,187,0.3)] transition hover:brightness-110"
+          >
+            Start Growth Trial <ArrowRight size={15} />
+          </Link>
+          <Link
+            href="/contact?topic=enterprise"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#b69455] bg-transparent px-5 py-3 text-xs font-bold text-white transition hover:bg-[#efc76b]/10"
+          >
+            Talk to Sales <ArrowRight size={15} />
+          </Link>
         </div>
       </div>
     </div>

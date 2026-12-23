@@ -104,12 +104,12 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="j10-canvas flex min-h-screen items-center justify-center px-4 py-12">
+    <main className="flex min-h-screen items-center justify-center bg-[#03030a] px-4 py-12 text-white">
       <div className="w-full max-w-md">
         {/* Brand Header */}
         <div className="mb-8 text-center flex flex-col items-center">
           <Link href="/" className="mb-4 inline-flex items-center gap-2.5">
-            <span className="j10-gradient flex h-11 w-11 items-center justify-center rounded-2xl p-2 shadow-[0_8px_24px_rgba(47,107,255,0.3)]">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#a676ff]/60 bg-[linear-gradient(115deg,#4111bb,#7d41f6)] p-2 shadow-[0_0_24px_rgba(100,49,187,0.35)]">
               <Image
                 src="/brand/j10-logo.png"
                 alt="J10 monogram"
@@ -121,7 +121,7 @@ export default function ResetPasswordPage() {
             </span>
           </Link>
 
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.25em] text-[#efc76b]">
             J10 NEXUS
           </p>
 
@@ -135,7 +135,7 @@ export default function ResetPasswordPage() {
         </div>
 
         {/* Card */}
-        <div className="j10-surface rounded-[26px] p-6 sm:p-8 border border-white/[0.1] shadow-2xl">
+        <div className="rounded-[26px] border border-[#8a65c6]/30 bg-[#0e0b1a]/90 p-6 sm:p-8 shadow-[0_24px_80px_rgba(24,7,69,0.45)]">
           {checkingSession ? (
             <div className="py-8 text-center text-xs text-[#8d96a8]">
               Verifying recovery authorization...
@@ -149,7 +149,7 @@ export default function ResetPasswordPage() {
               <div className="pt-2 flex flex-col gap-3">
                 <Link
                   href="/forgot-password"
-                  className="j10-gradient w-full rounded-xl py-3.5 text-xs font-semibold text-white shadow-[0_10px_24px_rgba(47,107,255,0.3)] transition hover:brightness-110 text-center block"
+                  className="block w-full rounded-xl border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] py-3.5 text-center text-xs font-bold text-white shadow-[0_0_24px_rgba(100,49,187,0.35)] transition hover:brightness-110"
                 >
                   Request New Reset Link
                 </Link>
@@ -170,7 +170,7 @@ export default function ResetPasswordPage() {
 
               <Link
                 href="/dashboard"
-                className="j10-gradient w-full rounded-xl py-3 text-xs font-semibold text-white block transition hover:brightness-110 text-center"
+                className="block w-full rounded-xl border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] py-3 text-center text-xs font-bold text-white transition hover:brightness-110"
               >
                 Go to Workspace Now
               </Link>
@@ -195,7 +195,7 @@ export default function ResetPasswordPage() {
                   minLength={8}
                   autoComplete="new-password"
                   disabled={loading}
-                  className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#5f697d] focus:border-cyan-400 focus:bg-white/[0.05] disabled:opacity-50"
+                  className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#5f697d] focus:border-[#ad71ff] focus:bg-white/[0.05] disabled:opacity-50"
                 />
               </div>
 
@@ -217,7 +217,7 @@ export default function ResetPasswordPage() {
                   minLength={8}
                   autoComplete="new-password"
                   disabled={loading}
-                  className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#5f697d] focus:border-cyan-400 focus:bg-white/[0.05] disabled:opacity-50"
+                  className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#5f697d] focus:border-[#ad71ff] focus:bg-white/[0.05] disabled:opacity-50"
                 />
               </div>
 
@@ -247,7 +247,7 @@ export default function ResetPasswordPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="j10-gradient w-full rounded-xl py-3.5 text-xs font-semibold text-white shadow-[0_10px_24px_rgba(47,107,255,0.3)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full cursor-pointer rounded-xl border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] py-3.5 text-xs font-bold text-white shadow-[0_0_24px_rgba(100,49,187,0.35)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading ? "Updating password..." : "Set New Password"}
               </button>

@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   Search,
-  Sparkles,
   ArrowRight,
   CheckCircle2,
   Lock,
@@ -55,7 +54,7 @@ export default function PublicIntegrationsCatalogPage() {
   }, [search, selectedCategory]);
 
   return (
-    <main className="j10-canvas min-h-screen text-white">
+    <main className="min-h-screen bg-[#03030a] text-white">
       <Navbar />
 
       {/* Hero Header */}
@@ -65,10 +64,9 @@ export default function PublicIntegrationsCatalogPage() {
 
         <div className="relative mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#d7b35c]/30 bg-[#d7b35c]/10 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-[#d7b35c]">
-              <Sparkles size={13} className="text-[#d7b35c]" />
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.25em] text-[#efc76b]">
               Ecosystem Architecture · 42 Connectors
-            </div>
+            </p>
 
             <h1 className="mt-5 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white">
               Everything Your Business{" "}
@@ -313,7 +311,6 @@ export default function PublicIntegrationsCatalogPage() {
                       : "border border-[#d7b35c]/30 bg-[#d7b35c]/10 text-[#d7b35c] hover:bg-[#d7b35c]/20"
                   }`}
                 >
-                  <Sparkles size={15} />
                   <span>
                     {requestedAccess[activeDrawer.id]
                       ? "Priority Access Requested ✓"

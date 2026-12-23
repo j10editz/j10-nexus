@@ -160,7 +160,7 @@ export default function LoginPage() {
                   required
                   autoComplete="email"
                   disabled={loading}
-                  className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#5f697d] focus:border-cyan-400 focus:bg-white/[0.05] disabled:opacity-50"
+                  className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#5f697d] focus:border-[#ad71ff] focus:bg-white/[0.05] disabled:opacity-50"
                 />
               </div>
 
@@ -175,7 +175,7 @@ export default function LoginPage() {
 
                   <Link
                     href="/forgot-password"
-                    className="text-[11px] font-medium text-cyan-300 hover:text-cyan-200 transition"
+                    className="text-[11px] font-medium text-[#efc76b] hover:text-[#f5dda0] transition"
                   >
                     Forgot password?
                   </Link>
@@ -190,7 +190,7 @@ export default function LoginPage() {
                   required
                   autoComplete="current-password"
                   disabled={loading}
-                  className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#5f697d] focus:border-cyan-400 focus:bg-white/[0.05] disabled:opacity-50"
+                  className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#5f697d] focus:border-[#ad71ff] focus:bg-white/[0.05] disabled:opacity-50"
                 />
               </div>
 

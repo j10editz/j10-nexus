@@ -153,7 +153,7 @@ export default function OnboardingPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#07090f] text-slate-400">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-7 w-7 animate-spin rounded-full border-2 border-cyan-400 border-t-transparent" />
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#ad71ff] border-t-transparent" />
           <p className="text-xs uppercase tracking-widest font-mono text-slate-500">
             Verifying Identity &amp; Memberships...
           </p>
@@ -163,20 +163,20 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center bg-[#07090f] px-4 py-12 text-slate-200 overflow-hidden font-sans">
+    <div className="relative min-h-screen flex items-center justify-center bg-[#03030a] px-4 py-12 text-slate-200 overflow-hidden font-sans">
 
       {/* Ambient background lighting */}
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden select-none">
-        <div className="absolute top-[10%] left-1/2 -translate-x-1/2 h-[400px] w-[800px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(168,85,247,0.14),transparent_70%)] blur-3xl" />
-        <div className="absolute bottom-[10%] right-[10%] h-[300px] w-[500px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(0,217,255,0.08),transparent_70%)] blur-3xl" />
+        <div className="absolute top-[10%] left-1/2 -translate-x-1/2 h-[400px] w-[800px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(105,42,221,0.2),transparent_70%)] blur-3xl" />
+        <div className="absolute bottom-[10%] right-[10%] h-[300px] w-[500px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(239,199,107,0.08),transparent_70%)] blur-3xl" />
       </div>
 
-      <div className="relative z-10 w-full max-w-xl rounded-[24px] border border-white/[0.1] bg-[#0b1020]/95 p-6 sm:p-8 shadow-[0_25px_60px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
+      <div className="relative z-10 w-full max-w-xl rounded-[24px] border border-[#8a65c6]/30 bg-[#0e0b1a]/95 p-6 sm:p-8 shadow-[0_25px_60px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
 
         {/* Top Header */}
         <div className="flex items-center justify-between border-b border-white/[0.08] pb-5">
           <div className="flex items-center gap-3">
-            <div className="j10-gradient flex h-10 w-10 items-center justify-center rounded-xl p-2 shadow-[0_0_15px_rgba(0,217,255,0.25)]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#a676ff]/60 bg-[linear-gradient(115deg,#4111bb,#7d41f6)] p-2 shadow-[0_0_18px_rgba(100,49,187,0.35)]">
               <Image
                 src="/brand/j10-logo.png"
                 alt="J10 Monogram"
@@ -191,7 +191,7 @@ export default function OnboardingPage() {
                 J10 NEXUS Workspace Setup
               </h1>
               <p className="text-xs text-slate-400">
-                Authenticated as <span className="text-cyan-300 font-mono">{userEmail}</span>
+                Authenticated as <span className="text-[#efc76b] font-mono">{userEmail}</span>
               </p>
             </div>
           </div>
@@ -207,9 +207,9 @@ export default function OnboardingPage() {
         </div>
 
         {/* Status Notice */}
-        <div className="mt-5 rounded-xl border border-cyan-500/20 bg-cyan-500/[0.05] p-3.5 text-xs text-cyan-200 leading-relaxed">
+        <div className="mt-5 rounded-xl border border-[#efc76b]/25 bg-[#efc76b]/[0.06] p-3.5 text-xs text-[#ded8e7] leading-relaxed">
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse shrink-0" />
+            <span className="h-2 w-2 rounded-full bg-[#efc76b] animate-pulse shrink-0" />
             <p className="font-semibold text-white">No Active Workspace Found</p>
           </div>
           <p className="mt-1 text-slate-300 text-[11.5px]">
@@ -224,7 +224,7 @@ export default function OnboardingPage() {
             onClick={() => setActiveTab("create")}
             className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition ${
               activeTab === "create"
-                ? "bg-gradient-to-r from-violet-600 to-cyan-600 text-white shadow-md shadow-cyan-500/20 border border-cyan-400/30"
+                ? "border border-[#aa7aff] bg-[#5922e8] text-white shadow-[0_0_16px_rgba(114,62,229,0.4)]"
                 : "border border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-white"
             }`}
           >
@@ -237,7 +237,7 @@ export default function OnboardingPage() {
             onClick={() => setActiveTab("invite")}
             className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition ${
               activeTab === "invite"
-                ? "bg-gradient-to-r from-violet-600 to-cyan-600 text-white shadow-md shadow-cyan-500/20 border border-cyan-400/30"
+                ? "border border-[#aa7aff] bg-[#5922e8] text-white shadow-[0_0_16px_rgba(114,62,229,0.4)]"
                 : "border border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-white"
             }`}
           >
@@ -250,7 +250,7 @@ export default function OnboardingPage() {
             onClick={() => setActiveTab("contact")}
             className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition ${
               activeTab === "contact"
-                ? "bg-gradient-to-r from-violet-600 to-cyan-600 text-white shadow-md shadow-cyan-500/20 border border-cyan-400/30"
+                ? "border border-[#aa7aff] bg-[#5922e8] text-white shadow-[0_0_16px_rgba(114,62,229,0.4)]"
                 : "border border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-white"
             }`}
           >
@@ -264,7 +264,7 @@ export default function OnboardingPage() {
           <form onSubmit={handleCreateWorkspace} className="mt-5 space-y-4">
             <div>
               <label className="block text-xs font-medium text-slate-300">
-                Workspace Name <span className="text-cyan-400">*</span>
+                Workspace Name <span className="text-[#efc76b]">*</span>
               </label>
               <input
                 type="text"
@@ -272,7 +272,7 @@ export default function OnboardingPage() {
                 value={workspaceName}
                 onChange={(e) => setWorkspaceName(e.target.value)}
                 placeholder="e.g. Apex Home Services"
-                className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#07090f] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none transition"
+                className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#07090f] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:border-[#ad71ff] focus:outline-none transition"
               />
             </div>
 
@@ -285,7 +285,7 @@ export default function OnboardingPage() {
                 value={brandName}
                 onChange={(e) => setBrandName(e.target.value)}
                 placeholder="e.g. Apex Services"
-                className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#07090f] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none transition"
+                className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#07090f] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:border-[#ad71ff] focus:outline-none transition"
               />
             </div>
 
@@ -301,7 +301,7 @@ export default function OnboardingPage() {
                     onClick={() => setSelectedPlan(plan)}
                     className={`rounded-xl border p-2.5 text-xs font-medium capitalize transition text-center ${
                       selectedPlan === plan
-                        ? "border-cyan-400/50 bg-gradient-to-r from-violet-600/30 to-cyan-500/30 text-white shadow-[0_0_12px_rgba(0,217,255,0.2)]"
+                        ? "border-[#aa7aff] bg-[#5922e8]/30 text-white shadow-[0_0_14px_rgba(114,62,229,0.3)]"
                         : "border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-white"
                     }`}
                   >
@@ -330,7 +330,7 @@ export default function OnboardingPage() {
             <button
               type="submit"
               disabled={creating || !workspaceName.trim()}
-              className="j10-btn-primary flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-semibold text-white shadow-lg shadow-cyan-500/25 disabled:opacity-50 transition"
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] py-3 text-xs font-bold text-white shadow-[0_0_24px_rgba(100,49,187,0.35)] hover:brightness-110 disabled:opacity-50 transition"
             >
               {creating ? "Provisioning Workspace..." : "Provision Client Workspace"}
               <ChevronRight size={14} />
@@ -343,7 +343,7 @@ export default function OnboardingPage() {
           <form onSubmit={handleAcceptInvitation} className="mt-5 space-y-4">
             <div>
               <label className="block text-xs font-medium text-slate-300">
-                Invitation Token or Link <span className="text-cyan-400">*</span>
+                Invitation Token or Link <span className="text-[#efc76b]">*</span>
               </label>
               <input
                 type="text"
@@ -351,7 +351,7 @@ export default function OnboardingPage() {
                 value={inviteToken}
                 onChange={(e) => setInviteToken(e.target.value)}
                 placeholder="Paste token or invitation link..."
-                className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#07090f] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none font-mono transition"
+                className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#07090f] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:border-[#ad71ff] focus:outline-none font-mono transition"
               />
             </div>
 
@@ -368,7 +368,7 @@ export default function OnboardingPage() {
             <button
               type="submit"
               disabled={accepting || !inviteToken.trim()}
-              className="j10-btn-primary flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-semibold text-white shadow-lg shadow-cyan-500/25 disabled:opacity-50 transition"
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] py-3 text-xs font-bold text-white shadow-[0_0_24px_rgba(100,49,187,0.35)] hover:brightness-110 disabled:opacity-50 transition"
             >
               {accepting ? "Verifying & Joining..." : "Accept Workspace Invitation"}
               <ChevronRight size={14} />
@@ -388,7 +388,7 @@ export default function OnboardingPage() {
                 <span>Platform Support</span>
                 <a
                   href="mailto:contact@j10-nexus.com?subject=J10%20NEXUS%20Workspace%20Access%20Request"
-                  className="text-cyan-400 hover:underline font-mono"
+                  className="text-[#efc76b] hover:underline font-mono"
                 >
                   contact@j10-nexus.com
                 </a>

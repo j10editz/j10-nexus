@@ -1,0 +1,18 @@
+.portal{position:relative;aspect-ratio:1;width:100%;isolation:isolate}
+.portal>*{position:absolute;inset:0;border-radius:50%}
+.halo{background:radial-gradient(circle,#6f3cff70,transparent 70%);filter:blur(30px);scale:1.12;animation:breathe 7s ease-in-out infinite;pointer-events:none}
+.orbit{inset:-4.5%!important;border:1px solid #d7a95340;animation:turn 40s linear infinite}
+.orbit:before,.orbit:after{content:'';position:absolute;width:6px;height:6px;border-radius:50%;background:#ffe0a0;box-shadow:0 0 10px 3px #d5a45190}
+.orbit:before{left:calc(50% - 3px);top:-3px}.orbit:after{left:calc(50% - 3px);bottom:-3px;width:4px;height:4px}
+.sweep{inset:-1px!important;z-index:3;background:conic-gradient(transparent 0 70%,#f4d77c40 82%,#fff0c4 96%,transparent);mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));animation:turn 8s linear infinite;pointer-events:none}
+.window{overflow:hidden;clip-path:circle(50%);background:radial-gradient(circle at 50% 38%,#3b1d7a 0,#1a0d3a 42%,#07050f 72%)}
+.window:before{content:'';position:absolute;inset:7%;border-radius:50%;border:1px solid #a77bff2e;box-shadow:0 0 40px #7b45ff30 inset}
+.lean{position:absolute;inset:0;translate:calc(var(--px,0) * 14px) calc(var(--py,0) * 10px);transition:translate .7s cubic-bezier(.2,.7,.2,1)}
+.mascot{position:absolute;width:94%;height:auto;left:3%;top:9%;mask:linear-gradient(#000 76%,transparent 96%);filter:drop-shadow(0 0 18px #6d55ff66);animation:float 6s ease-in-out infinite,arrive 1.2s cubic-bezier(.2,.7,.2,1) backwards}
+.floor{position:absolute;inset:66% 0 0;background:radial-gradient(ellipse 62% 55% at 50% 100%,#7d46ffb0,#4a1fb055 45%,transparent 75%);mix-blend-mode:screen;pointer-events:none}
+.rim{z-index:2;border:1.5px solid #d7a953aa;box-shadow:0 0 22px #dfb55630,inset 0 0 36px #8a4dff45,inset 0 -18px 34px #9b62ff55;pointer-events:none}
+@keyframes float{0%,100%{translate:0 0}50%{translate:0 -1.6%}}
+@keyframes arrive{from{opacity:0;translate:0 9%;scale:.92}}
+@keyframes breathe{0%,100%{opacity:.6}50%{opacity:1}}
+@keyframes turn{to{rotate:360deg}}
+@media(prefers-reduced-motion:reduce){.portal *{animation:none!important;transition:none!important;translate:none}.sweep{display:none}}

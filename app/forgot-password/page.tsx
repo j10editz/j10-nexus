@@ -58,12 +58,12 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="j10-canvas flex min-h-screen items-center justify-center px-4 py-12">
+    <main className="flex min-h-screen items-center justify-center bg-[#03030a] px-4 py-12 text-white">
       <div className="w-full max-w-md">
         {/* Brand Header */}
         <div className="mb-8 text-center flex flex-col items-center">
           <Link href="/" className="mb-4 inline-flex items-center gap-2.5">
-            <span className="j10-gradient flex h-11 w-11 items-center justify-center rounded-2xl p-2 shadow-[0_8px_24px_rgba(47,107,255,0.3)]">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#a676ff]/60 bg-[linear-gradient(115deg,#4111bb,#7d41f6)] p-2 shadow-[0_0_24px_rgba(100,49,187,0.35)]">
               <Image
                 src="/brand/j10-logo.png"
                 alt="J10 monogram"
@@ -75,7 +75,7 @@ export default function ForgotPasswordPage() {
             </span>
           </Link>
 
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.25em] text-[#efc76b]">
             J10 NEXUS
           </p>
 
@@ -89,7 +89,7 @@ export default function ForgotPasswordPage() {
         </div>
 
         {/* Card */}
-        <div className="j10-surface rounded-[26px] p-6 sm:p-8 border border-white/[0.1] shadow-2xl">
+        <div className="rounded-[26px] border border-[#8a65c6]/30 bg-[#0e0b1a]/90 p-6 sm:p-8 shadow-[0_24px_80px_rgba(24,7,69,0.45)]">
           {submitted ? (
             <div className="space-y-5 text-center">
               <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-4 text-xs text-emerald-300 leading-relaxed">
@@ -115,7 +115,7 @@ export default function ForgotPasswordPage() {
 
                 <Link
                   href="/login"
-                  className="text-xs font-semibold text-cyan-300 hover:text-cyan-200 transition text-center"
+                  className="text-xs font-semibold text-[#efc76b] hover:text-[#f5dda0] transition text-center"
                 >
                   Back to Sign In
                 </Link>
@@ -140,7 +140,7 @@ export default function ForgotPasswordPage() {
                   required
                   autoComplete="email"
                   disabled={loading}
-                  className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#5f697d] focus:border-cyan-400 focus:bg-white/[0.05] disabled:opacity-50"
+                  className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#5f697d] focus:border-[#ad71ff] focus:bg-white/[0.05] disabled:opacity-50"
                 />
               </div>
 
@@ -153,7 +153,7 @@ export default function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="j10-gradient w-full rounded-xl py-3.5 text-xs font-semibold text-white shadow-[0_10px_24px_rgba(47,107,255,0.3)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full cursor-pointer rounded-xl border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] py-3.5 text-xs font-bold text-white shadow-[0_0_24px_rgba(100,49,187,0.35)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading ? "Sending..." : "Send Reset Instructions"}
               </button>
