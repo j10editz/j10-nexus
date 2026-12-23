@@ -138,7 +138,7 @@ export function WhatsAppQrConnection({
         </button>
         <div className="flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
           <Sparkles size={11} />
-          <span>Real WhatsApp Web • 0 Documents</span>
+          <span>Pilot only</span>
         </div>
         <button
           type="button"
@@ -157,7 +157,7 @@ export function WhatsAppQrConnection({
           Scan with WhatsApp on Your Phone
         </h3>
         <p className="text-xs text-white/60 mt-0.5">
-          Authentic WhatsApp Web pairing. Connects in seconds without business licenses.
+          Unofficial link. WhatsApp may ban the number, so use your own test number only.
         </p>
       </div>
 
@@ -198,7 +198,7 @@ export function WhatsAppQrConnection({
             <div>
               <strong className="text-sm font-bold text-white">Device Linked Successfully!</strong>
               <p className="text-[11px] text-white/60 mt-1">
-                {connectedUser?.phone ? `Number: ${connectedUser.phone}` : "J10 AI Receptionist is now live 24/7 on your WhatsApp."}
+                {connectedUser?.phone ? `Number: ${connectedUser.phone}` : "Linked."}
               </p>
             </div>
           </div>

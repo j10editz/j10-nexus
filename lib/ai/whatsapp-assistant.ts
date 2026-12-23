@@ -48,7 +48,7 @@ async function callGeminiAPI(
     for (const h of history) {
       contents.push({
         role: h.role,
-        parts: [{ text: h.text }],
+        parts: [{ text: redactPii(h.text) }],
       });
     }
     contents.push({

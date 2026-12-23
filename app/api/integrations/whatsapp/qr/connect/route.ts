@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { getActiveWorkspaceContext } from "@/lib/workspaces/server";
 import { createAdminSupabaseClient } from "@/lib/auth";
+import { readBridgeState } from "@/lib/whatsapp/web-session-store.mjs";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
+export async function POST() {
   try {
     const context = await getActiveWorkspaceContext();
     if (!context) {
@@ -18,13 +19,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json().catch(() => ({}))) as {
-      sessionId?: string;
-      phoneNumber?: string;
-    };
 
     const adminSupabase = createAdminSupabaseClient();
     const workspaceId = context.workspace.id;
+
+    const bridge = await readBridgeState(adminSupabase, workspaceId);
+    if (!bridge?.connected) {
+      return NextResponse.json(
+        { success: false, error: "WhatsApp has not confirmed the scan yet." },
+        { status: 409 }
+      );
+    }
 
     // Check if an existing whatsapp integration exists
     const { data: existing } = await adminSupabase
@@ -42,8 +47,7 @@ export async function POST(request: Request) {
         transport: "qr_bridge",
         deviceLinked: true,
         sessionName: "WhatsApp Web Multi-Device",
-        sessionId: body.sessionId || `j10_qr_${Date.now()}`,
-        displayPhoneNumber: body.phoneNumber || "Linked via QR Code",
+        displayPhoneNumber: bridge.user?.phone ?? null,
         connectedAt: new Date().toISOString(),
       },
       metadata: {
@@ -85,9 +89,9 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       status: "connected",
-      message: "WhatsApp linked successfully via QR Code. J10 AI Receptionist is now active.",
+      message: "WhatsApp Web linked (pilot).",
     });
-  } catch (err: any) {
+  } catch {
     return NextResponse.json(
       { success: false, error: "Failed to complete WhatsApp QR linking." },
       { status: 500 }
