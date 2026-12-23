@@ -39,7 +39,8 @@ export async function POST(req: Request) {
     const supabase = createServerSupabaseClient();
     const adminClient = createAdminSupabaseClient();
 
-    const appUrl = process.env.J10_APP_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim();
+    const appUrl = process.env.J10_APP_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined);
     const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
 
     if (!appUrl) {
@@ -67,21 +68,21 @@ export async function POST(req: Request) {
       const botUsername = "j10_nexus_leads_bot";
       const botId = "8687561980";
 
-      // Cutover is deliberately existing-row only. A separate onboarding flow may
-      // create pending integrations, but production activation never creates one.
+      // First connection creates the row; an existing row must be named exactly.
       const { data: existing } = await supabase
         .from("integrations")
         .select("id, workspace_id, status, metadata, public_configuration")
         .eq("workspace_id", wsId)
         .eq("provider", "telegram")
         .maybeSingle();
-      if (!existing || !requestedIntegrationId || requestedIntegrationId !== existing.id || existing.workspace_id !== wsId) {
+      if (existing && (requestedIntegrationId !== existing.id || existing.workspace_id !== wsId)) {
         return NextResponse.json(
           { success: false, error: "An exact existing Telegram integration is required for cutover." },
           { status: 409 },
         );
       }
-      const previousStatus = existing.status;
+      const previousStatus = existing?.status;
+      let integrationId: string = existing?.id ?? "";
       const officialWebhookUrl = `${appUrl.replace(/\/$/, "")}/api/webhooks/telegram`;
 
       const safeMetadata = {
@@ -117,31 +118,43 @@ export async function POST(req: Request) {
       };
 
       await registerExistingTelegramIntegration(
-        { id: existing.id, workspaceId: wsId, status: "connected" },
+        { id: integrationId, workspaceId: wsId, status: "connected" },
         officialWebhookUrl,
         {
           stagePending: async () => {
+            if (!existing) {
+              const { data, error } = await supabase.from("integrations").insert({ workspace_id: wsId, user_id: context.user.id, provider: "telegram", status: "pending", metadata: safeMetadata, public_configuration: safePublicConfig }).select("id, workspace_id, status").maybeSingle();
+              if (error || !data) throw new Error("Could not create the Telegram integration.");
+              integrationId = data.id;
+              return { id: data.id, workspaceId: data.workspace_id, status: data.status };
+            }
             const { data, error } = await supabase.from("integrations").update({ status: "pending", updated_at: new Date().toISOString() }).eq("id", existing.id).eq("workspace_id", wsId).eq("status", previousStatus).select("id, workspace_id, status").maybeSingle();
             if (error || !data) throw new Error("Could not stage the exact Telegram integration.");
             return { id: data.id, workspaceId: data.workspace_id, status: data.status };
           },
           restorePreviousState: async () => {
+            if (!existing) {
+              const { error } = await supabase.from("integrations").delete().eq("id", integrationId).eq("workspace_id", wsId).eq("status", "pending");
+              if (error) throw new Error("Could not remove the pending Telegram integration.");
+              return;
+            }
             const { data, error } = await supabase.from("integrations").update({ status: previousStatus, updated_at: new Date().toISOString() }).eq("id", existing.id).eq("workspace_id", wsId).eq("status", "pending").select("id").maybeSingle();
             if (error || !data || data.id !== existing.id) throw new Error("Could not restore the previous integration state.");
           },
-          persistVault: async () => { await storeIntegrationCredentials(adminClient, wsId, { connectionId: existing.id, values: { bot_token: officialToken, webhook_secret: webhookSecret } }); },
+          persistVault: async () => { await storeIntegrationCredentials(adminClient, wsId, { connectionId: integrationId, values: { bot_token: officialToken, webhook_secret: webhookSecret } }); },
           setWebhook: () => telegramRequest("setWebhook", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: officialWebhookUrl, secret_token: webhookSecret, drop_pending_updates: false, allowed_updates: ["message", "edited_message", "callback_query", "chat_join_request"] }) }),
           getWebhookInfo: () => telegramRequest("getWebhookInfo"),
           activate: async () => {
-            const { data, error } = await supabase.from("integrations").update({ status: "connected", metadata: { ...safeMetadata, webhook_configured: true }, public_configuration: safePublicConfig, updated_at: new Date().toISOString() }).eq("id", existing.id).eq("workspace_id", wsId).eq("status", "pending").select("id, workspace_id, status").maybeSingle();
+            const { data, error } = await supabase.from("integrations").update({ status: "connected", metadata: { ...safeMetadata, webhook_configured: true }, public_configuration: safePublicConfig, updated_at: new Date().toISOString() }).eq("id", integrationId).eq("workspace_id", wsId).eq("status", "pending").select("id, workspace_id, status").maybeSingle();
             if (error || !data) throw new Error("Could not activate the exact Telegram integration.");
             return { id: data.id, workspaceId: data.workspace_id, status: data.status };
           },
           markDegraded: async () => {
-            const { data, error } = await supabase.from("integrations").update({ status: "pending", updated_at: new Date().toISOString() }).eq("id", existing.id).eq("workspace_id", wsId).select("id").maybeSingle();
-            if (error || !data || data.id !== existing.id) throw new Error("Could not mark the integration pending.");
+            const { data, error } = await supabase.from("integrations").update({ status: "pending", updated_at: new Date().toISOString() }).eq("id", integrationId).eq("workspace_id", wsId).select("id").maybeSingle();
+            if (error || !data || data.id !== integrationId) throw new Error("Could not mark the integration pending.");
           },
-          compensateWebhook: () => telegramRequest("deleteWebhook", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ drop_pending_updates: false }) }),
+          // Every shared-bot workspace uses this webhook, so one failed connect must not remove it.
+          compensateWebhook: async () => ({ ok: true, result: true }),
         },
       );
 
@@ -249,6 +262,7 @@ export async function POST(req: Request) {
         .from("integrations")
         .insert({
           workspace_id: wsId,
+          user_id: context.user.id,
           provider: "telegram",
           status: "pending",
           metadata: safeMetadata,
@@ -324,13 +338,14 @@ export async function POST(req: Request) {
             provider: "telegram",
             environment: "production",
             endpoint_key: endpointKey,
-            status: "pending",
-            max_payload_bytes: 5242880,
+            // The table allows only active or disabled, and at most 1 MiB.
+            status: "disabled",
+            max_payload_bytes: 1048576,
             updated_at: new Date().toISOString(),
           }, { onConflict: "endpoint_key" })
           .select("integration_id, workspace_id, status, endpoint_key")
           .maybeSingle();
-        if (error || !data || data.integration_id !== integrationId || data.workspace_id !== wsId || data.status !== "pending" || data.endpoint_key !== endpointKey) {
+        if (error || !data || data.integration_id !== integrationId || data.workspace_id !== wsId || data.status !== "disabled" || data.endpoint_key !== endpointKey) {
           throw new Error("Could not stage the Telegram webhook endpoint.");
         }
         await storeIntegrationCredentials(adminClient, wsId, {
@@ -356,7 +371,7 @@ export async function POST(req: Request) {
           .eq("integration_id", integrationId!)
           .eq("workspace_id", wsId)
           .eq("endpoint_key", endpointKey)
-          .eq("status", "pending")
+          .eq("status", "disabled")
           .select("integration_id, workspace_id, status, endpoint_key")
           .maybeSingle();
         if (endpointError || !endpoint || endpoint.integration_id !== integrationId || endpoint.workspace_id !== wsId || endpoint.status !== "active" || endpoint.endpoint_key !== endpointKey) {
@@ -381,14 +396,14 @@ export async function POST(req: Request) {
       markDegraded: async () => {
         const { data: endpoint, error: endpointError } = await adminClient
           .from("integration_webhook_endpoints")
-          .update({ status: "pending", updated_at: new Date().toISOString() })
+          .update({ status: "disabled", updated_at: new Date().toISOString() })
           .eq("integration_id", integrationId!)
           .eq("workspace_id", wsId)
           .eq("endpoint_key", endpointKey)
-          .in("status", ["active", "pending"])
+          .in("status", ["active", "disabled"])
           .select("integration_id, workspace_id, status")
           .maybeSingle();
-        if (endpointError || !endpoint || endpoint.integration_id !== integrationId || endpoint.workspace_id !== wsId || endpoint.status !== "pending") {
+        if (endpointError || !endpoint || endpoint.integration_id !== integrationId || endpoint.workspace_id !== wsId || endpoint.status !== "disabled") {
           throw new Error("Could not mark the webhook endpoint pending.");
         }
         const { data, error } = await supabase

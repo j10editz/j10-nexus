@@ -1,6 +1,7 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import https from "https";
 import { getIntegrationCredentials } from "@/lib/integrations/credentials";
+import { resolveTelegramBotToken } from "@/lib/telegram/bot-token";
 
 export interface TelegramAIMessageInput {
   supabase: SupabaseClient;
@@ -694,22 +695,7 @@ async function sendTelegramOutbound(
   }
 
   // Resolve bot token
-  let botToken = explicitToken || process.env.TELEGRAM_BOT_TOKEN;
-  if (!botToken) {
-    const { data: integ } = await supabase
-      .from("integrations")
-      .select("id")
-      .eq("workspace_id", workspaceId)
-      .eq("provider", "telegram")
-      .maybeSingle();
-
-    if (integ?.id) {
-      try {
-        const decrypted = await getIntegrationCredentials(supabase, workspaceId, integ.id);
-        botToken = decrypted?.values?.bot_token || decrypted?.values?.telegramBotToken;
-      } catch {}
-    }
-  }
+  const botToken = explicitToken || (await resolveTelegramBotToken(supabase, workspaceId));
 
   if (!botToken) {
     console.error(`[Telegram Outbound] No bot token resolvable for workspace ${workspaceId}.`);

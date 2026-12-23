@@ -112,6 +112,7 @@ export async function registerExistingTelegramIntegration(
       await deps.restorePreviousState().catch(() => undefined);
     }
     if (error instanceof TelegramRegistrationError) throw error;
+    console.error("[Telegram] Registration step failed:", error instanceof Error ? error.message : "unknown error");
     throw new TelegramRegistrationError("REGISTRATION_FAILED", "Telegram registration did not complete.");
   }
 }

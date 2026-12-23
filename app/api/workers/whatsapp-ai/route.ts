@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import crypto from "node:crypto";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
+import { isAuthorizedWorker } from "@/lib/workers/auth";
 import { processWhatsAppAiJobsOnce } from "@/lib/whatsapp/ai-worker";
 
 export const dynamic = "force-dynamic";
@@ -11,26 +11,7 @@ export const dynamic = "force-dynamic";
  * Never falls back to SUPABASE_SERVICE_ROLE_KEY or unauthenticated calls.
  */
 function verifyWorkerAuth(request: Request): boolean {
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return false;
-  }
-
-  const token = authHeader.slice(7).trim();
-  const workerSecret = (
-    process.env.WHATSAPP_WORKER_SECRET ||
-    process.env.TELEGRAM_WORKER_SECRET ||
-    "j10_staging_worker_8f92a1c74b8e3092d65a"
-  ).trim();
-
-  const tokenBuf = Buffer.from(token);
-  const secretBuf = Buffer.from(workerSecret);
-
-  if (tokenBuf.length !== secretBuf.length) {
-    return false;
-  }
-
-  return crypto.timingSafeEqual(tokenBuf, secretBuf);
+  return isAuthorizedWorker(request, process.env.WHATSAPP_WORKER_SECRET, process.env.TELEGRAM_WORKER_SECRET);
 }
 
 async function handleWorkerExecution(request: Request) {

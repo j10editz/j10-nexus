@@ -73,7 +73,11 @@ async function run() {
     process.exit(1);
   }
   const key = Buffer.from(encKeyRaw, 'base64');
-  const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim() || 'j10_nexus_telegram_secret';
+  const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
+  if (!webhookSecret) {
+    console.error('ERROR: TELEGRAM_WEBHOOK_SECRET missing.');
+    process.exit(1);
+  }
 
   // 1. Verify token with Telegram getMe first
   console.log('Testing replacement token against Telegram API...');

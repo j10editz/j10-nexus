@@ -5,11 +5,20 @@ import { createTelegramConnectionSession, CURRENT_CONSENT_VERSION } from "@/lib/
 import { recordTelegramConnectionConsent } from "@/lib/telegram/consent";
 import { getActiveBusinessConnectionForWorkspace } from "@/lib/telegram/business-connections";
 
+const businessModeEnabled = () => process.env.ENABLE_TELEGRAM_BUSINESS_SECRETARY === "true";
+
 export async function POST(req: Request) {
   try {
     const context = await getActiveWorkspaceContext();
     if (!context) {
       return NextResponse.json({ success: false, error: "Unauthorized." }, { status: 401 });
+    }
+
+    if (!businessModeEnabled()) {
+      return NextResponse.json(
+        { success: false, error: "Telegram Business is not available yet. Use Shared Bot DM." },
+        { status: 409 },
+      );
     }
 
     const ws = context.workspace;
@@ -78,6 +87,7 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
+      businessModeEnabled: businessModeEnabled(),
       connected: !!activeConnection && activeConnection.status === "active",
       connection: activeConnection,
     });
