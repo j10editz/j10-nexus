@@ -5,13 +5,11 @@ import {
   ArrowRight,
   BarChart3,
   Calendar,
-  CheckCircle2,
   Clock,
   CreditCard,
   DollarSign,
   FileText,
   MessageSquare,
-  Play,
   RefreshCw,
   TrendingUp,
   Users,
@@ -25,16 +23,6 @@ export default function ExecutiveRevenueDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Simulation State
-  const [simulating, setSimulating] = useState(false);
-  const [simPhone, setSimPhone] = useState("+1 (555) 982-4110");
-  const [simName, setSimName] = useState("David Vance");
-  const [simCompany, setSimCompany] = useState("Apex Global Trading");
-  const [simMsg, setSimMsg] = useState(
-    "Hi J10 team, we need enterprise pricing for your autonomous workforce to automate 15,000 monthly WhatsApp client workflows."
-  );
-  const [simResult, setSimResult] = useState<any>(null);
 
   const fetchReport = useCallback(async (isRefresh = false) => {
     try {
@@ -60,63 +48,6 @@ export default function ExecutiveRevenueDashboard() {
   useEffect(() => {
     fetchReport();
   }, [fetchReport]);
-
-  async function handleSimulateLead() {
-    try {
-      setSimulating(true);
-      setSimResult(null);
-
-      const res = await fetch("/api/revenue/loop", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "inbound_lead",
-          senderPhone: simPhone,
-          customerName: simName,
-          company: simCompany,
-          message: simMsg,
-        }),
-      });
-
-      const data = await res.json();
-      if (data.success) {
-        setSimResult(data.result);
-        await fetchReport(true);
-      } else {
-        alert(`Simulation error: ${data.error}`);
-      }
-    } catch (err) {
-      alert(`Simulation failed: ${err instanceof Error ? err.message : "Network failure"}`);
-    } finally {
-      setSimulating(false);
-    }
-  }
-
-  async function handleSettlePayment(checkoutId: string, amount: number) {
-    try {
-      setRefreshing(true);
-      const res = await fetch("/api/revenue/loop", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "reconcile_payment",
-          checkoutId,
-          amount,
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        alert("Payment settled and recorded in payment_ledger! Deal stage advanced to Won.");
-        await fetchReport(true);
-      } else {
-        alert(`Payment settlement error: ${data.error}`);
-      }
-    } catch (err) {
-      alert(`Payment settlement failed: ${err instanceof Error ? err.message : "Error"}`);
-    } finally {
-      setRefreshing(false);
-    }
-  }
 
   if (loading) {
     return (
@@ -293,106 +224,6 @@ export default function ExecutiveRevenueDashboard() {
             </div>
           ))}
         </div>
-      </div>
-
-      {/* Live Revenue Loop Interactive Simulator */}
-      <div className="rounded-xl border border-emerald-500/20 bg-gradient-to-br from-emerald-950/20 via-slate-900/60 to-slate-900/40 p-6 shadow-xl backdrop-blur-md">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-base font-semibold text-white">Interactive WhatsApp Revenue Loop Simulator</h2>
-            <p className="text-xs text-slate-400">
-              Fire a simulated high-intent inbound WhatsApp message to test the autonomous qualification, proposal, and checkout generator.
-            </p>
-          </div>
-          <button
-            onClick={handleSimulateLead}
-            disabled={simulating}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-emerald-500 disabled:opacity-50"
-          >
-            {simulating ? (
-              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Play className="h-3.5 w-3.5 fill-current" />
-            )}
-            Run Inbound Lead Loop
-          </button>
-        </div>
-
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
-            <label className="block text-xs font-medium text-slate-400">Prospect Phone</label>
-            <input
-              type="text"
-              value={simPhone}
-              onChange={(e) => setSimPhone(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-400">Prospect Name</label>
-            <input
-              type="text"
-              value={simName}
-              onChange={(e) => setSimName(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-400">Company</label>
-            <input
-              type="text"
-              value={simCompany}
-              onChange={(e) => setSimCompany(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="mt-3">
-          <label className="block text-xs font-medium text-slate-400">Inbound WhatsApp Message Body</label>
-          <textarea
-            rows={2}
-            value={simMsg}
-            onChange={(e) => setSimMsg(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-          />
-        </div>
-
-        {simResult && (
-          <div className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-950/40 p-4 text-xs text-emerald-200">
-            <div className="flex items-center gap-2 font-semibold">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-              <span>Revenue Loop Executed Successfully</span>
-            </div>
-            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4">
-              <div>
-                Score: <strong>{simResult.qualification?.score}/100</strong>
-              </div>
-              <div>
-                Stage: <strong>{simResult.qualification?.dealStage}</strong>
-              </div>
-              <div>
-                Est. Value: <strong>${simResult.qualification?.estimatedValue}</strong>
-              </div>
-              <div>
-                Proposal: <strong>{simResult.proposal?.proposal_number || "None"}</strong>
-              </div>
-            </div>
-            {simResult.proposal && (
-              <div className="mt-3 flex items-center justify-between border-t border-emerald-500/20 pt-2">
-                <span>Checkout Link: <code className="text-emerald-300">{simResult.proposal.checkout_url}</code></span>
-                {simResult.proposal.checkout_id && (
-                  <button
-                    onClick={() => handleSettlePayment(simResult.proposal.checkout_id, simResult.proposal.amount)}
-                    className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-500"
-                  >
-                    Simulate Stripe Payment Settlement
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Two Column Section: Proposals & Verified Payment Ledger */}

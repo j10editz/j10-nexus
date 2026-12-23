@@ -78,7 +78,7 @@ export default function AiOperatorPage() {
               <label key={label}><input type="checkbox" checked={approvals[index]} onChange={() => setApprovals((current) => current.map((value, i) => i === index ? !value : value))} /><span>{label}</span></label>
             ))}
           </div>
-          <div className="j10-escalation-list"><h3>Recent escalations</h3><div><span>Custom quote request<small>$4,200 project</small></span><em>Pending</em></div><div><span>Outside service area<small>Beyond coverage radius</small></span><em className="good">Approved</em></div><div><span>Customer complaint<small>Human review completed</small></span><em>Handled</em></div></div>
+          <div className="j10-escalation-list"><h3>Recent escalations</h3><div><span>Outside service area<small>Beyond coverage radius</small></span><em className="good">Approved</em></div><div><span>Customer complaint<small>Human review completed</small></span><em>Handled</em></div></div>
         </article>
       </section>
 

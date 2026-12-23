@@ -175,7 +175,7 @@ export default function Pricing() {
       {/* Disclosures & Bottom CTA */}
       <div className="mx-auto mt-12 max-w-4xl space-y-3">
         <div className="rounded-2xl border border-[#8a65c6]/25 bg-[#0e0b1a]/75 p-4 text-center text-xs leading-relaxed text-[#aaa4ba]">
-          <strong className="text-white">Provider Usage Disclosures:</strong> Third-party provider infrastructure fees (including Meta WhatsApp Cloud API conversation charges, AI model compute, and telephony carriers) are billed separately based on direct provider consumption.
+          <strong className="text-white">Provider Usage Disclosures:</strong> Third-party provider infrastructure fees (including Meta WhatsApp Cloud API conversation charges, AI model compute, and SMS carriers) are billed separately based on direct provider consumption.
         </div>
         <div className="rounded-2xl border border-[#8a65c6]/20 bg-[#0e0b1a]/55 p-3 text-center text-[11px] leading-relaxed text-[#9c94aa]">
           Your 72-hour free trial starts after you complete and approve Outcome Onboarding. Enterprise tier requires a custom sales agreement. Subscriptions can be modified or canceled anytime directly in workspace billing settings.

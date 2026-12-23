@@ -20,15 +20,19 @@ if (fs.existsSync(envPath)) {
 
 const BOT_TOKEN = env.TELEGRAM_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
 const GEMINI_KEY = env.GEMINI_API_KEY || process.env.GEMINI_API_KEY;
-const WEBHOOK_SECRET = env.TELEGRAM_WEBHOOK_SECRET || 'j10_telegram_webhook_secret_2026';
+const WEBHOOK_SECRET = env.TELEGRAM_WEBHOOK_SECRET || process.env.TELEGRAM_WEBHOOK_SECRET;
+const { redactPii } = require('./lib/redact-pii.js');
 
 if (!BOT_TOKEN) {
   console.error('[Telegram Daemon] Fatal: TELEGRAM_BOT_TOKEN is missing.');
   process.exit(1);
 }
+if (!WEBHOOK_SECRET) {
+  console.error('[Telegram Daemon] Fatal: TELEGRAM_WEBHOOK_SECRET is missing.');
+  process.exit(1);
+}
 
 console.log('[Telegram Daemon] Starting J10 Telegram Bot Polling Daemon...');
-console.log('[Telegram Daemon] Bot Token prefix:', BOT_TOKEN.slice(0, 15) + '...');
 console.log('[Telegram Daemon] Gemini AI Key present:', Boolean(GEMINI_KEY));
 
 let offset = 0;
@@ -59,7 +63,7 @@ Never output raw markdown like asterisks or hashtags that look broken. Use clean
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${GEMINI_KEY}`;
     const body = {
       system_instruction: { parts: [{ text: systemInstruction }] },
-      contents: [{ role: 'user', parts: [{ text: `User (${userName || 'Visitor'}): ${userText}` }] }],
+      contents: [{ role: 'user', parts: [{ text: redactPii(userText) }] }],
       generationConfig: {
         temperature: 0.6,
         maxOutputTokens: 500,
@@ -92,7 +96,7 @@ async function handleUpdate(update) {
   const text = (msg.text || '').trim();
   const fromName = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || msg.from?.username || 'Client';
 
-  console.log(`[Telegram Daemon] Received message from ${fromName} (${chatId}): "${text}"`);
+  console.log('[Telegram Daemon] Received message.');
 
   // Send "typing..." action so Telegram UI shows the bot is preparing a response
   void callTelegram('sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => {});
@@ -105,14 +109,13 @@ async function handleUpdate(update) {
     replyText = await generateAIReply(text, fromName);
   }
 
-  console.log(`[Telegram Daemon] Sending reply to ${chatId}: "${replyText.slice(0, 80)}..."`);
   const sendRes = await callTelegram('sendMessage', {
     chat_id: chatId,
     text: replyText,
   });
 
   if (sendRes.ok) {
-    console.log(`[Telegram Daemon] Successfully delivered reply to ${fromName} (msg ID: ${sendRes.result?.message_id})`);
+    console.log(`[Telegram Daemon] Reply delivered (msg ID: ${sendRes.result?.message_id})`);
   } else {
     console.error(`[Telegram Daemon] Failed to send message:`, sendRes.description);
   }

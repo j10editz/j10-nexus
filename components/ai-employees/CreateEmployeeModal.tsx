@@ -97,7 +97,7 @@ export default function CreateEmployeeModal({
               { name: "J10 Receptionist", role: "Inbound Welcome & Triage", dept: "Customer Support", model: "GPT-4o" },
               { name: "J10 Revenue Agent", role: "Lead Qualification & Deals", dept: "Sales", model: "GPT-4o" },
               { name: "J10 Support Agent", role: "24/7 Omnichannel Resolution", dept: "Customer Support", model: "GPT-4o" },
-              { name: "J10 Recovery Agent", role: "Missed-Call & Lead Recovery", dept: "Operations", model: "GPT-4o" },
+              { name: "J10 Recovery Agent", role: "Lead Recovery", dept: "Operations", model: "GPT-4o" },
             ].map((preset) => (
               <button
                 key={preset.name}

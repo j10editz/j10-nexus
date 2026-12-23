@@ -96,8 +96,6 @@ export const modules: Module[] = [
       "AI Market Research Specialist",
       "AI Email Communications Assistant",
       "AI Calendar & Appointment Scheduler",
-      "AI Real-time Voice Agent",
-      "AI Interactive Phone Agent",
       "AI Knowledge Base Specialist",
       "Custom Autonomous Agent Builder",
     ],

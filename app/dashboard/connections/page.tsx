@@ -34,7 +34,7 @@ import { WhatsAppConnectionChoice } from "@/components/whatsapp/WhatsAppConnecti
 import { getOfficialTelegramBindingLink } from "@/lib/telegram/official-binding-link";
 import { ALL_42_INTEGRATIONS, type IntegrationDrawerData } from "@/lib/integrations/catalog-data";
 import IntegrationBrandLogo from "@/components/integrations/IntegrationBrandLogo";
-import ConnectionSetupModal from "@/components/integrations/ConnectionSetupModal";
+import TwilioConnectModal from "@/components/integrations/TwilioConnectModal";
 import DeadLetterQueueDrawer from "@/components/integrations/DeadLetterQueueDrawer";
 
 interface ConnectionItem {
@@ -82,7 +82,7 @@ export default function ConnectionsDashboardPage() {
   const [showDlqDrawer, setShowDlqDrawer] = useState(false);
   const [connectTab, setConnectTab] = useState<"business" | "official" | "custom">("business");
   const [activeDrawer, setActiveDrawer] = useState<IntegrationDrawerData | null>(null);
-  const [setupModalIntegration, setSetupModalIntegration] = useState<IntegrationDrawerData | null>(null);
+  const [showTwilioModal, setShowTwilioModal] = useState(false);
   const [requestedAccess, setRequestedAccess] = useState<Record<string, boolean>>({});
 
   // Telegram Business Secretary Mode state
@@ -1445,7 +1445,7 @@ export default function ConnectionsDashboardPage() {
                     else if (drawer.slug === "telegram") { setShowConnectModal(true); setConnectTab("business"); }
                     else if (drawer.slug === "stripe") { window.location.href = "/dashboard/settings/billing"; }
                     else if (drawer.slug === "webhooks") { window.location.href = "/dashboard/settings/integrations/sandbox"; }
-                    else { setSetupModalIntegration(drawer); }
+                    else if (drawer.slug === "twilio") setShowTwilioModal(true);
                   }}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#e2c16c] to-[#a97a27] py-3.5 text-xs font-bold text-[#160f05] shadow-lg shadow-amber-900/30 transition hover:brightness-110"
                 >
@@ -1479,16 +1479,8 @@ export default function ConnectionsDashboardPage() {
         </div>
       )}
 
-      {/* Universal Connection Setup Wizard Modal */}
-      {setupModalIntegration && (
-        <ConnectionSetupModal
-          integration={setupModalIntegration}
-          isOpen={Boolean(setupModalIntegration)}
-          onClose={() => setSetupModalIntegration(null)}
-          onSuccess={() => {
-            loadConnections();
-          }}
-        />
+      {showTwilioModal && (
+        <TwilioConnectModal onClose={() => setShowTwilioModal(false)} onConnected={loadConnections} />
       )}
 
       {/* Dead-Letter Queue & Ingress Inspector Drawer */}

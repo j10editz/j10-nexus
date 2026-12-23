@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
+import { resolveWebhookConnection } from "@/lib/integrations/webhooks/resolve-connection";
 import { dispatchInstagramInboundMessage } from "@/lib/omnichannel/dispatcher";
 import {
   hmacSha256Hex,
@@ -58,25 +59,22 @@ export async function POST(request: Request) {
       process.env.META_APP_SECRET?.trim() ||
       "";
 
-    // If signature secret is configured, enforce strict HMAC-SHA256 validation
-    if (appSecret) {
-      const receivedSignature = normalizeSignatureHex(
-        request.headers.get("x-hub-signature-256")
+    if (!appSecret) {
+      return NextResponse.json(
+        { success: false, error: "Instagram webhook secret is not configured." },
+        { status: 503 }
       );
-      const expectedSignature = hmacSha256Hex(appSecret, rawBody);
-
-      if (
-        !receivedSignature ||
-        !safeStringEqual(receivedSignature, expectedSignature)
-      ) {
-        return NextResponse.json(
-          { success: false, error: "Invalid Instagram webhook signature." },
-          { status: 401 }
-        );
-      }
     }
 
-    let payload: Record<string, any>;
+    const receivedSignature = normalizeSignatureHex(request.headers.get("x-hub-signature-256"));
+    if (!receivedSignature || !safeStringEqual(receivedSignature, hmacSha256Hex(appSecret, rawBody))) {
+      return NextResponse.json(
+        { success: false, error: "Invalid Instagram webhook signature." },
+        { status: 401 }
+      );
+    }
+
+    let payload;
     try {
       payload = JSON.parse(rawBody);
     } catch {
@@ -109,20 +107,17 @@ export async function POST(request: Request) {
 
     const supabase = createWebhookServiceClient();
 
-    // Resolve tenant workspace from Instagram business account binding or default
-    const { data: integ } = await supabase
-      .from("integrations")
-      .select("id, workspace_id")
-      .eq("provider", "instagram-business")
-      .eq("status", "connected")
-      .limit(1)
-      .maybeSingle();
-
-    const workspaceId = integ?.workspace_id || "00000000-0000-0000-0000-000000000001";
+    const connection = await resolveWebhookConnection(supabase, "instagram-business", recipientId);
+    if (!connection) {
+      return NextResponse.json(
+        { success: false, error: "Unknown Instagram account." },
+        { status: 404 }
+      );
+    }
 
     const dispatchResult = await dispatchInstagramInboundMessage(supabase, {
-      workspaceId,
-      integrationId: integ?.id,
+      workspaceId: connection.workspace_id,
+      integrationId: connection.id,
       senderId,
       recipientId,
       text,

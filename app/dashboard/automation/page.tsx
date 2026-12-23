@@ -17,7 +17,6 @@ type Automation = {
 
 const templates = [
   { id: "lead", title: "Reply to new leads", description: "Answer instantly, qualify the lead, and notify your team.", trigger: "New lead arrives", action: "J10 qualifies and replies", outcome: "Sales receives a hot lead", color: "purple" },
-  { id: "missed-call", title: "Recover missed calls", description: "Send a text within seconds and offer the next available time.", trigger: "Call is missed", action: "J10 texts the caller", outcome: "Appointment is offered", color: "gold" },
   { id: "booking", title: "Confirm appointments", description: "Confirm bookings, send reminders, and follow up after no-shows.", trigger: "Booking is created", action: "J10 sends reminders", outcome: "Fewer no-shows", color: "purple" },
   { id: "review", title: "Request a review", description: "Ask satisfied customers for a review after the service is complete.", trigger: "Job is completed", action: "J10 requests feedback", outcome: "Review link is sent", color: "gold" },
   { id: "invoice", title: "Follow up on invoices", description: "Remind customers before and after a payment becomes overdue.", trigger: "Invoice is due", action: "J10 sends a reminder", outcome: "Payment status is tracked", color: "purple" },

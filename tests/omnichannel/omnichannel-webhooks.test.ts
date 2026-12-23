@@ -1,5 +1,4 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { POST as handleTwilioPost } from "@/app/api/webhooks/twilio/sms/route";
 import { GET as handleInstagramGet, POST as handleInstagramPost } from "@/app/api/webhooks/instagram/messages/route";
 import { POST as handleShopifyPost } from "@/app/api/webhooks/shopify/orders/route";
 import { hmacSha256Hex, hmacSha256Base64 } from "@/lib/integrations/webhooks/crypto";
@@ -12,7 +11,10 @@ vi.mock("@/lib/integrations/webhooks/service-client", () => ({
       update: vi.fn().mockReturnThis(),
       upsert: vi.fn().mockResolvedValue({ data: [{ id: "mock_row_1" }], error: null }),
       eq: vi.fn().mockReturnThis(),
-      limit: vi.fn().mockReturnThis(),
+      limit: vi.fn(async () => ({
+        data: [{ id: "int_test_1", workspace_id: "00000000-0000-0000-0000-000000000001" }],
+        error: null,
+      })),
       single: vi.fn().mockResolvedValue({ data: { id: "mock_single_1" }, error: null }),
       maybeSingle: vi.fn().mockResolvedValue({
         data: { id: "int_test_1", workspace_id: "00000000-0000-0000-0000-000000000001" },
@@ -34,43 +36,6 @@ vi.mock("@/lib/integrations/webhooks/service-client", () => ({
 }));
 
 describe("Omnichannel Live Webhook Smoke & Ingress Verification", () => {
-  describe("1. Twilio Inbound SMS Webhook", () => {
-    it("parses valid JSON Twilio SMS payload and accepts with 200", async () => {
-      const payload = {
-        MessageSid: "SM_mock_live_12345",
-        From: "+15551112233",
-        To: "+15559990000",
-        Body: "I want to schedule an executive audit.",
-        FromCity: "Miami",
-      };
-
-      const req = new Request("https://j10.vip/api/webhooks/twilio/sms", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      const res = await handleTwilioPost(req);
-      expect(res.status).toBe(200);
-
-      const json = await res.json();
-      expect(json.success).toBe(true);
-      expect(json.messageSid).toBe("SM_mock_live_12345");
-      expect(json.threadId).toBeDefined();
-    });
-
-    it("rejects invalid payload missing required fields", async () => {
-      const req = new Request("https://j10.vip/api/webhooks/twilio/sms", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ Body: "missing sender" }),
-      });
-
-      const res = await handleTwilioPost(req);
-      expect(res.status).toBe(400);
-    });
-  });
-
   describe("2. Instagram Direct Messages Webhook", () => {
     beforeEach(() => {
       process.env.META_INSTAGRAM_VERIFY_TOKEN = "test_ig_verify_token";

@@ -2,11 +2,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import {useEffect,useMemo,useRef,useState,type RefObject} from "react";
-import {ArrowLeft,ArrowRight,BookOpen,CalendarDays,CircleDollarSign,Database,Headphones,Megaphone,MessageCircle,MessageSquareText,PhoneMissed,Settings2,Send,Star,UserRoundCheck,X,Zap} from "lucide-react";
+import {ArrowLeft,ArrowRight,BookOpen,CalendarDays,CircleDollarSign,Database,Headphones,Megaphone,MessageCircle,MessageSquareText,Settings2,Send,Star,UserRoundCheck,X,Zap} from "lucide-react";
 import {answerPublicQuestion} from "@/lib/marketing/public-faq";
 import MascotPortal from "./MascotPortal";
 import s from "./royal.module.css";
-const services=[["AI Receptionist",Headphones],["Missed Call\nText Back",PhoneMissed],["Lead\nQualification",UserRoundCheck],["Instant\nFollow Up",Zap],["Appointment\nBooking",CalendarDays],["Unified\nInbox",MessageSquareText],["CRM",Database],["Payment\nLinks",CircleDollarSign],["Review\nRequests",Star],["Campaigns",Megaphone],["Knowledge\nBase",BookOpen],["Automations",Settings2]] as const;
+const services=[["AI Receptionist",Headphones],["Lead\nQualification",UserRoundCheck],["Instant\nFollow Up",Zap],["Appointment\nBooking",CalendarDays],["Unified\nInbox",MessageSquareText],["CRM",Database],["Payment\nLinks",CircleDollarSign],["Review\nRequests",Star],["Campaigns",Megaphone],["Knowledge\nBase",BookOpen],["Automations",Settings2]] as const;
 const nodes=[["AI receptionist","Answers leads","instantly",MessageCircle],["Lead qualification","Finds the","right leads",UserRoundCheck],["Appointment booking","Schedules","appointments",CalendarDays],["Payments","Helps collect","payments",CircleDollarSign]] as const;
 const reducedMotion=()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 

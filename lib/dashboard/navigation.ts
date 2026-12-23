@@ -79,7 +79,7 @@ export const dashboardNavigationSections: DashboardNavigationSection[] = [
       {
         id: "ai-receptionist",
         label: "AI Receptionist",
-        description: "Calls, messages, qualification, and missed-call recovery.",
+        description: "Message replies, qualification, and handoff.",
         icon: "bot",
         status: "ready",
         href: "/dashboard/bot-setup?tab=simulator",
