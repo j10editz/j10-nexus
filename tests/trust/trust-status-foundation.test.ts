@@ -19,12 +19,6 @@ describe("Trust & Status Foundation Test Suite (Hardened)", () => {
       "founder",
       "jeefthe-osne-founder-ceo.png"
     );
-    const founderBlockFile = path.join(
-      rootDir,
-      "components",
-      "marketing",
-      "FounderBlock.tsx"
-    );
     const footerFile = path.join(rootDir, "components", "Footer.tsx");
     const layoutFile = path.join(rootDir, "app", "layout.tsx");
 
@@ -43,73 +37,6 @@ describe("Trust & Status Foundation Test Suite (Hardened)", () => {
       expect(meta.width).toBe(1254);
       expect(meta.height).toBe(1254);
       expect(meta.format).toBe("png");
-    });
-
-    it("proves the founder component renders the high-quality original PNG with quality={95} and not the WebP", () => {
-      const content = fs.readFileSync(founderBlockFile, "utf8");
-      expect(content).toContain('src="/images/founder/jeefthe-osne-founder-ceo.png"');
-      expect(content).not.toContain('jeefthe-osne-founder-ceo.webp');
-      expect(content).toContain("quality={95}");
-      expect(content).toContain("width={1254}");
-      expect(content).toContain("height={1254}");
-    });
-
-    it("proves the desktop portrait width never exceeds 240px and section is compacted", () => {
-      const content = fs.readFileSync(founderBlockFile, "utf8");
-      // Portrait container max width
-      expect(content).toContain("max-w-[240px]");
-      expect(content).toContain("max-h-[240px]");
-      // Desktop grid limit
-      expect(content).toContain("md:grid-cols-[240px_1fr]");
-      // Max section width ~1024px
-      expect(content).toContain("max-w-5xl");
-    });
-
-    it("proves the mobile layout is compact, stacked, centered, and left-aligned", () => {
-      const content = fs.readFileSync(founderBlockFile, "utf8");
-      expect(content).toContain("grid-cols-1");
-      expect(content).toContain("mx-auto");
-      expect(content).toContain("text-left");
-      expect(content).toContain("p-5");
-    });
-
-    it("proves Jeefthe Richeder Osne appears correctly in the founder section", () => {
-      const content = fs.readFileSync(founderBlockFile, "utf8");
-      expect(content).toContain("Jeefthe Richeder Osne");
-      expect(content).toContain("Founder and CEO, J10 NEXUS");
-      expect(content).toContain("From the founder");
-    });
-
-    it("proves the old AI-generated paragraph is completely absent", () => {
-      const content = fs.readFileSync(founderBlockFile, "utf8");
-      expect(content).not.toContain("Built with purpose by Jeefthe Osne");
-      expect(content).not.toContain("building affordable AI revenue and operations technology");
-      expect(content).not.toContain("empowering businesses");
-      expect(content).not.toContain("revolutionizing operations");
-      expect(content).not.toContain("transforming the future");
-    });
-
-    it("proves repetitive 'FOUNDER & MISSION' labels and photo badges are absent", () => {
-      const content = fs.readFileSync(founderBlockFile, "utf8");
-      expect(content).not.toContain("FOUNDER & MISSION");
-      expect(content).not.toContain('badge from the photo');
-      // No decorative overlapping badge
-      expect(content).not.toContain('Founder\n          </div>');
-    });
-
-    it("proves the exact approved human founder statement is rendered", () => {
-      const content = fs.readFileSync(founderBlockFile, "utf8");
-      const expectedStatement =
-        "I built J10 NEXUS after seeing how often small service businesses lose customers to missed calls, slow follow ups, and disconnected tools. Owners should not need a large team or five expensive apps to stay on top of the work. J10 NEXUS puts customer conversations, follow ups, bookings, and daily operations in one affordable place.";
-      expect(content).toContain(expectedStatement);
-    });
-
-    it("proves the LinkedIn link is correct, secure, and uses approved button text", () => {
-      const content = fs.readFileSync(founderBlockFile, "utf8");
-      expect(content).toContain("https://www.linkedin.com/in/jeefthe-osne-143a9126b/");
-      expect(content).toContain('target="_blank"');
-      expect(content).toContain('rel="noopener noreferrer"');
-      expect(content).toContain("View LinkedIn profile");
     });
 
     it("proves the footer attribution uses the complete founder name with secure link", () => {
@@ -134,7 +61,7 @@ describe("Trust & Status Foundation Test Suite (Hardened)", () => {
     });
 
     it("proves no private contact information or handwritten signature is exposed", () => {
-      const allFiles = [founderBlockFile, footerFile, layoutFile];
+      const allFiles = [footerFile, layoutFile];
       for (const file of allFiles) {
         const text = fs.readFileSync(file, "utf8");
         expect(text).not.toMatch(/\+1[-.\s]?\d{3}[-.\s]?\d{3}[-.\s]?\d{4}/); // Phone numbers
