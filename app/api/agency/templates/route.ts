@@ -50,7 +50,8 @@ export async function POST(req: Request) {
     const result = await applyWorkspaceTemplate(
       supabase,
       context.workspace.id,
-      templateSlug
+      templateSlug,
+      context.user.id
     );
 
     return NextResponse.json(result);

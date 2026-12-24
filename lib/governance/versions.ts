@@ -7,6 +7,9 @@
 import { createServerSupabaseClient } from "@/lib/auth";
 import type { AgentVersion, AgentVersionStatus } from "@/types/governance";
 
+/** Lets the router choose the model for each task. */
+export const AUTO_MODEL = "auto";
+
 export async function getAgentVersions(
   workspaceId: string,
   agentId: string
@@ -201,15 +204,22 @@ export async function rollbackAgentVersion(
   return mapVersionRow(activated);
 }
 
+const DEFAULT_VERSION_PREFIX = "default-v1-";
+
+/** The built-in default version has no database row to point at. */
+export function savedVersionId(versionId?: string | null): string | null {
+  return versionId && !versionId.startsWith(DEFAULT_VERSION_PREFIX) ? versionId : null;
+}
+
 export function getDefaultAgentVersion(workspaceId: string, agentId: string): AgentVersion {
   return {
-    id: `default-v1-${agentId}`,
+    id: `${DEFAULT_VERSION_PREFIX}${agentId}`,
     workspaceId,
     agentId,
     versionNumber: 1,
     systemPrompt: `You are ${agentId}, a specialized autonomous AI employee at J10 NEXUS. Execute your role with rigorous professional accuracy, zero emojis, and proactive accountability.`,
     instructions: "Follow all workspace policies and corporate guidelines.",
-    modelId: "gpt-5.6-sol",
+    modelId: AUTO_MODEL,
     temperature: 0.7,
     maxTokens: 4096,
     reasoningEffort: "medium",

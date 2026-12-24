@@ -2,16 +2,15 @@ import {
   NextResponse,
 } from "next/server";
 
+import type { WorkspaceRole } from "@/lib/workspaces/server";
 import {
   createIntegrationApiClient,
   getAuthenticatedIntegrationUser,
+  loadMemberIntegration,
   integrationApiErrorResponse,
   writeIntegrationActivity,
 } from "../../../../../lib/integrations/api";
 
-import {
-  getIntegrationConnectionById,
-} from "../../../../../lib/integrations/database";
 
 import {
   getIntegrationProvider,
@@ -132,6 +131,7 @@ function webhookApiErrorResponse(error: unknown) {
 
 async function loadAuthorizedConnection(
   connectionId: string,
+  minimumRole: WorkspaceRole,
 ) {
   const supabase = await createIntegrationApiClient();
   const user = await getAuthenticatedIntegrationUser(supabase);
@@ -145,11 +145,7 @@ async function loadAuthorizedConnection(
     );
   }
 
-  const connection = await getIntegrationConnectionById(
-    supabase,
-    user.id,
-    connectionId,
-  );
+  const connection = await loadMemberIntegration(supabase, connectionId, minimumRole);
 
   if (!connection) {
     throw new IntegrationWebhookError(
@@ -173,13 +169,13 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
-    const { supabase, user, connection } =
-      await loadAuthorizedConnection(id);
+    const { supabase, connection } =
+      await loadAuthorizedConnection(id, "viewer");
 
     const provider = getIntegrationProvider(connection.providerId);
     const endpoint = await getIntegrationWebhookEndpointByConnection(
       supabase,
-      user.id,
+      connection.workspaceId,
       connection.id,
     );
 
@@ -206,7 +202,7 @@ export async function POST(
   try {
     const { id } = await context.params;
     const { supabase, user, connection } =
-      await loadAuthorizedConnection(id);
+      await loadAuthorizedConnection(id, "admin");
 
     const provider = getIntegrationProvider(connection.providerId);
 
@@ -243,7 +239,8 @@ export async function POST(
     );
 
     await writeIntegrationActivity(supabase, {
-      userId: user.id,
+      workspaceId: connection.workspaceId,
+        userId: user.id,
       action: "integration_webhook_enabled",
       entityId: connection.id,
       title: `${provider.name} webhook enabled`,
@@ -283,17 +280,18 @@ export async function DELETE(
   try {
     const { id } = await context.params;
     const { supabase, user, connection } =
-      await loadAuthorizedConnection(id);
+      await loadAuthorizedConnection(id, "admin");
 
     const provider = getIntegrationProvider(connection.providerId);
     const endpoint = await disableIntegrationWebhookEndpoint(
       supabase,
-      user.id,
+      connection.workspaceId,
       connection.id,
     );
 
     if (endpoint) {
       await writeIntegrationActivity(supabase, {
+        workspaceId: connection.workspaceId,
         userId: user.id,
         action: "integration_webhook_disabled",
         entityId: connection.id,

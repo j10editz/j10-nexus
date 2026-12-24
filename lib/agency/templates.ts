@@ -82,7 +82,8 @@ export async function getTemplateBySlug(
 export async function applyWorkspaceTemplate(
   supabase: SupabaseClient,
   workspaceId: string,
-  templateSlug: string
+  templateSlug: string,
+  actorUserId: string
 ): Promise<ApplyTemplateResult> {
   const template = await getTemplateBySlug(supabase, templateSlug);
   if (!template) {
@@ -92,7 +93,7 @@ export async function applyWorkspaceTemplate(
   let agentsCreated = 0;
   let knowledgeTopicsCreated = 0;
 
-  // 1. Seed AI Employees into workforce_agents if table exists
+  // 1. Seed AI Employees into the workspace workforce
   const employees = Array.isArray(template.default_ai_employees)
     ? template.default_ai_employees
     : [];
@@ -100,17 +101,15 @@ export async function applyWorkspaceTemplate(
   if (employees.length > 0) {
     for (const emp of employees) {
       const { error: agentErr } = await supabase
-        .from("workforce_agents")
+        .from("employees")
         .insert({
           workspace_id: workspaceId,
+          user_id: actorUserId,
           name: emp.name,
           role: emp.role,
           department: emp.department || "Customer Operations",
-          status: "active",
-          system_prompt: emp.systemPrompt || template.system_prompt_blueprint || "Deliver professional enterprise assistance.",
-          metadata: {
-            seeded_from_template: templateSlug,
-          },
+          status: "Running",
+          avatar: String(emp.name).charAt(0).toUpperCase(),
         });
 
       if (!agentErr) {
@@ -127,13 +126,16 @@ export async function applyWorkspaceTemplate(
   if (topics.length > 0) {
     for (const topic of topics) {
       const { error: kbErr } = await supabase
-        .from("knowledge_articles")
+        .from("company_knowledge_documents")
         .insert({
           workspace_id: workspaceId,
+          user_id: actorUserId,
           title: topic,
-          category: template.vertical,
+          category: "internal_sop",
           content: `Initial blueprint documentation for ${topic}. Customized for ${template.name}. Update with your exact firm standard operating procedures (SOPs).`,
-          status: "published",
+          // A draft: the AI must not answer from placeholder text.
+          status: "draft",
+          is_grounding_active: false,
         });
 
       if (!kbErr) {

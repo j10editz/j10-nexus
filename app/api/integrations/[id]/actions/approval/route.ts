@@ -9,13 +9,11 @@ import {
 import {
   createIntegrationApiClient,
   getAuthenticatedIntegrationUser,
+  loadMemberIntegration,
   integrationApiErrorResponse,
   parseRequestObject,
 } from "../../../../../../lib/integrations/api";
 
-import {
-  getIntegrationConnectionById,
-} from "../../../../../../lib/integrations/database";
 
 import {
   createIntegrationActionFingerprint,
@@ -69,11 +67,7 @@ export async function POST(
       );
 
     const connection =
-      await getIntegrationConnectionById(
-        supabase,
-        user.id,
-        id,
-      );
+      await loadMemberIntegration(supabase, id, "manager");
 
     if (!connection) {
       return NextResponse.json(

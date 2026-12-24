@@ -18,7 +18,7 @@ export default function CreateEmployeeModal({
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [department, setDepartment] = useState("Sales");
-  const [model, setModel] = useState("GPT-5");
+  const [model, setModel] = useState("Automatic");
 
   if (!open) {
     return null;
@@ -47,7 +47,7 @@ export default function CreateEmployeeModal({
     setName("");
     setRole("");
     setDepartment("Sales");
-    setModel("GPT-5");
+    setModel("Automatic");
 
     onClose();
   }
@@ -181,7 +181,7 @@ export default function CreateEmployeeModal({
                 onChange={(e) => setModel(e.target.value)}
                 className="w-full rounded-xl border border-white/10 bg-[#111114] px-4 py-3 text-sm text-white outline-none"
               >
-                <option value="GPT-5">GPT-5</option>
+                <option value="Automatic">Automatic (recommended)</option>
                 <option value="Claude">Claude</option>
                 <option value="Gemini">Gemini</option>
               </select>

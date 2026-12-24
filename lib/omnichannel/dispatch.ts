@@ -1,5 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { InboxChannel, InboxMessage } from "@/types/inbox";
+import { getIntegrationCredentials } from "@/lib/integrations/credentials";
+import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
+import {
+  whatsappTransportHeaders,
+  whatsappTransportMessageEndpoint,
+  type WhatsAppTransportId,
+} from "@/lib/integrations/providers/whatsapp/transport";
 import { verifyReplyCollisionGuard } from "./collision";
 import { recordFirstResponseDelivered } from "./sla";
 import {
@@ -34,6 +41,8 @@ export interface OutboundDispatchResult {
 /**
  * Dispatches message to channel-specific provider adapter
  */
+const GRAPH_API_VERSION = process.env.META_WHATSAPP_GRAPH_API_VERSION?.trim() || "v26.0";
+
 export type ChannelDeliveryState = "queued" | "sent" | "delivered" | "failed" | "unavailable";
 
 export interface ChannelProviderCredentials {
@@ -43,6 +52,9 @@ export interface ChannelProviderCredentials {
   twilioFromPhone?: string;
   whatsappAccessToken?: string;
   whatsappPhoneNumberId?: string;
+  whatsappTransport?: WhatsAppTransportId;
+  whatsappSandbox?: boolean;
+  whatsappGraphVersion?: string;
   metaGraphAccessToken?: string;
   telegramBotToken?: string;
 }
@@ -83,6 +95,19 @@ export function resolveChannelBillableMetric(channel: string): BillableMetricNam
   return metric;
 }
 
+function platformCredentials(): ChannelProviderCredentials {
+  return {
+    resendApiKey: process.env.RESEND_API_KEY,
+    twilioAccountSid: process.env.TWILIO_ACCOUNT_SID,
+    twilioAuthToken: process.env.TWILIO_AUTH_TOKEN,
+    twilioFromPhone: process.env.TWILIO_FROM_PHONE,
+    whatsappAccessToken: process.env.WHATSAPP_ACCESS_TOKEN,
+    whatsappPhoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID,
+    metaGraphAccessToken: process.env.META_PAGE_ACCESS_TOKEN,
+    telegramBotToken: process.env.TELEGRAM_BOT_TOKEN,
+  };
+}
+
 /**
  * Dispatches message to channel-specific provider adapter using genuine credentials.
  * If credentials are missing or channel is unsupported, honestly returns 'unavailable' instead of pretending success.
@@ -90,11 +115,11 @@ export function resolveChannelBillableMetric(channel: string): BillableMetricNam
 export async function sendChannelProviderMessage(
   params: SendChannelMessageParams
 ): Promise<SendChannelMessageResult> {
-  const creds = params.credentials || {};
+  const creds = params.credentials ?? platformCredentials();
 
   switch (params.channel) {
     case "email": {
-      const apiKey = creds.resendApiKey || process.env.RESEND_API_KEY;
+      const apiKey = creds.resendApiKey;
       if (!apiKey) {
         return {
           provider: "resend",
@@ -139,20 +164,20 @@ export async function sendChannelProviderMessage(
     }
 
     case "sms": {
-      const accountSid = creds.twilioAccountSid || process.env.TWILIO_ACCOUNT_SID;
-      const authToken = creds.twilioAuthToken || process.env.TWILIO_AUTH_TOKEN;
-      const fromPhone = creds.twilioFromPhone || process.env.TWILIO_FROM_PHONE;
-      if (!accountSid || !authToken) {
+      const accountSid = creds.twilioAccountSid;
+      const authToken = creds.twilioAuthToken;
+      const fromPhone = creds.twilioFromPhone;
+      if (!accountSid || !authToken || !fromPhone) {
         return {
           provider: "twilio",
           status: "unavailable",
-          error: "SMS channel unconfigured: missing Twilio Account SID or Auth Token.",
+          error: "SMS channel unconfigured: missing Twilio Account SID, Auth Token, or phone number.",
         };
       }
       try {
         const form = new URLSearchParams({
           To: params.recipient,
-          From: fromPhone || "+15005550006",
+          From: fromPhone,
           Body: params.body,
         });
         const auth = Buffer.from(`${accountSid}:${authToken}`).toString("base64");
@@ -193,9 +218,10 @@ export async function sendChannelProviderMessage(
     case "whatsapp_group": {
       const provider =
         params.channel === "whatsapp_group" ? "whatsapp_cloud_group" : "whatsapp_cloud";
-      const token = creds.whatsappAccessToken || process.env.WHATSAPP_ACCESS_TOKEN;
-      const phoneId = creds.whatsappPhoneNumberId || process.env.WHATSAPP_PHONE_NUMBER_ID;
-      if (!token || !phoneId) {
+      const token = creds.whatsappAccessToken;
+      const phoneId = creds.whatsappPhoneNumberId;
+      const transport = creds.whatsappTransport ?? "meta_cloud";
+      if (!token || (transport === "meta_cloud" && !phoneId)) {
         return {
           provider,
           status: "unavailable",
@@ -203,15 +229,20 @@ export async function sendChannelProviderMessage(
         };
       }
       try {
-        const res = await fetch(`https://graph.facebook.com/v18.0/${phoneId}/messages`, {
+        const res = await fetch(whatsappTransportMessageEndpoint({
+          transport,
+          mode: creds.whatsappSandbox ? "sandbox" : "live",
+          phoneNumberId: phoneId ?? "",
+          graphApiVersion: creds.whatsappGraphVersion || GRAPH_API_VERSION,
+        }), {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${token}`,
+            ...whatsappTransportHeaders({ transport, credential: token }),
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
             messaging_product: "whatsapp",
-            to: params.recipient,
+            to: params.recipient.replace(/\D/g, "") || params.recipient,
             type: "text",
             text: { body: params.body },
           }),
@@ -243,7 +274,7 @@ export async function sendChannelProviderMessage(
     case "messenger": {
       const provider =
         params.channel === "instagram" ? "meta_graph_instagram" : "meta_graph_messenger";
-      const token = creds.metaGraphAccessToken || process.env.META_PAGE_ACCESS_TOKEN;
+      const token = creds.metaGraphAccessToken;
       if (!token) {
         return {
           provider,
@@ -252,7 +283,7 @@ export async function sendChannelProviderMessage(
         };
       }
       try {
-        const res = await fetch("https://graph.facebook.com/v18.0/me/messages", {
+        const res = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,
@@ -362,6 +393,44 @@ export async function sendChannelProviderMessage(
   }
 }
 
+const CHANNEL_PROVIDERS: Partial<Record<InboxChannel, string[]>> = {
+  email: ["resend"],
+  sms: ["twilio", "sms"],
+  whatsapp: ["whatsapp", "whatsapp-business", "whatsapp_cloud"],
+  whatsapp_group: ["whatsapp", "whatsapp-business", "whatsapp_cloud"],
+  instagram: ["instagram", "instagram-business", "meta"],
+  messenger: ["messenger", "meta"],
+  telegram: ["telegram"],
+};
+
+/** Staff may reply but not read keys, so the server reads them after the workspace check. */
+function credentialReader(supabase: SupabaseClient): SupabaseClient {
+  try {
+    return createWebhookServiceClient();
+  } catch {
+    return supabase;
+  }
+}
+
+async function readStoredKeys(
+  supabase: SupabaseClient,
+  workspaceId: string,
+  integration: { id?: string; credential_reference?: string | null },
+): Promise<Record<string, string | undefined>> {
+  if (!integration.id || !integration.credential_reference) return {};
+  try {
+    const stored = await getIntegrationCredentials(
+      credentialReader(supabase),
+      workspaceId,
+      integration.id,
+    );
+    return stored?.values ?? {};
+  } catch (error) {
+    console.error("Channel credentials could not be read:", error instanceof Error ? error.message : "unknown error");
+    return {};
+  }
+}
+
 /**
  * Resolves channel provider credentials server-side from the authenticated workspace's integrations.
  * If workspace-specific credentials are missing, inspects shared platform environment keys with explicit tenant accounting.
@@ -380,63 +449,50 @@ export async function resolveWorkspaceChannelCredentials(
   const creds: ChannelProviderCredentials = {};
   let isSharedPlatform = true;
 
-  if (integrations && integrations.length > 0) {
-    for (const integ of integrations) {
-      const p = (integ.provider || "").toLowerCase();
-      const cfg = {
-        ...(integ.metadata || {}),
-        ...(integ.public_configuration || {}),
-      } as Record<string, any>;
+  for (const integ of integrations ?? []) {
+    const p = (integ.provider || "").toLowerCase();
+    if (!CHANNEL_PROVIDERS[channel]?.includes(p)) continue;
 
-      if ((p === "resend" || p === "email") && channel === "email") {
-        if (cfg.resendApiKey || cfg.apiKey) {
-          creds.resendApiKey = cfg.resendApiKey || cfg.apiKey;
-          isSharedPlatform = false;
-        }
-      } else if ((p === "twilio" || p === "sms") && channel === "sms") {
-        if (cfg.twilioAccountSid && cfg.twilioAuthToken) {
-          creds.twilioAccountSid = cfg.twilioAccountSid;
-          creds.twilioAuthToken = cfg.twilioAuthToken;
-          creds.twilioFromPhone = cfg.twilioFromPhone;
-          isSharedPlatform = false;
-        }
-      } else if (
-        (p === "whatsapp" || p === "whatsapp_cloud") &&
-        (channel === "whatsapp" || channel === "whatsapp_group")
-      ) {
-        if (cfg.whatsappAccessToken && cfg.whatsappPhoneNumberId) {
-          creds.whatsappAccessToken = cfg.whatsappAccessToken;
-          creds.whatsappPhoneNumberId = cfg.whatsappPhoneNumberId;
-          isSharedPlatform = false;
-        }
-      } else if (
-        (p === "meta" || p === "instagram" || p === "messenger") &&
-        (channel === "instagram" || channel === "messenger")
-      ) {
-        if (cfg.metaGraphAccessToken || cfg.pageAccessToken) {
-          creds.metaGraphAccessToken = cfg.metaGraphAccessToken || cfg.pageAccessToken;
-          isSharedPlatform = false;
-        }
-      } else if (p === "telegram" && channel === "telegram") {
-        const { resolveTelegramBotToken } = await import("@/lib/telegram/bot-token");
-        const botToken = await resolveTelegramBotToken(supabase, workspaceId);
-        if (botToken) creds.telegramBotToken = botToken;
-        isSharedPlatform = false;
-      }
+    // The business connected its own account, so never borrow the platform's,
+    // even when its saved keys cannot be read.
+    isSharedPlatform = false;
+
+    if (p === "telegram") {
+      const { resolveTelegramBotToken } = await import("@/lib/telegram/bot-token");
+      const botToken = await resolveTelegramBotToken(credentialReader(supabase), workspaceId);
+      if (botToken) creds.telegramBotToken = botToken;
+      continue;
+    }
+
+    const cfg = {
+      ...(integ.metadata || {}),
+      ...(integ.public_configuration || {}),
+    } as Record<string, any>;
+    const vault = await readStoredKeys(supabase, workspaceId, integ);
+
+    if (channel === "email") {
+      creds.resendApiKey = vault.api_key || cfg.resendApiKey || cfg.apiKey;
+    } else if (channel === "sms") {
+      creds.twilioAccountSid = vault.account_sid || cfg.twilioAccountSid;
+      creds.twilioAuthToken = vault.auth_token || cfg.twilioAuthToken;
+      creds.twilioFromPhone = vault.phone_number || cfg.twilioFromPhone;
+    } else if (channel === "whatsapp" || channel === "whatsapp_group") {
+      creds.whatsappTransport = cfg.transport === "360dialog" ? "360dialog" : "meta_cloud";
+      creds.whatsappSandbox = cfg.sandbox === true;
+      creds.whatsappAccessToken =
+        (creds.whatsappTransport === "360dialog" ? vault.api_key : vault.access_token) ||
+        cfg.whatsappAccessToken;
+      creds.whatsappPhoneNumberId = cfg.phone_number_id
+        ? String(cfg.phone_number_id)
+        : cfg.whatsappPhoneNumberId;
+      creds.whatsappGraphVersion = cfg.graph_api_version;
+    } else {
+      creds.metaGraphAccessToken =
+        vault.page_access_token || vault.access_token || cfg.metaGraphAccessToken || cfg.pageAccessToken;
     }
   }
 
-  // If no workspace-level credentials found, fall back to shared platform env
-  if (isSharedPlatform) {
-    creds.resendApiKey = process.env.RESEND_API_KEY;
-    creds.twilioAccountSid = process.env.TWILIO_ACCOUNT_SID;
-    creds.twilioAuthToken = process.env.TWILIO_AUTH_TOKEN;
-    creds.twilioFromPhone = process.env.TWILIO_FROM_PHONE;
-    creds.whatsappAccessToken = process.env.WHATSAPP_ACCESS_TOKEN;
-    creds.whatsappPhoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-    creds.metaGraphAccessToken = process.env.META_PAGE_ACCESS_TOKEN;
-    creds.telegramBotToken = process.env.TELEGRAM_BOT_TOKEN;
-  }
+  if (isSharedPlatform) Object.assign(creds, platformCredentials());
 
   return { credentials: creds, isSharedPlatform };
 }
@@ -592,7 +648,12 @@ export async function dispatchOmnichannelMessage(
       external_message_id: dispatchResult.externalId,
       idempotency_key: idempotencyKey || null,
       content: input.body,
-      delivery_status: dispatchResult.status,
+      delivery_status:
+        dispatchResult.status === "queued"
+          ? "pending"
+          : dispatchResult.status === "unavailable"
+            ? "failed"
+            : dispatchResult.status,
       last_delivery_error: dispatchResult.error || null,
       retry_count: dispatchResult.status === "failed" ? 1 : 0,
       message_type: input.metadata?.stripeCheckoutUrl ? "payment_request" : "text",
@@ -649,7 +710,7 @@ export async function dispatchOmnichannelMessage(
     provider: dispatchResult.provider,
     recipient: input.recipient,
     external_message_id: dispatchResult.externalId,
-    status: dispatchResult.status,
+    status: dispatchResult.status === "unavailable" ? "failed" : dispatchResult.status,
     payload: {
       bodyLength: input.body.length,
       hasPayment: Boolean(input.metadata?.stripeCheckoutUrl),
@@ -659,7 +720,7 @@ export async function dispatchOmnichannelMessage(
   });
 
   return {
-    success: dispatchResult.status !== "failed",
+    success: dispatchResult.status !== "failed" && dispatchResult.status !== "unavailable",
     messageId: insertedMessage.id,
     provider: dispatchResult.provider,
     externalMessageId: dispatchResult.externalId || "",
@@ -689,7 +750,7 @@ export async function updateOmnichannelDeliveryStatus(
 ): Promise<{ success: boolean; messageId?: string; updatedStatus: string }> {
   const { data: message, error: findErr } = await supabase
     .from("inbox_messages")
-    .select("id, thread_id, delivery_status")
+    .select("id, thread_id, delivery_status, thread:inbox_threads(channel, external_thread_id)")
     .eq("external_message_id", input.externalMessageId)
     .eq("workspace_id", input.workspaceId)
     .maybeSingle();
@@ -702,11 +763,13 @@ export async function updateOmnichannelDeliveryStatus(
   }
 
   const now = input.occurredAt || new Date().toISOString();
+  const status = input.deliveryStatus === "undelivered" ? "failed" : input.deliveryStatus;
+  const thread = message.thread as unknown as { channel: string; external_thread_id: string | null } | null;
 
   await supabase
     .from("inbox_messages")
     .update({
-      delivery_status: input.deliveryStatus,
+      delivery_status: status,
       updated_at: now,
     })
     .eq("id", message.id)
@@ -716,10 +779,11 @@ export async function updateOmnichannelDeliveryStatus(
     workspace_id: input.workspaceId,
     thread_id: message.thread_id,
     message_id: message.id,
-    channel: "callback",
+    channel: thread?.channel ?? "crm",
     provider: input.provider,
+    recipient: thread?.external_thread_id ?? "unknown",
     external_message_id: input.externalMessageId,
-    status: input.deliveryStatus,
+    status: status === "read" ? "delivered" : status,
     payload: {
       deliveryCallback: true,
       rawPayload: input.rawPayload || {},

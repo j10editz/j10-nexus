@@ -220,6 +220,7 @@ export async function PATCH(
     await writeIntegrationActivity(
       supabase,
       {
+        workspaceId: wsContext.workspace.id,
         userId: wsContext.user.id,
 
         action:
@@ -372,6 +373,7 @@ export async function PUT(
     await writeIntegrationActivity(
       supabase,
       {
+        workspaceId: wsContext.workspace.id,
         userId: wsContext.user.id,
         action:
           "integration_configuration_updated",
@@ -455,6 +457,7 @@ export async function DELETE(
     await writeIntegrationActivity(
       supabase,
       {
+        workspaceId: wsContext.workspace.id,
         userId: wsContext.user.id,
 
         action:

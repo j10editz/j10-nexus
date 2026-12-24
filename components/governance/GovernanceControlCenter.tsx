@@ -69,7 +69,7 @@ export default function GovernanceControlCenter({
   // New Version Form state
   const [showNewVersionModal, setShowNewVersionModal] = useState(false);
   const [newPrompt, setNewPrompt] = useState("");
-  const [newModel, setNewModel] = useState("gpt-5.6-sol");
+  const [newModel, setNewModel] = useState("auto");
   const [newChangelog, setNewChangelog] = useState("");
 
   useEffect(() => {
@@ -936,11 +936,12 @@ export default function GovernanceControlCenter({
                 onChange={(e) => setNewModel(e.target.value)}
                 className="w-full mt-1 p-2 bg-slate-950 border border-slate-800 rounded text-xs text-slate-200"
               >
+                <option value="auto">Automatic (Recommended)</option>
                 <option value="gpt-5.6-sol">GPT-5.6 Sol (Frontier)</option>
                 <option value="gpt-5.6-terra">GPT-5.6 Terra (Standard)</option>
                 <option value="gpt-5.6-luna">GPT-5.6 Luna (Fast)</option>
-                <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
-                <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+                <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
+                <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (Fast)</option>
               </select>
             </div>
             <div>

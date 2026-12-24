@@ -16,6 +16,12 @@ export function getOpenAIApiKey(): string | null {
   return key && key.trim() ? key.trim() : null;
 }
 
+/** Accepts saved labels such as "GPT-5.6 Sol". Unknown or retired names return null. */
+export function usableOpenAIModel(model: string | null | undefined): string | null {
+  const id = model?.trim().toLowerCase().replace(/\s+/g, "-") ?? "";
+  return /^gpt-(4o|5\.\d)(-|$)/.test(id) ? id : null;
+}
+
 export async function runOpenAIAI(input: RunJ10AIInput): Promise<RunJ10AIResult> {
   const apiKey = getOpenAIApiKey();
   if (!apiKey) {
@@ -29,8 +35,9 @@ export async function runOpenAIAI(input: RunJ10AIInput): Promise<RunJ10AIResult>
     input.task === "critical_decision" ||
     input.task === "business_intelligence";
 
-  const model = input.forceModel || (isComplex ? "gpt-4o" : "gpt-4o-mini");
-  const displayName = input.forceModel ? `OpenAI (${input.forceModel})` : (isComplex ? "OpenAI GPT-4o" : "OpenAI GPT-4o Mini");
+  const forced = usableOpenAIModel(input.forceModel);
+  const model = forced || (isComplex ? "gpt-4o" : "gpt-4o-mini");
+  const displayName = forced ? `OpenAI (${forced})` : (isComplex ? "OpenAI GPT-4o" : "OpenAI GPT-4o Mini");
 
   const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [];
 
@@ -49,8 +56,10 @@ export async function runOpenAIAI(input: RunJ10AIInput): Promise<RunJ10AIResult>
   const completion = await client.chat.completions.create({
     model,
     messages,
-    max_tokens: input.maxOutputTokens ?? 2048,
-    temperature: input.temperature ?? 0.2,
+    // The GPT-5 family rejects max_tokens and a custom temperature.
+    ...(model.startsWith("gpt-5")
+      ? { max_completion_tokens: input.maxOutputTokens ?? 2048 }
+      : { max_tokens: input.maxOutputTokens ?? 2048, temperature: input.temperature ?? 0.2 }),
   });
 
   const choice = completion.choices?.[0];

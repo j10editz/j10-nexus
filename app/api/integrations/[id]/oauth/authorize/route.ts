@@ -6,6 +6,7 @@ import {
 import {
   createIntegrationApiClient,
   getAuthenticatedIntegrationUser,
+  loadMemberIntegration,
   integrationApiErrorResponse,
   writeIntegrationActivity,
 } from "@/lib/integrations/api";
@@ -15,7 +16,6 @@ import {
 } from "@/lib/integrations/connection-status";
 
 import {
-  getIntegrationConnectionById,
   updateIntegrationConnectionStatus,
 } from "@/lib/integrations/database";
 
@@ -151,11 +151,7 @@ export async function GET(
     }
 
     const connection =
-      await getIntegrationConnectionById(
-        supabase,
-        user.id,
-        id,
-      );
+      await loadMemberIntegration(supabase, id, "admin");
 
     if (!connection) {
       return NextResponse.json(
@@ -259,7 +255,7 @@ export async function GET(
     ) {
       await updateIntegrationConnectionStatus(
         supabase,
-        user.id,
+        { workspaceId: connection.workspaceId, actorUserId: user.id },
         connection.id,
         {
           status:
@@ -279,6 +275,7 @@ export async function GET(
     await writeIntegrationActivity(
       supabase,
       {
+        workspaceId: connection.workspaceId,
         userId:
           user.id,
         action:

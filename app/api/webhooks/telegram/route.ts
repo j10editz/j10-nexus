@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
 import { persistCanonicalTelegramInbound } from "@/lib/omnichannel/provider-contract";
 import { runTelegramAiJobsAfterResponse } from "@/lib/telegram/run-ai-jobs";
+import { parseTelegramCustomerLink } from "@/lib/telegram/customer-link";
 import { consumeTelegramBindingToken } from "@/lib/telegram/binding-token";
 import { consumeTelegramBusinessSession, findVerifiedSessionByTelegramUserId } from "@/lib/telegram/connection-session";
 import {
@@ -324,6 +325,23 @@ export async function POST(request: Request) {
             console.warn("[Telegram Webhook] Rejected invalid or expired business session token:", sessionVerification.error);
             return NextResponse.json({ ok: true });
           }
+        }
+
+        // Permanent customer link (/start w_...): the customer chose this business, and the welcome names it.
+        const customerIntegrationId = isGroup ? null : parseTelegramCustomerLink(param);
+        if (customerIntegrationId) {
+          const { data: target } = await supabase
+            .from("integrations")
+            .select("workspace_id, public_configuration")
+            .eq("id", customerIntegrationId)
+            .eq("provider", "telegram")
+            .eq("status", "connected")
+            .maybeSingle();
+          if (target?.public_configuration?.is_official !== true) {
+            if (chatId) await replyFromSharedBot(chatId, "This link is no longer active. Please ask the business for a new one.");
+            return NextResponse.json({ ok: true });
+          }
+          resolvedWorkspaceId = target.workspace_id;
         }
 
         // Mode 2: Shared Bot Lead Intake Binding (/start b_...)

@@ -384,7 +384,7 @@ export async function executeLiveIntegrationAction(
     const tokenSet =
       await readIntegrationOAuthTokenSet(
         input.supabase,
-        input.userId,
+        input.connection.workspaceId,
         input.connection.id,
       );
 

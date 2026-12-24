@@ -94,8 +94,8 @@ describe("Tier 2: Agency & Client Commercialization Engine", () => {
           },
         ] as any[],
         workspace_invitations: [] as any[],
-        workforce_agents: [] as any[],
-        knowledge_articles: [] as any[],
+        employees: [] as any[],
+        company_knowledge_documents: [] as any[],
         contacts: [] as any[],
         crm_proposals: [] as any[],
         marketing_campaigns: [] as any[],
@@ -317,12 +317,12 @@ describe("Tier 2: Agency & Client Commercialization Engine", () => {
       expect(state.workspaces[0].white_label_enabled).toBe(true);
 
       // Verify AI Employee seeded from blueprint
-      expect(state.workforce_agents.length).toBe(1);
-      expect(state.workforce_agents[0].name).toBe("Julian Hayes");
-      expect(state.workforce_agents[0].role).toBe("Solar Engineer");
+      expect(state.employees.length).toBe(1);
+      expect(state.employees[0].name).toBe("Julian Hayes");
+      expect(state.employees[0].role).toBe("Solar Engineer");
 
       // Verify Knowledge Hub seeded
-      expect(state.knowledge_articles.length).toBe(2);
+      expect(state.company_knowledge_documents.length).toBe(2);
 
       // 2. Retrieve client portfolio under agency master
       const agencyClients = await getAgencyClientWorkspaces(mockClient, "ws-master-agency");
@@ -346,11 +346,11 @@ describe("Tier 2: Agency & Client Commercialization Engine", () => {
         white_label_enabled: true,
       });
 
-      state.workforce_agents.push({
+      state.employees.push({
         id: "agt-1",
         workspace_id: clientId,
         name: "Julian Hayes",
-        status: "active",
+        status: "Running",
       });
 
       state.contacts.push(

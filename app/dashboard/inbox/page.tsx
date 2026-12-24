@@ -398,7 +398,7 @@ export default function UnifiedInboxPage() {
             threadId: activeThread.id,
             direction: "outbound",
             sender: "agent",
-            senderName: "Sarah Chen (Sales Specialist)",
+            senderName: "You",
             body: textToSend,
             timestamp: new Date().toISOString(),
             status: "sent",
@@ -425,12 +425,15 @@ export default function UnifiedInboxPage() {
           setTimeout(() => setStatusNotice(""), 3000);
           return;
         }
+
+        setStatusNotice(data.error || "The message was not sent.");
+        return;
       }
 
       const updated = appendThreadReply(activeThread, {
         threadId: activeThread.id,
         body: textToSend,
-        agentName: "Sarah Chen (Sales Specialist)",
+        agentName: "You",
       });
 
       setThreads((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
@@ -504,6 +507,9 @@ export default function UnifiedInboxPage() {
           setTimeout(() => setStatusNotice(""), 4000);
           return;
         }
+
+        setStatusNotice(msgData.error || "The payment link was created but not sent.");
+        return;
       }
 
       const updated = appendThreadReply(activeThread, {

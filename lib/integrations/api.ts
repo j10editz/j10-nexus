@@ -28,6 +28,13 @@ import {
 } from "../../types/integration-runtime";
 
 import {
+  getActiveWorkspaceContext,
+  hasMinimumRole,
+  type WorkspaceRole,
+} from "@/lib/workspaces/server";
+
+import {
+  getIntegrationConnectionById,
   IntegrationDatabaseError,
 } from "./database";
 
@@ -535,6 +542,9 @@ export async function writeIntegrationActivity(
     userId:
       string;
 
+    workspaceId:
+      string;
+
     action:
       string;
 
@@ -558,6 +568,9 @@ export async function writeIntegrationActivity(
   } = await supabase
     .from("activity_logs")
     .insert({
+      workspace_id:
+        input.workspaceId,
+
       user_id:
         input.userId,
 
@@ -815,4 +828,21 @@ export function integrationApiErrorResponse(
         500,
     },
   );
+}
+
+/** Loads a connection from the caller's active workspace, if their role allows it. */
+export async function loadMemberIntegration(
+  supabase: SupabaseClient,
+  connectionId: string,
+  minimumRole: WorkspaceRole,
+) {
+  const context = await getActiveWorkspaceContext();
+  if (!context) return null;
+  if (!hasMinimumRole(context.membership.role, minimumRole)) {
+    throw new IntegrationApiValidationError(
+      "Your role does not allow this. Ask a workspace admin.",
+      "INTEGRATION_ROLE_REQUIRED",
+    );
+  }
+  return getIntegrationConnectionById(supabase, context.workspace.id, connectionId);
 }

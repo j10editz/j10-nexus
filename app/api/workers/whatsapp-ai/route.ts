@@ -1,22 +1,23 @@
 import { NextResponse } from "next/server";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
-import { isAuthorizedWorker } from "@/lib/workers/auth";
+import { isAuthorizedWorkerRequest } from "@/lib/workers/auth";
 import { processWhatsAppAiJobsOnce } from "@/lib/whatsapp/ai-worker";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 /**
  * Validates worker invocation against WHATSAPP_WORKER_SECRET / TELEGRAM_WORKER_SECRET using constant-time comparison.
  * Strictly rejects missing tokens, incorrect tokens, and normal browser/workspace sessions.
  * Never falls back to SUPABASE_SERVICE_ROLE_KEY or unauthenticated calls.
  */
-function verifyWorkerAuth(request: Request): boolean {
-  return isAuthorizedWorker(request, process.env.WHATSAPP_WORKER_SECRET, process.env.TELEGRAM_WORKER_SECRET);
+function verifyWorkerAuth(request: Request): Promise<boolean> {
+  return isAuthorizedWorkerRequest(request, process.env.WHATSAPP_WORKER_SECRET, process.env.TELEGRAM_WORKER_SECRET);
 }
 
 async function handleWorkerExecution(request: Request) {
   try {
-    if (!verifyWorkerAuth(request)) {
+    if (!(await verifyWorkerAuth(request))) {
       return NextResponse.json(
         { error: "Unauthorized: Invalid or missing worker authentication token" },
         { status: 401 }

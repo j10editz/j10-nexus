@@ -831,9 +831,7 @@ export async function POST(
         "activity_logs"
       )
       .insert({
-        ...(task.workspace_id
-          ? { workspace_id: task.workspace_id }
-          : {}),
+        workspace_id: workspaceId,
 
         user_id:
           user.id,
@@ -1157,9 +1155,7 @@ export async function POST(
           "activity_logs"
         )
         .insert({
-          ...(task.workspace_id
-            ? { workspace_id: task.workspace_id }
-            : {}),
+          workspace_id: workspaceId,
 
           user_id:
             user.id,
@@ -1344,8 +1340,7 @@ export async function POST(
       await dispatchAutomationEvent({
         supabase,
 
-        userId:
-          user.id,
+        workspaceId,
 
         origin:
           new URL(
@@ -1578,9 +1573,7 @@ export async function POST(
           "activity_logs"
         )
         .insert({
-          ...(task.workspace_id
-            ? { workspace_id: task.workspace_id }
-            : {}),
+          workspace_id: workspaceId,
 
           user_id:
             user.id,

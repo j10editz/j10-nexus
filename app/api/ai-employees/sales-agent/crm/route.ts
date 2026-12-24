@@ -44,7 +44,6 @@ type SalesAgentAction =
 
 type CRMContact = {
   id: string;
-  user_id: string;
   workspace_id?: string;
 
   first_name: string;
@@ -425,7 +424,6 @@ export async function GET(
       .select(
         `
         id,
-        user_id,
         first_name,
         last_name,
         email,
@@ -1781,9 +1779,7 @@ async function generateJ10SalesRecommendation(
   const input = `
 OPPORTUNITY A
 
-Name: ${getFullName(
-    contact
-  )}
+Name: this contact
 
 Company: ${
     contact.company ??

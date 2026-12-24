@@ -179,10 +179,6 @@ function getZeroRoiSummary(workspaceId: string): RoiAttributionSummary {
 }
 
 function formatAgentName(agentId: string): string {
-  if (agentId === "sales-agent") return "Sarah Chen (Sales)";
-  if (agentId === "support-agent") return "Aria Nexus (Support)";
-  if (agentId === "marketing-agent") return "Alex Vance (Marketing)";
-  if (agentId === "finance-agent") return "Marcus Sterling (Finance)";
   return agentId
     .split("-")
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))

@@ -5,7 +5,10 @@
  */
 
 import type { BudgetUtilization } from "@/types/governance";
-import { getActiveAIProvider } from "@/lib/ai/runtime";
+import { GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL } from "@/lib/ai/gemini-text";
+import { usableGeminiModel } from "@/lib/ai/providers/gemini";
+import { usableOpenAIModel } from "@/lib/ai/providers/openai";
+import { getActiveAIProvider, getOpenAIApiKey } from "@/lib/ai/runtime";
 
 export type GovernedWorkload = "fast" | "standard" | "complex" | "critical";
 
@@ -64,20 +67,23 @@ export function selectGovernedModel(input: {
 
   // Model selection matrix
   let primaryModel = "gpt-5.6-terra";
-  let fallbackModel = "gemini-2.5-flash";
+  let fallbackModel = GEMINI_PRIMARY_MODEL;
   let estimatedCostUsd = 0.05;
   let reasoningEffort: "none" | "low" | "medium" | "high" | "max" = "medium";
   let routingReason = `Routed to ${workload} tier.`;
 
-  if (input.forceModel) {
-    primaryModel = input.forceModel;
-    fallbackModel = "gemini-2.5-flash";
-    routingReason = `Forced model override: ${input.forceModel}.`;
+  // "Automatic", unknown and retired names fall back to normal routing.
+  const forceModel = usableGeminiModel(input.forceModel) ?? usableOpenAIModel(input.forceModel);
+
+  if (forceModel) {
+    primaryModel = forceModel;
+    fallbackModel = GEMINI_PRIMARY_MODEL;
+    routingReason = `Forced model override: ${forceModel}.`;
   } else {
     switch (workload) {
       case "fast":
         primaryModel = "gpt-5.6-luna";
-        fallbackModel = "gemini-2.5-flash";
+        fallbackModel = GEMINI_FALLBACK_MODEL;
         estimatedCostUsd = 0.005;
         reasoningEffort = "none";
         routingReason = downrankedForBudget
@@ -86,7 +92,7 @@ export function selectGovernedModel(input: {
         break;
       case "standard":
         primaryModel = "gpt-5.6-terra";
-        fallbackModel = "gemini-2.5-flash";
+        fallbackModel = GEMINI_PRIMARY_MODEL;
         estimatedCostUsd = 0.04;
         reasoningEffort = "low";
         routingReason = downrankedForBudget
@@ -95,14 +101,14 @@ export function selectGovernedModel(input: {
         break;
       case "complex":
         primaryModel = "gpt-5.6-sol";
-        fallbackModel = "gemini-2.5-pro";
+        fallbackModel = GEMINI_PRIMARY_MODEL;
         estimatedCostUsd = 0.15;
         reasoningEffort = "high";
         routingReason = "Complex Tier: Frontier reasoning and deep tool planning.";
         break;
       case "critical":
         primaryModel = "gpt-5.6-sol";
-        fallbackModel = "gemini-2.5-pro";
+        fallbackModel = GEMINI_PRIMARY_MODEL;
         estimatedCostUsd = 0.35;
         reasoningEffort = "max";
         routingReason = "Critical Tier: Maximum reasoning effort with zero tolerance for error.";
@@ -119,11 +125,13 @@ export function selectGovernedModel(input: {
     fallbackProvider = "development";
   } else if (activeProvider === "gemini") {
     primaryProvider = "gemini";
-    fallbackProvider = "openai";
-    // Swap model priority for Gemini native
-    const temp = primaryModel;
-    primaryModel = fallbackModel;
-    fallbackModel = temp;
+    const openAiModel = primaryModel.startsWith("gemini-") ? "gpt-5.6-terra" : primaryModel;
+    primaryModel = primaryModel.startsWith("gemini-") ? primaryModel : fallbackModel;
+    // Without an OpenAI key the backup is Google's lighter model.
+    fallbackProvider = getOpenAIApiKey() ? "openai" : "gemini";
+    fallbackModel = fallbackProvider === "openai" ? openAiModel : GEMINI_FALLBACK_MODEL;
+  } else if (primaryModel.startsWith("gemini-")) {
+    primaryModel = "gpt-5.6-terra";
   }
 
   return {

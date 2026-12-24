@@ -931,7 +931,7 @@ export function buildGoogleExternalTriggerEvent(args: {
       args.receipt.providerEventType,
 
     workspaceId:
-      args.endpoint.userId,
+      args.endpoint.workspaceId,
 
     occurredAt:
       args.receipt.occurredAt,

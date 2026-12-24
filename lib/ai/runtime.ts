@@ -22,7 +22,7 @@ J10 NEXUS AI RUNTIME — MULTI-PROVIDER ARCHITECTURE
 ============================================================
 
 Supported Providers:
-1. Google Gemini (Google AI Studio / Gemini 2.5 Flash & Pro)
+1. Google Gemini (Google AI Studio)
    - Configured via GEMINI_API_KEY or GOOGLE_AI_STUDIO_API_KEY
    - Zero-cost under 1-year AI Studio access
    - Sub-second low-latency conversational generation
@@ -39,6 +39,8 @@ Supported Providers:
 */
 
 export function getJ10AIMode(): J10AIMode {
+  // The live site must never answer customers with sample text.
+  if (process.env.VERCEL_ENV === "production") return "live";
   const configuredMode = process.env.J10_AI_MODE?.trim().toLowerCase();
   return configuredMode === "live" ? "live" : "development";
 }
@@ -329,6 +331,10 @@ export async function runJ10AI({
       temperature,
       forceModel,
     });
+  }
+
+  if (mode === "live") {
+    throw new Error("No AI provider is configured. Add GEMINI_API_KEY to the server settings.");
   }
 
   // Development mode is the safe, zero-cost default

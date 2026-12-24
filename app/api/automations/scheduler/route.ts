@@ -4,12 +4,20 @@ import {
 } from "next/server";
 
 import { createServerSupabaseClient } from "@/lib/auth";
+import {
+  createAutomationBridgeCookieHeader,
+  createAutomationBridgeServiceClient,
+} from "@/lib/automation/bridge-auth";
+import { runDueCampaigns } from "@/lib/marketing/broadcast";
+import { isAuthorizedWorkerRequest } from "@/lib/workers/auth";
 import { requireApiWorkspaceContext } from "@/lib/workspaces/server";
 
 import {
   getNextScheduledRun,
   isScheduleDue,
 } from "@/lib/automation/schedule";
+
+export const maxDuration = 60;
 
 /*
 ============================================================
@@ -31,7 +39,7 @@ Responsibilities:
 
 type ScheduledAutomation = {
   id: string;
-  workspace_id?: string;
+  workspace_id: string;
   user_id: string;
   name: string;
   status: string;
@@ -127,12 +135,25 @@ export async function POST(
   request: NextRequest
 ) {
   try {
-    const auth = await requireApiWorkspaceContext("manager");
-    if (auth.error) {
-      return auth.error;
+    // The database's own timer runs every workspace; a manager can only run theirs.
+    const isWorker = await isAuthorizedWorkerRequest(request, process.env.CRON_SECRET);
+    let managerWorkspaceId: string | null = null;
+    if (!isWorker) {
+      const auth = await requireApiWorkspaceContext("manager");
+      if (auth.error) {
+        return auth.error;
+      }
+      managerWorkspaceId = auth.context.workspace.id;
     }
-    const { context: wsContext } = auth;
-    const supabase = createServerSupabaseClient();
+    const supabase = isWorker
+      ? createAutomationBridgeServiceClient()
+      : createServerSupabaseClient();
+    const campaigns = isWorker
+      ? await runDueCampaigns(supabase).catch((error) => {
+          console.error("Scheduled campaigns could not run:", error);
+          return null;
+        })
+      : null;
 
     const schedulerStartedAt =
       new Date();
@@ -146,14 +167,8 @@ export async function POST(
     ============================================================
     */
 
-    const {
-      data:
-        rawAutomations,
-
-      error:
-        automationError,
-    } =
-      await supabase
+    const activeSchedules =
+      supabase
         .from(
           "automations"
         )
@@ -172,17 +187,25 @@ export async function POST(
           `
         )
         .eq(
-          "workspace_id",
-          wsContext.workspace.id
-        )
-        .eq(
           "status",
           "active"
         )
         .eq(
           "trigger_type",
           "schedule"
-        )
+        );
+
+    const {
+      data:
+        rawAutomations,
+
+      error:
+        automationError,
+    } =
+      await (managerWorkspaceId
+        ? activeSchedules.eq("workspace_id", managerWorkspaceId)
+        : activeSchedules.or(`next_run_at.is.null,next_run_at.lte.${schedulerStartedISO}`)
+      )
         .order(
           "next_run_at",
           {
@@ -192,7 +215,8 @@ export async function POST(
             nullsFirst:
               true,
           }
-        );
+        )
+        .limit(isWorker ? 20 : 200);
 
     if (
       automationError
@@ -233,6 +257,8 @@ export async function POST(
 
         message:
           "No active scheduled workflows found.",
+
+        campaigns,
 
         scheduler: {
           checkedAt:
@@ -400,7 +426,7 @@ export async function POST(
               )
               .eq(
                 "workspace_id",
-                wsContext.workspace.id
+                automation.workspace_id
               )
               .eq(
                 "status",
@@ -602,7 +628,7 @@ export async function POST(
           )
           .eq(
             "workspace_id",
-            wsContext.workspace.id
+            automation.workspace_id
           )
           .eq(
             "status",
@@ -709,7 +735,14 @@ export async function POST(
                   "application/json",
 
                 cookie:
-                  cookieHeader,
+                  isWorker
+                    ? createAutomationBridgeCookieHeader(
+                        automation.user_id,
+                        automation.workspace_id,
+                        automation.id,
+                        `schedule:${automation.id}:${scheduledFor}`
+                      )
+                    : cookieHeader,
               },
 
               cache:
@@ -888,6 +921,8 @@ export async function POST(
         dueCount > 0
           ? "J10 scheduler scan completed."
           : "J10 scheduler scan completed. No workflows were due.",
+
+      campaigns,
 
       scheduler: {
         checkedAt:

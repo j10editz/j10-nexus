@@ -67,7 +67,7 @@ export async function dispatchLeadReceivedOutbox(supabase: SupabaseClient, works
     throw new Error("J10 could not resolve the workspace automation owner.");
   }
   try {
-    const dispatch = await dispatchAutomationEvent({ supabase, userId: workspace.owner_user_id, origin, cookieHeader: "", triggerType: "lead.received", eventId: String(claim.canonical_event_id || eventId), dedupeKey: String(claim.canonical_event_id || eventId), payload: { intakeId, contactId: typeof claim.contact_id === "string" ? claim.contact_id : contactId, workspaceId, eventType: "lead.received" } });
+    const dispatch = await dispatchAutomationEvent({ supabase, workspaceId, origin, cookieHeader: "", triggerType: "lead.received", eventId: String(claim.canonical_event_id || eventId), dedupeKey: String(claim.canonical_event_id || eventId), payload: { intakeId, contactId: typeof claim.contact_id === "string" ? claim.contact_id : contactId, workspaceId, eventType: "lead.received" } });
     if (!dispatch.success) throw new Error("Automation dispatch failed.");
     const { data: completed } = await supabase.rpc("complete_lead_event_outbox", { p_workspace_id: workspaceId, p_intake_id: intakeId, p_claim_token: claimToken, p_delivered: true, p_error: null });
     if (!completed) throw new Error("J10 could not complete this lead event dispatch.");

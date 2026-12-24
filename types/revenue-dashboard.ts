@@ -166,7 +166,7 @@ export interface RecommendedAction {
 }
 
 export interface PlanUsage {
-  planTier: "starter" | "growth" | "scale" | "enterprise";
+  planTier: "none" | "founders3" | "starter" | "growth" | "business" | "enterprise";
   planName: string;
   priceMonthly: number;
   status: "active" | "trial" | "past_due";

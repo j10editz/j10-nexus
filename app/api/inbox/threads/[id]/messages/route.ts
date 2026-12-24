@@ -29,7 +29,7 @@ export async function POST(
     const {
       body: messageText,
       direction = "outbound",
-      agentName = "Sarah Chen (Sales Specialist)",
+      agentName = context.profile?.display_name || context.user.email || "Team member",
       stripePayment,
       externalMessageId,
     } = body;
@@ -81,6 +81,62 @@ export async function POST(
           },
         });
       }
+    }
+
+    // Every other customer channel goes through the dispatcher, which really sends
+    // the message and saves what happened to it.
+    if (direction === "outbound" && !["telegram", "crm"].includes(thread.channel)) {
+      const { data: contact } = thread.contact_id
+        ? await supabase
+            .from("contacts")
+            .select("phone, email")
+            .eq("id", thread.contact_id)
+            .eq("workspace_id", wsId)
+            .maybeSingle()
+        : { data: null };
+      const recipient =
+        thread.channel === "email"
+          ? contact?.email
+          : ["whatsapp", "sms"].includes(thread.channel)
+            ? contact?.phone
+            : null;
+
+      const { dispatchOmnichannelMessage } = await import("@/lib/omnichannel/dispatch");
+      const sent = await dispatchOmnichannelMessage(supabase, {
+        workspaceId: wsId,
+        threadId,
+        channel: thread.channel,
+        recipient: recipient || thread.external_thread_id || "",
+        body: messageText.trim(),
+        senderName: agentName,
+        senderUserId: context.user.id,
+        metadata: stripePayment
+          ? {
+              stripeCheckoutUrl: stripePayment.checkoutUrl,
+              amount: stripePayment.amount,
+              currency: "USD",
+              productName: stripePayment.productName,
+            }
+          : {},
+      });
+
+      return NextResponse.json(
+        {
+          success: sent.success,
+          error: sent.error,
+          message: {
+            id: sent.messageId,
+            threadId,
+            direction,
+            sender: "agent",
+            senderName: agentName,
+            body: messageText.trim(),
+            timestamp: new Date().toISOString(),
+            status: sent.success ? sent.deliveryStatus : "failed",
+          },
+        },
+        { status: sent.success ? 200 : 502 }
+      );
     }
 
     // 3. Persist message
@@ -136,7 +192,7 @@ export async function POST(
             .from("inbox_messages")
             .update({
               provider: dispatchResult.provider || "telegram",
-              delivery_status: dispatchResult.status === "sent" ? "sent" : (dispatchResult.status === "failed" ? "failed" : "queued"),
+              delivery_status: dispatchResult.status === "sent" ? "sent" : (dispatchResult.status === "failed" ? "failed" : "pending"),
               external_message_id: dispatchResult.externalId || null,
               metadata: {
                 ...metadata,

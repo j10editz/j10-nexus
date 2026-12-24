@@ -1,3 +1,4 @@
+import { getWorkspaceKnowledgeGrounding } from "@/lib/knowledge/service";
 import { NextResponse } from "next/server";
 import { getActiveWorkspaceContext } from "@/lib/workspaces/server";
 import { createServerSupabaseClient } from "@/lib/auth";
@@ -99,6 +100,8 @@ export async function POST(req: Request) {
       .map((f) => `Q: ${f.question}\nA: ${f.answer}`)
       .join("\n\n");
 
+    const { groundingPrompt } = await getWorkspaceKnowledgeGrounding(supabase, wsId, { customerFacing: true });
+
     const systemInstruction = `You are the official 24/7 AI Receptionist & Business Assistant representing "${businessName}".
 
 CRITICAL IDENTITY RULES:
@@ -111,18 +114,18 @@ CRITICAL IDENTITY RULES:
 
 BUSINESS PROFILE:
 - Business Name: ${businessName}
-- Overview: ${activeConfig.description || "Premium business services and solutions."}
-- Business Hours: ${activeConfig.business_hours || "Monday - Friday 9:00 AM - 6:00 PM"}
+- Overview: ${activeConfig.description || "Not provided. Say you do not have this information and offer a team member."}
+- Business Hours: ${activeConfig.business_hours || "Not provided. Say you do not have this information and offer a team member."}
 - Booking Link: ${activeConfig.booking_link || "Available upon request via /book"}
 - Escalation: ${activeConfig.escalation_instructions}
 
 SERVICES & PRICING:
-${formattedServices || "Custom services available on request."}
+${formattedServices || "Not provided. Say you do not have this information and offer a team member."}
 ${activeConfig.pricing_details ? `Additional Pricing Notes: ${activeConfig.pricing_details}` : ""}
 
 FREQUENTLY ASKED QUESTIONS (FAQS):
 ${formattedFaqs || "No specific FAQs provided."}
-
+${groundingPrompt ? `\nCOMPANY KNOWLEDGE:\n${groundingPrompt}\n` : ""}
 RESPONSE GUIDELINES:
 - Keep responses concise (2 to 4 punchy sentences or clear bullet points).
 - Proactively offer next steps (e.g. /book or /services) when appropriate.

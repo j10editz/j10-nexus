@@ -1,3 +1,4 @@
+import { geminiText, GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL } from "@/lib/ai/gemini-text";
 import "server-only";
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -8,6 +9,8 @@ import { assertWorkspaceEntitlement, recordVerifiedWorkspaceUsage } from "@/lib/
 import { WHATSAPP_RUNTIME_ADAPTER } from "@/lib/integrations/providers/whatsapp/adapter";
 import { WHATSAPP_ACTION_CAPABILITY_IDS } from "@/types/integration-whatsapp";
 import { getIntegrationCredentials } from "@/lib/integrations/credentials";
+import { whatsappTransportHeaders, whatsappTransportMessageEndpoint } from "@/lib/integrations/providers/whatsapp/transport";
+import { getWorkspaceKnowledgeGrounding } from "@/lib/knowledge/service";
 
 export interface WhatsAppAIMessageInput {
   supabase: SupabaseClient;
@@ -28,9 +31,6 @@ export interface WhatsAppAIResponseResult {
   skippedReason?: string;
 }
 
-const PRIMARY_MODEL = "gemini-3.8-flash";
-const FALLBACK_MODEL = "gemini-3.5-flash-lite";
-
 /**
  * Calls Google Gemini LLM with strict 8-second timeout, primary/fallback failover,
  * and prompt guardrails.
@@ -41,7 +41,7 @@ async function callGeminiAPI(
   systemInstruction: string,
   history: Array<{ role: "user" | "model"; text: string }> = []
 ): Promise<string | null> {
-  const models = [PRIMARY_MODEL, FALLBACK_MODEL];
+  const models = [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL];
 
   for (const model of models) {
     const contents: any[] = [];
@@ -91,8 +91,8 @@ async function callGeminiAPI(
             res.on("end", () => {
               try {
                 const json = JSON.parse(responseData);
-                if (res.statusCode === 200 && json.candidates?.[0]?.content?.parts?.[0]?.text) {
-                  resolve(json.candidates[0].content.parts[0].text.trim());
+                if (res.statusCode === 200 && geminiText(json)) {
+                  resolve(geminiText(json));
                 } else {
                   reject(new Error(json.error?.message || `HTTP ${res.statusCode}`));
                 }
@@ -277,6 +277,8 @@ export async function generateAndSendWhatsAppAIResponse(
     .map((f) => `Q: ${f.question}\nA: ${f.answer}`)
     .join("\n\n");
 
+  const { groundingPrompt } = await getWorkspaceKnowledgeGrounding(supabase, workspaceId, { customerFacing: true });
+
   const systemInstruction = `You are the official 24/7 AI Receptionist & Business Assistant representing "${businessName}" on WhatsApp.
 
 CRITICAL IDENTITY RULES:
@@ -289,18 +291,18 @@ CRITICAL IDENTITY RULES:
 
 BUSINESS PROFILE:
 - Business Name: ${businessName}
-- Overview: ${botConfig.description || "Premium business services and solutions."}
-- Business Hours: ${botConfig.business_hours || "Monday - Friday 9:00 AM - 6:00 PM"}
+- Overview: ${botConfig.description || "Not provided. Say you do not have this information and offer a team member."}
+- Business Hours: ${botConfig.business_hours || "Not provided. Say you do not have this information and offer a team member."}
 - Booking Link: ${botConfig.booking_link || "Available upon request"}
 - Escalation: ${botConfig.escalation_instructions}
 
 SERVICES & PRICING:
-${formattedServices || "Custom services available on request."}
+${formattedServices || "Not provided. Say you do not have this information and offer a team member."}
 ${botConfig.pricing_details ? `Additional Pricing Notes: ${botConfig.pricing_details}` : ""}
 
 FREQUENTLY ASKED QUESTIONS (FAQS):
 ${formattedFaqs || "No specific FAQs provided."}
-
+${groundingPrompt ? `\nCOMPANY KNOWLEDGE:\n${groundingPrompt}\n` : ""}
 RESPONSE GUIDELINES:
 - Keep WhatsApp messages concise (2 to 4 punchy sentences or clear bullet points).
 - Do not use markdown headers (###). Simple bolding (*word*) is acceptable on WhatsApp.
@@ -422,11 +424,12 @@ async function sendWhatsAppOutbound(args: {
     };
   }
 
-  const accessToken = credentials?.values?.access_token?.trim();
+  const transport = integrationRow.public_configuration?.transport === "360dialog" ? "360dialog" as const : "meta_cloud" as const;
+  const accessToken = credentials?.values?.[transport === "360dialog" ? "api_key" : "access_token"]?.trim();
   const publicConfig = (integrationRow.public_configuration || {}) as Record<string, any>;
   const phoneNumberId = publicConfig.phone_number_id ? String(publicConfig.phone_number_id).trim() : "";
 
-  if (!accessToken || !phoneNumberId) {
+  if (!accessToken || (transport === "meta_cloud" && !phoneNumberId)) {
     return {
       deliveryStatus: "failed",
       error: "whatsapp_credentials_or_phone_id_missing",
@@ -435,7 +438,12 @@ async function sendWhatsAppOutbound(args: {
 
   const digits = recipientPhone.replace(/\D/g, "");
   const version = publicConfig.graph_api_version || process.env.META_WHATSAPP_GRAPH_API_VERSION || "v26.0";
-  const url = `https://graph.facebook.com/${version}/${phoneNumberId}/messages`;
+  const url = whatsappTransportMessageEndpoint({
+    transport,
+    mode: publicConfig.sandbox === true ? "sandbox" : "live",
+    phoneNumberId,
+    graphApiVersion: version,
+  });
 
   const payload = {
     messaging_product: "whatsapp",
@@ -456,7 +464,7 @@ async function sendWhatsAppOutbound(args: {
     const res = await fetch(url, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${accessToken}`,
+        ...whatsappTransportHeaders({ transport, credential: accessToken }),
         "Content-Type": "application/json",
       },
       body: JSON.stringify(payload),

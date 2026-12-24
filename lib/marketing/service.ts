@@ -145,14 +145,14 @@ export function computeABTestMetrics(
 
 export async function generateMarketingCopy({
   supabase,
-  userId,
+  workspaceId,
   objective,
   channel,
   tone = "High Conversion & Professional",
   targetAudience = "leads",
 }: {
   supabase: SupabaseClient;
-  userId: string;
+  workspaceId: string;
   objective: string;
   channel: CampaignChannel;
   tone?: string;
@@ -160,7 +160,7 @@ export async function generateMarketingCopy({
 }): Promise<GenerateCopyResult> {
   const startedAt = performance.now();
 
-  const { groundingPrompt } = await getWorkspaceKnowledgeGrounding(supabase, userId);
+  const { groundingPrompt } = await getWorkspaceKnowledgeGrounding(supabase, workspaceId);
 
   const instructions = `You are the J10 NEXUS Elite Direct-Response Copywriting Specialist.
 Generate exactly 3 distinct, high-converting marketing copy variations for the following campaign.

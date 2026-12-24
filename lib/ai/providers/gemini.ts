@@ -1,14 +1,17 @@
 import { randomUUID } from "node:crypto";
+import { geminiText, redactPii, GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL } from "@/lib/ai/gemini-text";
 import type { RunJ10AIInput, RunJ10AIResult } from "./types";
 
 const GEMINI_API_HOST = "https://generativelanguage.googleapis.com";
 const GEMINI_API_VERSION = "v1beta";
 
-export type GeminiModelId =
-  | "gemini-2.5-flash"
-  | "gemini-2.5-pro"
-  | "gemini-1.5-flash"
-  | "gemini-1.5-pro";
+export type GeminiModelId = string;
+
+/** Saved agents may still name another provider's model or a Gemini model Google has retired. */
+export function usableGeminiModel(model: string | null | undefined): string | null {
+  const id = model?.trim().toLowerCase().replace(/\s+/g, "-");
+  return id?.startsWith("gemini-") && !/^gemini-[12]\./.test(id) ? id : null;
+}
 
 export function getGeminiApiKey(): string | null {
   const key =
@@ -24,12 +27,13 @@ export function selectGeminiModel(input: RunJ10AIInput): {
   reason: string;
   workload: "fast" | "standard" | "complex" | "critical";
 } {
-  const override = ((input.forceModel as GeminiModelId) || (process.env.GEMINI_MODEL?.trim() as GeminiModelId | undefined));
+  const forced = usableGeminiModel(input.forceModel);
+  const override = forced || usableGeminiModel(process.env.GEMINI_MODEL);
   if (override) {
     return {
       model: override,
       displayName: `Gemini (${override})`,
-      reason: input.forceModel ? "Selected by governed model router." : "Configured via GEMINI_MODEL environment variable.",
+      reason: forced ? "Selected by governed model router." : "Configured via GEMINI_MODEL environment variable.",
       workload: "standard",
     };
   }
@@ -41,8 +45,8 @@ export function selectGeminiModel(input: RunJ10AIInput): {
     case "critical_decision":
     case "business_intelligence":
       return {
-        model: "gemini-2.5-pro",
-        displayName: "Gemini 2.5 Pro",
+        model: GEMINI_PRIMARY_MODEL,
+        displayName: `Gemini (${GEMINI_PRIMARY_MODEL})`,
         reason: "Complex business reasoning and multi-step evaluation.",
         workload: "complex",
       };
@@ -59,8 +63,8 @@ export function selectGeminiModel(input: RunJ10AIInput): {
     case "simple_message":
     default:
       return {
-        model: "gemini-2.5-flash",
-        displayName: "Gemini 2.5 Flash",
+        model: GEMINI_PRIMARY_MODEL,
+        displayName: `Gemini (${GEMINI_PRIMARY_MODEL})`,
         reason: "Sub-second low-latency conversational response with verified business knowledge grounding.",
         workload: "fast",
       };
@@ -68,14 +72,37 @@ export function selectGeminiModel(input: RunJ10AIInput): {
 }
 
 export async function runGeminiAI(input: RunJ10AIInput): Promise<RunJ10AIResult> {
+  const chosen = selectGeminiModel(input);
+  try {
+    return await requestGemini(input, chosen);
+  } catch (error) {
+    if (chosen.model === GEMINI_FALLBACK_MODEL || !getGeminiApiKey()) throw error;
+    const backup = {
+      ...chosen,
+      model: GEMINI_FALLBACK_MODEL,
+      displayName: `Gemini (${GEMINI_FALLBACK_MODEL})`,
+      reason: `${chosen.model} was unavailable, so the backup model answered.`,
+    };
+    try {
+      return await requestGemini(input, backup);
+    } catch {
+      // Both models can be overloaded for a moment; one more try usually succeeds.
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      return requestGemini(input, backup);
+    }
+  }
+}
+
+async function requestGemini(
+  input: RunJ10AIInput,
+  { model, displayName, reason, workload }: ReturnType<typeof selectGeminiModel>,
+): Promise<RunJ10AIResult> {
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
     throw new Error(
       "GEMINI_API_KEY or GOOGLE_AI_STUDIO_API_KEY is not configured. Google AI Studio live mode cannot start."
     );
   }
-
-  const { model, displayName, reason, workload } = selectGeminiModel(input);
 
   const endpoint = new URL(
     `${GEMINI_API_HOST}/${GEMINI_API_VERSION}/models/${model}:generateContent`
@@ -85,7 +112,7 @@ export async function runGeminiAI(input: RunJ10AIInput): Promise<RunJ10AIResult>
     contents: [
       {
         role: "user",
-        parts: [{ text: input.input }],
+        parts: [{ text: redactPii(input.input) }],
       },
     ],
     generationConfig: {
@@ -108,7 +135,7 @@ export async function runGeminiAI(input: RunJ10AIInput): Promise<RunJ10AIResult>
     },
     body: JSON.stringify(payload),
     cache: "no-store",
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(25_000),
   });
 
   if (!response.ok) {
@@ -126,7 +153,7 @@ export async function runGeminiAI(input: RunJ10AIInput): Promise<RunJ10AIResult>
   const data = (await response.json()) as {
     candidates?: Array<{
       content?: {
-        parts?: Array<{ text?: string }>;
+        parts?: Array<{ text?: string; thought?: boolean }>;
       };
       finishReason?: string;
     }>;
@@ -138,11 +165,7 @@ export async function runGeminiAI(input: RunJ10AIInput): Promise<RunJ10AIResult>
   };
 
   const candidate = data.candidates?.[0];
-  const text =
-    candidate?.content?.parts
-      ?.map((p) => p.text ?? "")
-      .join("")
-      .trim() ?? "";
+  const text = geminiText(data);
 
   if (!text) {
     throw new Error("Google Gemini completed the request but returned no text content.");

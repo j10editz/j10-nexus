@@ -73,7 +73,7 @@ export async function POST(request: Request, context: RouteContext) {
       preference: "Automatic",
       maxOutputTokens: 500,
       instructions: buildWhatsAppAgentInstructions(effectiveAgent),
-      input: `Customer name: ${customerName}\nCustomer message: ${customerMessage}\n\nDraft the best safe reply.`,
+      input: `Customer message: ${customerMessage}\n\nDraft the best safe reply.`,
     });
 
     return NextResponse.json({

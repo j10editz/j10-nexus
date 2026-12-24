@@ -81,7 +81,7 @@ export async function qualifyAndSyncWhatsAppLead(
   const cleanPhone = input.senderPhone.replace(/[\s()+.-]/g, "");
   const fallbackName = input.customerName?.trim() || `WhatsApp ••••${cleanPhone.slice(-4)}`;
 
-  let resolvedWorkspaceId = workspaceId;
+  let resolvedWorkspaceId = workspaceId ?? "";
   if (!resolvedWorkspaceId) {
     const { data: member } = await supabase
       .from("workspace_memberships")
@@ -89,8 +89,9 @@ export async function qualifyAndSyncWhatsAppLead(
       .eq("user_id", userId)
       .limit(1)
       .maybeSingle();
-    resolvedWorkspaceId = member?.workspace_id || userId;
+    resolvedWorkspaceId = member?.workspace_id ?? "";
   }
+  if (!resolvedWorkspaceId) throw new Error("A workspace is required to qualify this lead.");
 
   const scoring = scoreCustomerIntent(input.messages);
 
@@ -184,7 +185,7 @@ export async function qualifyAndSyncWhatsAppLead(
     const { dispatchAutomationEvent } = await import("@/lib/automation/event-trigger-engine");
     await dispatchAutomationEvent({
       supabase,
-      userId,
+      workspaceId: resolvedWorkspaceId,
       origin,
       cookieHeader: "",
       triggerType: "new_crm_contact",

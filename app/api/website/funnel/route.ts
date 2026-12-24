@@ -197,7 +197,7 @@ export async function POST(request: Request) {
     } else {
       const { data, error } = await supabase
         .from("website_funnels")
-        .insert([updates])
+        .insert([{ ...updates, user_id: context.user.id }])
         .select()
         .single();
 

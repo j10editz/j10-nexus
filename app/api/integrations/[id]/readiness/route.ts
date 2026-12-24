@@ -9,13 +9,13 @@ import type {
 import {
   createIntegrationApiClient,
   getAuthenticatedIntegrationUser,
+  loadMemberIntegration,
   integrationApiErrorResponse,
   serializeIntegrationConnection,
   writeIntegrationActivity,
 } from "../../../../../lib/integrations/api";
 
 import {
-  getIntegrationConnectionById,
   updateIntegrationConnectionStatus,
 } from "../../../../../lib/integrations/database";
 
@@ -74,11 +74,7 @@ async function loadAuthorizedConnection(
   }
 
   const connection =
-    await getIntegrationConnectionById(
-      supabase,
-      user.id,
-      id,
-    );
+    await loadMemberIntegration(supabase, id, "viewer");
 
   if (!connection) {
     return {
@@ -272,7 +268,7 @@ export async function POST(
     let updatedConnection =
       await recordIntegrationHealthCheck(
         supabase,
-        user.id,
+        connection.workspaceId,
         connection.id,
         checkedAt,
       );
@@ -284,7 +280,7 @@ export async function POST(
       updatedConnection =
         await updateIntegrationConnectionStatus(
           supabase,
-          user.id,
+          { workspaceId: connection.workspaceId, actorUserId: user.id },
           connection.id,
           {
             status: "connected",
@@ -320,6 +316,7 @@ export async function POST(
     await writeIntegrationActivity(
       supabase,
       {
+        workspaceId: connection.workspaceId,
         userId:
           user.id,
 

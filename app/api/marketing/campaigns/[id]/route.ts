@@ -80,24 +80,6 @@ export async function PATCH(request: Request, context: RouteContext) {
       }
     }
 
-    // Support simulated broadcast execution
-    if (body.simulate_send === true) {
-      const { data: existing } = await supabase
-        .from("marketing_campaigns")
-        .select("target_count")
-        .eq("id", id)
-        .eq("workspace_id", wsContext.workspace.id)
-        .single();
-
-      const targets = existing?.target_count || 10;
-      updates.status = "completed";
-      updates.sent_count = targets;
-      updates.delivered_count = Math.max(0, targets - 1);
-      updates.read_count = Math.round(targets * 0.75);
-      updates.replied_count = Math.round(targets * 0.28);
-      updates.completed_at = new Date().toISOString();
-    }
-
     const { data: campaign, error } = await supabase
       .from("marketing_campaigns")
       .update(updates)

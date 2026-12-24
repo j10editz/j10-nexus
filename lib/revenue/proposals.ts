@@ -123,12 +123,13 @@ export async function createWorkspaceProposal(
   const secretKey = process.env.STRIPE_SECRET_KEY;
   let checkoutSessionId: string;
   let checkoutUrl: string;
-  let providerMode: "live" | "sandbox" = "sandbox";
+  let providerMode: "live" | "test" = "test";
 
   if (secretKey && secretKey.startsWith("sk_")) {
     try {
       const params = new URLSearchParams({
-        "payment_method_types[0]": "card",
+        // Managed Payments only covers digital goods with a tax code, not business services.
+        "managed_payments[enabled]": "false",
         mode: "payment",
         client_reference_id: input.workspaceId,
         success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}&proposal_id=${proposal.id}`,
@@ -171,7 +172,7 @@ export async function createWorkspaceProposal(
 
       checkoutSessionId = data.id;
       checkoutUrl = data.url;
-      providerMode = "live";
+      providerMode = secretKey.startsWith("sk_live_") ? "live" : "test";
     } catch (err) {
       if (err instanceof Error) throw err;
       throw new Error(`Stripe proposal checkout failed: ${String(err)}`);
@@ -183,7 +184,7 @@ export async function createWorkspaceProposal(
     // Offline development / test sandbox fixture
     checkoutSessionId = `cs_test_proposal_${proposal.id.slice(0, 8)}_${randomUUID().slice(0, 8)}`;
     checkoutUrl = `${origin}/checkout/${checkoutSessionId}`;
-    providerMode = "sandbox";
+    providerMode = "test";
   }
 
   const { data: checkout, error: checkoutError } = await supabase

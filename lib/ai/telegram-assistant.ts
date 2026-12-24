@@ -1,3 +1,5 @@
+import { geminiText, redactPii, GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL } from "@/lib/ai/gemini-text";
+import { getWorkspaceKnowledgeGrounding } from "@/lib/knowledge/service";
 import { SupabaseClient } from "@supabase/supabase-js";
 import https from "https";
 import { getIntegrationCredentials } from "@/lib/integrations/credentials";
@@ -45,6 +47,7 @@ export interface BotConfiguration {
  */
 export function formatTelegramHtml(text: string): { html: string; plain: string } {
   const plain = text
+    .replace(/<(b|i|u|s|code)>([\s\S]*?)<\/\1>/g, "$2")
     .replace(/\*\*(.*?)\*\*/g, "$1")
     .replace(/\*(.*?)\*/g, "$1")
     .replace(/__(.*?)__/g, "$1")
@@ -58,6 +61,8 @@ export function formatTelegramHtml(text: string): { html: string; plain: string 
     .replace(/>/g, "&gt;");
 
   const html = escaped
+    // Built-in replies use these tags; everything else stays escaped.
+    .replace(/&lt;(b|i|u|s|code)&gt;([\s\S]*?)&lt;\/\1&gt;/g, "<$1>$2</$1>")
     .replace(/\*\*(.*?)\*\*/g, "<b>$1</b>")
     .replace(/\*(.*?)\*/g, "<i>$1</i>")
     .replace(/__(.*?)__/g, "<u>$1</u>")
@@ -68,33 +73,10 @@ export function formatTelegramHtml(text: string): { html: string; plain: string 
   return { html, plain };
 }
 
-/**
- * Exact Google Gemini models:
- * Primary: gemini-3.8-flash
- * Fallback: gemini-3.5-flash-lite
- */
-const PRIMARY_MODEL = "gemini-3.8-flash";
-const FALLBACK_MODEL = "gemini-3.5-flash-lite";
-
 // Fallback key if neither environment nor vault configured
 const DEFAULT_GEMINI_KEY = process.env.GEMINI_API_KEY?.trim() || "";
 
-/**
- * Redacts PII (emails, phone numbers, payment card numbers, SSNs) from text
- * before transmitting to external AI model providers.
- */
-export function redactPii(text: string): string {
-  if (!text) return text;
-  return text
-    // Email addresses
-    .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi, "[email redacted]")
-    // Phone numbers (international, formatted, standard 10-digit)
-    .replace(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/g, "[phone redacted]")
-    // Credit card / payment card numbers (13-19 digits with spaces or hyphens)
-    .replace(/\b(?:\d[ -]*?){13,19}\b/g, "[payment info redacted]")
-    // Social Security Numbers (US format)
-    .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[ssn redacted]");
-}
+export { redactPii };
 
 /**
  * Calls Google Gemini LLM with strict 8-second timeout, primary/fallback failover,
@@ -117,7 +99,7 @@ export async function callGeminiAPI(
     parts: [{ text: redactPii(prompt) }],
   });
 
-  const modelsToTry = [PRIMARY_MODEL, FALLBACK_MODEL];
+  const modelsToTry = [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL];
 
   for (const model of modelsToTry) {
     const startTime = Date.now();
@@ -154,7 +136,8 @@ export async function callGeminiAPI(
               clearTimeout(timeout);
               try {
                 const json = JSON.parse(data);
-                if (json.candidates?.[0]?.content?.parts?.[0]?.text) {
+                const answer = geminiText(json);
+                if (answer) {
                   // Capture token usage from response without storing prompts or PII
                   const promptTokens = json.usageMetadata?.promptTokenCount || 0;
                   const candidateTokens = json.usageMetadata?.candidatesTokenCount || 0;
@@ -173,7 +156,7 @@ export async function callGeminiAPI(
                     })
                   );
 
-                  resolve(json.candidates[0].content.parts[0].text.trim());
+                  resolve(answer);
                 } else {
                   reject(new Error(json.error?.message || `HTTP ${res.statusCode}`));
                 }
@@ -255,13 +238,11 @@ export async function getWorkspaceBotConfig(
   const defaultConfig: BotConfiguration = {
     workspace_id: workspaceId,
     business_name: brandName,
-    description: `Official 24/7 client assistant for ${brandName}.`,
-    services: [
-      { id: "1", name: "Standard Consultation", description: "Comprehensive initial discovery and strategic planning.", price: "Complimentary", duration: "30 min" },
-      { id: "2", name: "Executive Engagement", description: "Dedicated operational implementation and managed services.", price: "Custom Quote", duration: "Flexible" },
-    ],
-    pricing_details: "Contact us or schedule an appointment for tailored pricing.",
-    business_hours: "Monday - Friday: 9:00 AM - 6:00 PM",
+    // Facts only the business can give. Left empty so the bot never invents them.
+    description: "",
+    services: [],
+    pricing_details: "",
+    business_hours: "",
     faqs: [
       { question: "How can I book an appointment?", answer: "Use the /book command or reply with your preferred day and time." },
       { question: "Can I speak to a real person?", answer: "Yes! Type /human or /agent at any time to transfer to a human specialist." },
@@ -270,7 +251,7 @@ export async function getWorkspaceBotConfig(
     tone: "professional",
     supported_languages: ["English", "Spanish", "French"],
     escalation_instructions: "Type /human or provide your email/phone for direct follow-up.",
-    welcome_message: `👋 Welcome to ${brandName}!\n\nI am your 24/7 AI Receptionist. How can we assist your business today?`,
+    welcome_message: "", // empty: /start greets with the saved business name
     ai_enabled: true,
     privacy_policy_url: "https://j10-nexus.vercel.app/privacy",
   };
@@ -332,7 +313,7 @@ export async function handleDeterministicCommands(
         text += `\n\n`;
       });
     } else {
-      text += `${botConfig.description || "We provide premium solutions tailored to your business needs."}\n\n`;
+      text += `${botConfig.description || "Our service list isn't available here yet. Ask me a question, or type <b>/human</b> to reach our team."}\n\n`;
     }
     if (botConfig.pricing_details) {
       text += `📌 <i>${botConfig.pricing_details}</i>\n\n`;
@@ -349,7 +330,7 @@ export async function handleDeterministicCommands(
     } else {
       text += `👉 <b>Request appointment:</b>\n`;
     }
-    text += `🕒 <b>Business Hours:</b> ${botConfig.business_hours || "Mon-Fri 9AM-6PM"}\n\n`;
+    if (botConfig.business_hours) text += `🕒 <b>Business Hours:</b> ${botConfig.business_hours}\n\n`;
     text += `To request an appointment, please reply directly here with your <b>preferred date and time</b> and what service you are interested in!`;
 
     // Flag thread for appointment intake
@@ -562,8 +543,7 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
 
     if (contact) {
       const parts: string[] = [];
-      if (contact.name) parts.push(`Name: ${contact.name}`);
-      if (contact.company) parts.push(`Company: ${contact.company}`);
+      if (contact.name) parts.push("Name: [OnFile]");
       if (contact.deal_stage) parts.push(`Stage: ${contact.deal_stage}`);
       if (contact.email) parts.push("Email: [OnFile]");
       if (contact.phone) parts.push("Phone: [OnFile]");
@@ -603,6 +583,8 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
     .map((f) => `Q: ${f.question}\nA: ${f.answer}`)
     .join("\n\n");
 
+  const { groundingPrompt } = await getWorkspaceKnowledgeGrounding(supabase, workspaceId, { customerFacing: true });
+
   const systemInstruction = `You are the official 24/7 AI Receptionist & Business Assistant representing "${businessName}".
 
 CRITICAL IDENTITY RULES:
@@ -615,18 +597,18 @@ CRITICAL IDENTITY RULES:
 
 BUSINESS PROFILE:
 - Business Name: ${businessName}
-- Overview: ${botConfig.description || "Premium business services and solutions."}
-- Business Hours: ${botConfig.business_hours || "Monday - Friday 9:00 AM - 6:00 PM"}
+- Overview: ${botConfig.description || "Not provided. Say you do not have this information and offer a team member."}
+- Business Hours: ${botConfig.business_hours || "Not provided. Say you do not have this information and offer a team member."}
 - Booking Link: ${botConfig.booking_link || "Available upon request via /book"}
 - Escalation: ${botConfig.escalation_instructions}
 
 SERVICES & PRICING:
-${formattedServices || "Custom services available on request."}
+${formattedServices || "Not provided. Say you do not have this information and offer a team member."}
 ${botConfig.pricing_details ? `Additional Pricing Notes: ${botConfig.pricing_details}` : ""}
 
 FREQUENTLY ASKED QUESTIONS (FAQS):
 ${formattedFaqs || "No specific FAQs provided."}
-
+${groundingPrompt ? `\nCOMPANY KNOWLEDGE:\n${groundingPrompt}\n` : ""}
 LEAD CONTEXT:
 ${knownLeadInfo || "No customer contact details captured yet."}
 

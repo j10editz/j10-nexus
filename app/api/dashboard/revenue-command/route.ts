@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiWorkspaceContext } from "@/lib/workspaces/server";
 import { createServerSupabaseClient } from "@/lib/auth";
+import { getPlanById, type PlanId } from "@/lib/billing/plans";
 import type {
   RevenueCommandDashboardData,
   PriorityLead,
@@ -64,9 +65,9 @@ export async function GET(request: Request) {
     // 3. Fetch Bookings / Appointments
     const { data: rawBookings } = await supabase
       .from("crm_bookings")
-      .select("id, contact_id, status, scheduled_start, scheduled_end, metadata, created_at")
+      .select("id, contact_id, status, scheduled_at, metadata, created_at")
       .eq("workspace_id", wsId)
-      .order("scheduled_start", { ascending: true })
+      .order("scheduled_at", { ascending: true })
       .limit(20);
 
     const bookings = rawBookings || [];
@@ -91,9 +92,14 @@ export async function GET(request: Request) {
     // 6. Fetch Workspace Subscription / Entitlements
     const { data: subscription } = await supabase
       .from("workspace_subscriptions")
-      .select("plan_tier, status, current_period_end")
+      .select("plan_id, status, current_period_end, monthly_message_limit, messages_used_this_period")
       .eq("workspace_id", wsId)
       .maybeSingle();
+
+    const plan =
+      subscription && subscription.plan_id !== "none"
+        ? getPlanById(subscription.plan_id as PlanId)
+        : null;
 
     // 7. Check Connected Channels
     const { data: integrations } = await supabase
@@ -237,7 +243,7 @@ export async function GET(request: Request) {
     const upcomingAppointments: AppointmentItem[] = [];
 
     bookings.forEach((b: any) => {
-      const startDate = new Date(b.scheduled_start || b.created_at);
+      const startDate = new Date(b.scheduled_at || b.created_at);
       const isToday = startDate.toISOString().split("T")[0] === todayStr;
       const apt: AppointmentItem = {
         id: b.id,
@@ -323,7 +329,7 @@ export async function GET(request: Request) {
       });
     }
 
-    const pendingAppointments = bookings.filter((b: any) => b.status === "pending");
+    const pendingAppointments = bookings.filter((b: any) => b.status === "scheduled");
     if (pendingAppointments.length > 0) {
       recommendedActions.push({
         id: "rec-pending-bookings",
@@ -500,12 +506,12 @@ export async function GET(request: Request) {
       recommendedActions,
 
       planUsage: {
-        planTier: (subscription?.plan_tier as any) || "growth",
-        planName: subscription?.plan_tier === "starter" ? "Starter Tier" : subscription?.plan_tier === "scale" ? "Scale Tier" : "Growth Tier (AI Receptionist + CRM)",
-        priceMonthly: subscription?.plan_tier === "starter" ? 49 : subscription?.plan_tier === "scale" ? 499 : 149,
-        status: subscription?.status || "active",
-        aiConversationsUsed: threads.length * 3,
-        aiConversationsLimit: 1000,
+        planTier: plan?.id ?? "none",
+        planName: plan?.name ?? "No active plan",
+        priceMonthly: plan?.price ?? 0,
+        status: subscription?.status || "none",
+        aiConversationsUsed: subscription?.messages_used_this_period ?? 0,
+        aiConversationsLimit: subscription?.monthly_message_limit ?? 0,
         leadsUsed: totalLeads,
         leadsLimit: 250,
         channelsConnected: connectedIntegrations.length || 1,

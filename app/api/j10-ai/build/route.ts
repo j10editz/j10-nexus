@@ -2,17 +2,14 @@ import {
   NextResponse,
 } from "next/server";
 
-import {
-  cookies,
-} from "next/headers";
-
-import {
-  createServerClient,
-} from "@supabase/ssr";
-
 import type {
   SupabaseClient,
 } from "@supabase/supabase-js";
+
+import { createServerSupabaseClient } from "@/lib/auth";
+import { BillingRequiredError } from "@/lib/billing/entitlements";
+import { createAiEmployee } from "@/lib/workforce/ai-employees";
+import { requireApiWorkspaceContext } from "@/lib/workspaces/server";
 
 type WorkflowAction = {
   order: number;
@@ -126,82 +123,13 @@ export async function POST(
       );
     }
 
-    const cookieStore =
-      await cookies();
-
-    const supabase =
-      createServerClient(
-        process.env
-          .NEXT_PUBLIC_SUPABASE_URL!,
-
-        process.env
-          .NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-
-        {
-          cookies: {
-            getAll() {
-              return cookieStore
-                .getAll();
-            },
-
-            setAll(
-              cookiesToSet
-            ) {
-              try {
-                cookiesToSet.forEach(
-                  ({
-                    name,
-                    value,
-                    options,
-                  }) => {
-                    cookieStore.set(
-                      name,
-                      value,
-                      options
-                    );
-                  }
-                );
-              } catch {
-                /*
-                 * Cookie writes may not
-                 * be available in every
-                 * execution context.
-                 */
-              }
-            },
-          },
-        }
-      );
-
-    const {
-      data: {
-        user,
-      },
-
-      error:
-        userError,
-    } =
-      await supabase.auth
-        .getUser();
-
-    if (
-      userError ||
-      !user
-    ) {
-      return NextResponse.json(
-        {
-          success:
-            false,
-
-          error:
-            "Unauthorized.",
-        },
-        {
-          status:
-            401,
-        }
-      );
+    const auth = await requireApiWorkspaceContext("manager");
+    if (auth.error) {
+      return auth.error;
     }
+    const supabase = createServerSupabaseClient();
+    const workspaceId = auth.context.workspace.id;
+    const userId = auth.context.user.id;
 
     const isEmployeeIntent =
       intent ===
@@ -227,8 +155,9 @@ export async function POST(
       return buildEmployee({
         supabase,
 
-        userId:
-          user.id,
+        workspaceId,
+
+        userId,
 
         originalRequest,
 
@@ -269,8 +198,9 @@ export async function POST(
       return buildWorkflow({
         supabase,
 
-        userId:
-          user.id,
+        workspaceId,
+
+        userId,
 
         originalRequest,
 
@@ -305,6 +235,13 @@ export async function POST(
       }
     );
   } catch (error) {
+    if (error instanceof BillingRequiredError) {
+      return NextResponse.json(
+        { success: false, error: error.message, code: error.code },
+        { status: error.status }
+      );
+    }
+
     console.error(
       "J10 AI build API error:",
       error
@@ -334,12 +271,16 @@ BUILD AI EMPLOYEE
 
 async function buildEmployee({
   supabase,
+  workspaceId,
   userId,
   originalRequest,
   recommendedTools,
 }: {
   supabase:
     SupabaseClient;
+
+  workspaceId:
+    string;
 
   userId:
     string;
@@ -520,97 +461,13 @@ async function buildEmployee({
       "Marketing";
   }
 
-  const avatar =
-    employeeName
-      .replace(
-        "AI ",
-        ""
-      )
-      .trim()
-      .charAt(0)
-      .toUpperCase() ||
-    "J";
-
-  const {
-    data:
-      createdEmployee,
-
-    error:
-      createError,
-  } =
-    await supabase
-      .from(
-        "employees"
-      )
-      .insert({
-        user_id:
-          userId,
-
-        name:
-          employeeName,
-
-        role,
-
-        department,
-
-        status:
-          "Running",
-
-        tasks_completed:
-          0,
-
-        revenue_generated:
-          0,
-
-        last_active:
-          "Just now",
-
-        avatar,
-
-        model:
-          "GPT-5",
-      })
-      .select(
-        `
-        id,
-        user_id,
-        name,
-        role,
-        department,
-        status,
-        tasks_completed,
-        revenue_generated,
-        last_active,
-        avatar,
-        model,
-        created_at
-        `
-      )
-      .single();
-
-  if (
-    createError ||
-    !createdEmployee
-  ) {
-    console.error(
-      "J10 AI employee build error:",
-      createError
-    );
-
-    return NextResponse.json(
-      {
-        success:
-          false,
-
-        error:
-          "J10 AI could not create the employee.",
-      },
-      {
-        status:
-          500,
-      }
-    );
-  }
+  const createdEmployee = await createAiEmployee(supabase, {
+    workspaceId,
+    userId,
+    name: employeeName,
+    role,
+    department,
+  });
 
   const {
     error:
@@ -621,6 +478,9 @@ async function buildEmployee({
         "activity_logs"
       )
       .insert({
+        workspace_id:
+          workspaceId,
+
         user_id:
           userId,
 
@@ -696,6 +556,7 @@ BUILD EXACT APPROVED WORKFLOW
 
 async function buildWorkflow({
   supabase,
+  workspaceId,
   userId,
   originalRequest,
   recommendedTools,
@@ -703,6 +564,9 @@ async function buildWorkflow({
 }: {
   supabase:
     SupabaseClient;
+
+  workspaceId:
+    string;
 
   userId:
     string;
@@ -722,70 +586,50 @@ async function buildWorkflow({
    * approved blueprint without reinterpreting it.
    */
 
-  const {
-    data:
-      createdWorkflow,
-
-    error:
-      workflowError,
-  } =
-    await supabase
-      .from(
-        "workflows"
-      )
-      .insert({
-        user_id:
-          userId,
-
-        name:
-          blueprint.name,
-
-        description:
-          blueprint.description,
-
-        status:
-          "Draft",
-
-        trigger_type:
-          blueprint.triggerType,
-
-        trigger_config:
-          blueprint.triggerConfig,
-
-        actions:
-          blueprint.actions,
-
-        runs_count:
-          0,
-
-        last_run_at:
-          null,
-      })
-      .select("*")
-      .single();
-
-  if (
-    workflowError ||
-    !createdWorkflow
-  ) {
-    console.error(
-      "J10 AI workflow build error:",
-      workflowError
-    );
-
-    return NextResponse.json(
-      {
-        success:
-          false,
-
-        error:
-          "J10 AI could not create the automation.",
+  const { data: createdWorkflow, error: workflowError } = await supabase
+    .from("automations")
+    .insert({
+      workspace_id: workspaceId,
+      user_id: userId,
+      name: blueprint.name,
+      description: blueprint.description,
+      status: "draft",
+      trigger_type: blueprint.triggerType === "Schedule" ? "schedule" : "manual",
+      trigger_config: {
+        ...blueprint.triggerConfig,
+        requested_trigger: blueprint.triggerLabel,
       },
-      {
-        status:
-          500,
-      }
-    );
+    })
+    .select("*")
+    .single();
+
+  if (workflowError || !createdWorkflow) {
+    throw workflowError ?? new Error("The workflow was not created.");
+  }
+
+  const { error: stepsError } = await supabase.from("automation_steps").insert(
+    [...blueprint.actions]
+      .sort((a, b) => a.order - b.order)
+      .map((action, index) => ({
+        automation_id: createdWorkflow.id,
+        workspace_id: workspaceId,
+        user_id: userId,
+        step_order: index + 1,
+        name: action.label,
+        step_type: "ai_task",
+        task_type: "general",
+        instructions: action.label,
+        config: { ...action.config, blueprint_action: action.type },
+      }))
+  );
+
+  if (stepsError) {
+    await supabase
+      .from("automations")
+      .delete()
+      .eq("id", createdWorkflow.id)
+      .eq("workspace_id", workspaceId);
+    throw stepsError;
   }
 
   const {
@@ -797,6 +641,9 @@ async function buildWorkflow({
         "activity_logs"
       )
       .insert({
+        workspace_id:
+          workspaceId,
+
         user_id:
           userId,
 
@@ -857,7 +704,7 @@ async function buildWorkflow({
       "workflow",
 
     message:
-      "J10 AI successfully created the approved automation.",
+      "Draft workflow created. Open Automation, choose an AI employee for each step, then publish it.",
 
     ownerId:
       userId,

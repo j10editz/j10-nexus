@@ -529,6 +529,7 @@ describe("Tier 3 — True Omnichannel Operations", () => {
           credentials: {
             twilioAccountSid: "AC_live_123",
             twilioAuthToken: "auth_token_456",
+            twilioFromPhone: "+15550001111",
           },
         });
         expect(sms.provider).toBe("twilio");

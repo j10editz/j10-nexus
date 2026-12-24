@@ -60,7 +60,7 @@ async function markEventProcessed(
         event.id,
       )
       .eq(
-        "user_id",
+        "workspace_id",
         event.workspaceId,
       );
 
@@ -104,7 +104,7 @@ async function markEventDispatchFailed(
         event.id,
       )
       .eq(
-        "user_id",
+        "workspace_id",
         event.workspaceId,
       );
 
@@ -179,7 +179,7 @@ export async function dispatchIntegrationAutomationEvent({
     await dispatchAutomationEvent({
       supabase,
 
-      userId:
+      workspaceId:
         event.workspaceId,
 
       origin,

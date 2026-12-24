@@ -52,7 +52,7 @@ export function whatsappTransportMessageEndpoint(input: {
       input.mode === "sandbox"
         ? D360_SANDBOX_BASE_URL
         : D360_PRODUCTION_BASE_URL;
-    return `${baseUrl}/v1/messages`;
+    return input.mode === "sandbox" ? `${baseUrl}/v1/messages` : `${baseUrl}/messages`;
   }
 
   return `https://graph.facebook.com/${input.graphApiVersion}/${input.phoneNumberId}/messages`;

@@ -357,6 +357,7 @@ export async function executeGovernedAgentTask(
     });
     output = aiResult.text || (aiResult as any).output || "";
     providerUsed = aiResult.provider;
+    if (!aiResult.simulated) modelUsed = aiResult.model;
     if (aiResult.usage && (aiResult.usage.inputTokens > 0 || aiResult.usage.outputTokens > 0)) {
       reportedUsage = aiResult.usage;
     }
@@ -399,6 +400,7 @@ export async function executeGovernedAgentTask(
       });
       output = fallbackResult.text || (fallbackResult as any).output || "";
       providerUsed = fallbackResult.provider;
+      if (!fallbackResult.simulated) modelUsed = fallbackResult.model;
       if (fallbackResult.usage && (fallbackResult.usage.inputTokens > 0 || fallbackResult.usage.outputTokens > 0)) {
         reportedUsage = fallbackResult.usage;
       }

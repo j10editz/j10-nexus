@@ -32,6 +32,7 @@ import {
 
 import { WhatsAppConnectionChoice } from "@/components/whatsapp/WhatsAppConnectionChoice";
 import { getOfficialTelegramBindingLink } from "@/lib/telegram/official-binding-link";
+import { getTelegramCustomerLink } from "@/lib/telegram/customer-link";
 import { ALL_42_INTEGRATIONS, type IntegrationDrawerData } from "@/lib/integrations/catalog-data";
 import IntegrationBrandLogo from "@/components/integrations/IntegrationBrandLogo";
 import TwilioConnectModal from "@/components/integrations/TwilioConnectModal";
@@ -176,7 +177,7 @@ export default function ConnectionsDashboardPage() {
           status: tg.status === "connected" ? "active" : "disconnected",
           mode: cfg.is_official ? "shared_bot" : "custom_bot",
           aiState: "Autopilot (Gemini 3.8 Flash)",
-          shareUrl: `https://t.me/${cfg.bot_username || "j10_nexus_leads_bot"}`,
+          shareUrl: cfg.is_official === true ? getTelegramCustomerLink(tg.id) : `https://t.me/${cfg.bot_username || "j10_nexus_leads_bot"}`,
           vipGroup: cfg.vip_group_chat_id ? "Active (Stripe Gated)" : "Configured",
           isOfficial: cfg.is_official ?? true,
         });
@@ -229,18 +230,6 @@ export default function ConnectionsDashboardPage() {
           webhookState: "Inactive",
         });
       }
-
-      // Paid VIP Client Community
-      items.push({
-        id: "vip-group",
-        provider: "telegram_group",
-        name: "J10 VIP Client Community",
-        identifier: "Private Mastermind Channel",
-        type: "Paid Membership Gating (Stripe Auto-Join)",
-        status: "active",
-        mode: "shared_bot",
-        shareUrl: "https://t.me/+J10_VIP_COMMUNITY_LIVE",
-      });
 
       setConnections(items);
     } catch {
@@ -490,6 +479,8 @@ export default function ConnectionsDashboardPage() {
     (catalogCategory === "All" || item.category === catalogCategory) &&
     `${item.name} ${item.category} ${item.description}`.toLowerCase().includes(catalogQuery.toLowerCase())
   ), [catalogCategory, catalogQuery]);
+
+  const customerLink = connections.find((c) => c.provider === "telegram" && c.mode === "shared_bot" && c.status === "active")?.shareUrl;
 
   function openIntegration(item: IntegrationDrawerData) {
     if (item.slug === "whatsapp") { setShowWhatsAppModal(true); return; }
@@ -820,7 +811,7 @@ export default function ConnectionsDashboardPage() {
                                 className="flex h-7 items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2 text-[11px] text-white/70 transition hover:bg-white/[0.08] hover:text-white"
                               >
                                 <Copy size={12} />
-                                {copiedId === conn.id ? "Copied!" : "Copy"}
+                                {copiedId === conn.id ? "Copied!" : conn.provider === "telegram" ? "Copy customer link" : "Copy"}
                               </button>
                             )}
 
@@ -1092,9 +1083,22 @@ export default function ConnectionsDashboardPage() {
                     </span>
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed text-white/70">
-                    Connect the official pre-verified J10 Lead Bot (<span className="font-mono text-blue-300">@j10_nexus_leads_bot</span>) directly to your workspace. Customers message the bot via an expiring cryptographic link and stream live into your Unified Inbox.
+                    Connect the official pre-verified J10 Lead Bot (<span className="font-mono text-blue-300">@j10_nexus_leads_bot</span>) directly to your workspace. After connecting, you get a permanent link for your customers, and their messages arrive live into your Unified Inbox.
                   </p>
                 </div>
+
+                {customerLink && (
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-4 text-xs">
+                    <p className="font-semibold text-emerald-200">Your customer link</p>
+                    <p className="mt-1 text-white/70">Put it on your website, social pages or a QR code. It doesn&apos;t expire, and any number of customers can use it.</p>
+                    <div className="mt-3 flex items-center gap-2">
+                      <input readOnly value={customerLink} aria-label="Customer link" className="min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-black/60 px-3 py-2 text-white" />
+                      <button type="button" onClick={() => copyToClipboard(customerLink, "customer-link")} className="shrink-0 rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white transition hover:bg-blue-500">
+                        {copiedId === "customer-link" ? "Copied!" : "Copy"}
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {!officialBinding && <div>
                   <label className="block text-xs font-medium text-white/70">

@@ -102,7 +102,7 @@ export default function BotSetupPage() {
     description: "",
     services: [],
     pricing_details: "",
-    business_hours: "Mon-Fri 9:00 AM - 6:00 PM EST",
+    business_hours: "",
     faqs: [],
     booking_link: "",
     tone: "professional",
@@ -137,7 +137,7 @@ export default function BotSetupPage() {
             description: cfg.description || "",
             services: Array.isArray(cfg.services) ? cfg.services : [],
             pricing_details: cfg.pricing_details || "",
-            business_hours: cfg.business_hours || "Mon-Fri 9:00 AM - 6:00 PM EST",
+            business_hours: cfg.business_hours || "",
             faqs: Array.isArray(cfg.faqs) ? cfg.faqs : [],
             booking_link: cfg.booking_link || "",
             tone: cfg.tone || "professional",
@@ -199,7 +199,7 @@ export default function BotSetupPage() {
       ...prev,
       services: [
         ...prev.services,
-        { name: "New Service", price: "$100", duration: "1 hour", description: "Service details" },
+        { name: "", price: "", duration: "", description: "" },
       ],
     }));
   }
@@ -224,7 +224,7 @@ export default function BotSetupPage() {
       ...prev,
       faqs: [
         ...prev.faqs,
-        { question: "What is your refund policy?", answer: "We offer full satisfaction guarantees within 30 days." },
+        { question: "", answer: "" },
       ],
     }));
   }
@@ -275,7 +275,7 @@ export default function BotSetupPage() {
       // Build history for context
       const history = messages.slice(-8).map((m) => ({
         role: m.sender === "customer" ? "user" : "model",
-        parts: [{ text: m.text }],
+        text: m.text,
       }));
 
       const res = await fetch("/api/bot/test", {
@@ -407,6 +407,13 @@ export default function BotSetupPage() {
         <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-400">
           <AlertCircle size={18} />
           <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {(!form.business_hours.trim() || form.services.length === 0) && (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+          <AlertCircle size={18} className="shrink-0" />
+          <span>Add your {[!form.business_hours.trim() && "business hours", form.services.length === 0 && "services"].filter(Boolean).join(" and ")}. Until then, the bot tells customers it doesn&apos;t have that information.</span>
         </div>
       )}
 

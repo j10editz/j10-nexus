@@ -672,7 +672,7 @@ export function evaluateIntegrationOAuthTokenLifecycle(
 export async function readIntegrationOAuthTokenSet(
   supabase:
     SupabaseClient,
-  userId:
+  workspaceId:
     string,
   connectionId:
     string,
@@ -680,7 +680,7 @@ export async function readIntegrationOAuthTokenSet(
   const credentials =
     await getIntegrationCredentials(
       supabase,
-      userId,
+      workspaceId,
       connectionId,
     );
 
@@ -742,7 +742,7 @@ export async function readIntegrationOAuthTokenSet(
 export async function storeIntegrationOAuthTokenSet(
   supabase:
     SupabaseClient,
-  userId:
+  workspaceId:
     string,
   connectionId:
     string,
@@ -809,7 +809,7 @@ export async function storeIntegrationOAuthTokenSet(
   try {
     return await storeIntegrationCredentials(
       supabase,
-      userId,
+      workspaceId,
       {
         connectionId,
         values,
@@ -837,7 +837,7 @@ export async function storeIntegrationOAuthTokenSet(
 export async function rotateIntegrationOAuthTokenSet(
   supabase:
     SupabaseClient,
-  userId:
+  workspaceId:
     string,
   connectionId:
     string,
@@ -867,7 +867,7 @@ export async function rotateIntegrationOAuthTokenSet(
 
   await storeIntegrationOAuthTokenSet(
     supabase,
-    userId,
+    workspaceId,
     connectionId,
     rotatedTokenSet,
   );

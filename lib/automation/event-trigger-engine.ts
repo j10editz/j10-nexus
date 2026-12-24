@@ -49,7 +49,7 @@ type TriggerFilterConfig = {
 
 type DispatchAutomationEventArgs = {
   supabase: SupabaseClient;
-  userId: string;
+  workspaceId: string;
   origin: string;
   cookieHeader: string;
   triggerType: AutomationEventTrigger;
@@ -65,7 +65,8 @@ type EventWorkflow = {
   name: string;
   trigger_type: string;
   status: string;
-  workspace_id?: string | null;
+  workspace_id: string;
+  user_id: string;
   trigger_config:
     | Record<string, unknown>
     | null;
@@ -246,12 +247,10 @@ function buildEventDedupeKey(
 
 async function findDuplicateAutomationRun({
   supabase,
-  userId,
   automationId,
   dedupeKey,
 }: {
   supabase: SupabaseClient;
-  userId: string;
   automationId: string;
   dedupeKey: string;
 }) {
@@ -273,10 +272,6 @@ async function findDuplicateAutomationRun({
         status,
         started_at
         `,
-      )
-      .eq(
-        "user_id",
-        userId,
       )
       .eq(
         "automation_id",
@@ -1018,7 +1013,7 @@ export function getAutomationEventDepth(
 
 export async function dispatchAutomationEvent({
   supabase,
-  userId,
+  workspaceId,
   origin,
   cookieHeader,
   triggerType,
@@ -1120,6 +1115,7 @@ export async function dispatchAutomationEvent({
         `
         id,
         workspace_id,
+        user_id,
         name,
         trigger_type,
         status,
@@ -1127,8 +1123,8 @@ export async function dispatchAutomationEvent({
         `,
       )
       .eq(
-        "user_id",
-        userId,
+        "workspace_id",
+        workspaceId,
       )
       .eq(
         "status",
@@ -1243,7 +1239,6 @@ export async function dispatchAutomationEvent({
       const duplicateRun =
         await findDuplicateAutomationRun({
           supabase,
-          userId,
           automationId:
             workflow.id,
           dedupeKey,
@@ -1345,8 +1340,9 @@ export async function dispatchAutomationEvent({
       )
         ? cookieHeader
         : createAutomationBridgeCookieHeader(
-            userId,
-            workflow.workspace_id || "",
+            workflow.user_id,
+
+            workflow.workspace_id,
             workflow.id,
             eventId,
           );

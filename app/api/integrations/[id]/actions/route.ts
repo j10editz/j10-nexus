@@ -14,6 +14,7 @@ import type {
 import {
   createIntegrationApiClient,
   getAuthenticatedIntegrationUser,
+  loadMemberIntegration,
   integrationApiErrorResponse,
   parseRequestObject,
   writeIntegrationActivity,
@@ -25,9 +26,6 @@ import {
   recordWorkspaceMessageUsage,
 } from "../../../../../lib/billing/entitlements";
 
-import {
-  getIntegrationConnectionById,
-} from "../../../../../lib/integrations/database";
 
 import {
   executeLiveIntegrationAction,
@@ -225,11 +223,7 @@ export async function GET(
     }
 
     const connection =
-      await getIntegrationConnectionById(
-        supabase,
-        user.id,
-        id,
-      );
+      await loadMemberIntegration(supabase, id, "viewer");
 
     if (!connection) {
       return NextResponse.json(
@@ -327,11 +321,7 @@ export async function POST(
       );
 
     const connection =
-      await getIntegrationConnectionById(
-        supabase,
-        user.id,
-        id,
-      );
+      await loadMemberIntegration(supabase, id, "agent");
 
     if (!connection) {
       return NextResponse.json(
@@ -357,7 +347,7 @@ export async function POST(
     if (connection.workspaceId) {
       if (typeof body.agentId === "string" && body.agentId.trim() !== "") {
         const { data: verifiedAgent } = await supabase
-          .from("ai_employees")
+          .from("employees")
           .select("id")
           .eq("id", body.agentId.trim())
           .eq("workspace_id", connection.workspaceId)
@@ -934,6 +924,10 @@ export async function POST(
               adapterResult.responseStatus,
             resultMetadata: {
               ...adapterResult.metadata,
+              // The WhatsApp inbox shows sent replies from this record.
+              ...(capability.id === "whatsapp.message.send"
+                ? { to: actionRequest.input.to, message: actionRequest.input.message }
+                : {}),
               policyCode:
                 policy.code,
               risk:
@@ -992,7 +986,8 @@ export async function POST(
       await writeIntegrationActivity(
         supabase,
         {
-          userId:
+          workspaceId: connection.workspaceId,
+        userId:
             user.id,
           action:
             "integration_action_executed",

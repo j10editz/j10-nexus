@@ -5,18 +5,19 @@
  */
 
 import { createServerSupabaseClient } from "@/lib/auth";
+import { savedVersionId } from "./versions";
 import type { AgentTrace, AgentTraceStep, TraceStatus, StepType } from "@/types/governance";
 
 export const MODEL_PRICING_PER_1M_TOKENS: Record<string, { prompt: number; completion: number }> = {
   // Luna / Fast Tier ($0.15 in, $0.60 out per 1M)
   "gpt-5.6-luna": { prompt: 0.15, completion: 0.60 },
   "gpt-4o-mini": { prompt: 0.15, completion: 0.60 },
-  "gemini-2.5-flash": { prompt: 0.10, completion: 0.40 },
+  "gemini-3.5-flash-lite": { prompt: 0.10, completion: 0.40 },
 
   // Terra / Standard Tier ($2.50 in, $10.00 out per 1M)
   "gpt-5.6-terra": { prompt: 2.50, completion: 10.00 },
   "gpt-4o": { prompt: 2.50, completion: 10.00 },
-  "gemini-2.5-pro": { prompt: 1.25, completion: 5.00 },
+  "gemini-3.8-flash": { prompt: 1.25, completion: 5.00 },
 
   // Sol / Frontier Tier ($5.00 in, $20.00 out per 1M)
   "gpt-5.6-sol": { prompt: 5.00, completion: 20.00 },
@@ -58,7 +59,7 @@ export async function startAgentTrace(
     .insert({
       workspace_id: workspaceId,
       agent_id: input.agentId,
-      version_id: input.versionId || null,
+      version_id: savedVersionId(input.versionId),
       task_id: input.taskId || null,
       session_id: input.sessionId || null,
       status: "running",

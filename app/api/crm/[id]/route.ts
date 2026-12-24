@@ -577,8 +577,7 @@ export async function PATCH(
         ? await dispatchAutomationEvent({
             supabase,
 
-            userId:
-              context.user.id,
+            workspaceId: context.workspace.id,
 
             origin:
               new URL(

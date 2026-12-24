@@ -24,12 +24,12 @@ import type {
 import {
   createIntegrationApiClient,
   getAuthenticatedIntegrationUser,
+  loadMemberIntegration,
   integrationApiErrorResponse,
   writeIntegrationActivity,
 } from "@/lib/integrations/api";
 
 import {
-  getIntegrationConnectionById,
   updateIntegrationConnectionStatus,
 } from "@/lib/integrations/database";
 
@@ -280,7 +280,7 @@ async function recordProviderAuthorizationFailure(
   ) {
     await updateIntegrationConnectionStatus(
       supabase,
-      userId,
+      { workspaceId: connection.workspaceId, actorUserId: userId },
       connection.id,
       {
         status:
@@ -306,7 +306,8 @@ async function recordProviderAuthorizationFailure(
   await writeIntegrationActivity(
     supabase,
     {
-      userId,
+      workspaceId: connection.workspaceId,
+        userId,
       action:
         "integration_oauth_authorization_failed",
       entityId:
@@ -383,11 +384,7 @@ export async function GET(
     }
 
     const connection =
-      await getIntegrationConnectionById(
-        supabase,
-        user.id,
-        transaction.connectionId,
-      );
+      await loadMemberIntegration(supabase, transaction.connectionId, "admin");
 
     if (!connection) {
       throw new IntegrationOAuthError(
@@ -485,7 +482,7 @@ export async function GET(
 
     await storeIntegrationOAuthTokenSet(
       supabase,
-      user.id,
+      connection.workspaceId,
       connection.id,
       tokenSet,
     );
@@ -508,8 +505,9 @@ export async function GET(
           connection.id,
         )
         .eq(
-          "user_id",
-          user.id,
+          "workspace_id",
+
+          connection.workspaceId,
         );
 
     if (
@@ -524,7 +522,7 @@ export async function GET(
 
     await updateIntegrationConnectionStatus(
       supabase,
-      user.id,
+      { workspaceId: connection.workspaceId, actorUserId: user.id },
       connection.id,
       {
         status:
@@ -549,6 +547,7 @@ export async function GET(
     await writeIntegrationActivity(
       supabase,
       {
+        workspaceId: connection.workspaceId,
         userId:
           user.id,
         action:

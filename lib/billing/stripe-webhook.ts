@@ -1483,7 +1483,7 @@ export async function processStripeWebhookEvent(
                 event_type: "invoice.paid",
                 amount: Number(obj.amount_paid) / 100,
                 currency: (obj.currency || "usd").toUpperCase(),
-                status: "paid",
+                status: "succeeded",
                 occurred_at: new Date().toISOString(),
                 metadata: {
                   invoiceId: stripeInvoiceId,
@@ -1536,7 +1536,7 @@ export async function processStripeWebhookEvent(
                 event_type: "invoice.paid",
                 amount: Number(obj.amount_paid) / 100,
                 currency: (obj.currency || "usd").toUpperCase(),
-                status: "paid",
+                status: "succeeded",
                 occurred_at: new Date().toISOString(),
                 metadata: {
                   invoiceId: stripeInvoiceId,
@@ -1589,7 +1589,7 @@ export async function processStripeWebhookEvent(
                 event_type: "invoice.paid",
                 amount: Number(obj.amount_paid) / 100,
                 currency: (obj.currency || "usd").toUpperCase(),
-                status: "paid",
+                status: "succeeded",
                 occurred_at: new Date().toISOString(),
                 metadata: {
                   invoiceId: stripeInvoiceId,

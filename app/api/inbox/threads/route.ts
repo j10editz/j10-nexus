@@ -219,7 +219,7 @@ export async function POST(req: Request) {
       dealStage = "lead",
       estimatedValue = 0,
       initialMessage = "",
-      assignedSpecialist = "Sarah Chen (Sales Specialist)",
+      assignedSpecialist = "Unassigned",
     } = body;
 
     if (!contactName || !contactIdentifier) {

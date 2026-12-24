@@ -62,15 +62,15 @@ export async function getClientPortalData(
 
   // 2. AI Workforce Agents
   const { count: totalAgents } = await supabase
-    .from("workforce_agents")
+    .from("employees")
     .select("id", { count: "exact", head: true })
     .eq("workspace_id", workspaceId);
 
   const { count: activeAgents } = await supabase
-    .from("workforce_agents")
+    .from("employees")
     .select("id", { count: "exact", head: true })
     .eq("workspace_id", workspaceId)
-    .eq("status", "active");
+    .eq("status", "Running");
 
   // 3. CRM Pipeline
   const { data: contacts } = await supabase
