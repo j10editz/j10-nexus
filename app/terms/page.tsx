@@ -1,69 +1,141 @@
 import type { Metadata } from "next";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
+import Link from "next/link";
+import LegalPage from "@/components/legal/LegalPage";
+import SupportContact from "@/components/legal/SupportContact";
+import { FOUNDING_SEATS, OFFERS } from "@/lib/billing/offer-prices";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
-  description: "Terms and conditions governing use of the J10 NEXUS AI Operating System.",
+  description: "The rules for using J10 NEXUS, including price, renewal and cancellation.",
   alternates: { canonical: "/terms" },
 };
 
+const { founding, standard } = OFFERS;
+
 export default function TermsPage() {
   return (
-    <main className="min-h-screen bg-[#03030a] text-white">
-      <Navbar />
-
-      <section className="mx-auto max-w-4xl px-5 py-16 sm:py-24 lg:px-8">
-        <div>
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.25em] text-[#efc76b]">
-            Platform Agreement
-          </p>
-          <h1 className="mt-3 text-3xl font-extrabold text-white tracking-tight sm:text-5xl">
-            Terms of <span className="text-[#ad71ff]">Service</span>
-          </h1>
-          <p className="mt-3 text-xs text-[#9c94aa]">Last updated: September 10, 2026</p>
-        </div>
-
-        <div className="mt-10 space-y-6 text-sm leading-relaxed text-[#ded8e7]">
-          <section className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-7">
-            <h2 className="text-base font-bold text-white mb-2">1. Provision of SaaS Platform</h2>
-            <p className="text-xs text-[#8d96a8] leading-6">
-              J10 NEXUS provides multi-tenant AI operations software connecting customer conversations, CRM, autonomous workflows, and analytics. Access is granted on a per-workspace subscription basis subject to timely billing settlement and quota limits.
+    <LegalPage
+      eyebrow="The agreement"
+      title="Terms of"
+      accent="Service"
+      intro={<p>These terms apply when you create a J10 NEXUS account or use the service for your business.</p>}
+      sections={[
+        {
+          title: "Who can use J10 NEXUS",
+          body: (
+            <p>
+              J10 NEXUS is for businesses, not for personal or household use. You must be 18 or older and allowed to act for the
+              business you sign up. You are responsible for the people you invite to your workspace.
             </p>
-          </section>
-
-          <section className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-7">
-            <h2 className="text-base font-bold text-white mb-2">2. Workspace Roles &amp; Administrator Authority</h2>
-            <p className="text-xs text-[#8d96a8] leading-6">
-              Each tenant workspace is governed by designated Owners and Admins. The Owner maintains exclusive authority over subscription billing, destructive deletion, and role allocations. Users agree not to attempt cross-tenant privilege escalation or bypass database authorization boundaries.
+          ),
+        },
+        {
+          title: "Free trial",
+          body: (
+            <p>
+              The free trial lasts 72 hours and starts when you finish and approve your setup. It has a message limit shown in
+              your account. The trial does not turn into a paid plan by itself: automated replies stop when it ends, unless you
+              subscribe.
             </p>
-          </section>
-
-          <section className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-7">
-            <h2 className="text-base font-bold text-white mb-2">3. Acceptable Use &amp; Messaging Compliance</h2>
-            <p className="text-xs text-[#8d96a8] leading-6">
-              Customers utilizing WhatsApp Cloud API or conversational automations must adhere to all applicable carrier regulations, Meta messaging policies, opt-in requirements, and local spam laws. Unsolicited commercial messaging or abusive automated scraping is strictly prohibited.
+          ),
+        },
+        {
+          title: "Price and automatic renewal",
+          body: (
+            <>
+              <p>
+                <strong>First {FOUNDING_SEATS} clients:</strong> ${founding.setup} one-time setup, then ${founding.monthly} every
+                month. <strong>After that:</strong> ${standard.setup} one-time setup, then ${standard.monthly} every month.
+              </p>
+              <p>
+                The setup fee and the first month are charged when you subscribe. <strong>The plan then renews every month and
+                your card is charged automatically until you cancel.</strong> A client who was invited to an earlier offer keeps
+                the price and terms shown when they subscribed. Taxes may be added where the law requires it.
+              </p>
+              <p>
+                The plan includes 1,000 automated messages a month. We do not charge extra when you reach the limit: automated
+                replies pause until the next month, and new messages still arrive in your inbox.
+              </p>
+              <p>Fees from Twilio, Meta, 360dialog and other providers you connect are charged by them, not by us.</p>
+            </>
+          ),
+        },
+        {
+          title: "Cancel anytime",
+          body: (
+            <p>
+              Cancel in <strong>Settings, Billing</strong>. You keep access until the end of the month you already paid for, and
+              you are not charged again. If you cannot cancel there, contact us at <SupportContact subject="Cancel my plan" /> and we
+              will do it for you. Refunds are given where the law requires them.
             </p>
-          </section>
-
-          <section className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-7">
-            <h2 className="text-base font-bold text-white mb-2">4. Financial Terms &amp; Metering</h2>
-            <p className="text-xs text-[#8d96a8] leading-6">
-              Subscription tiers and message quotas are tracked atomically in PostgreSQL. Upgrades, plan transitions, and renewals are processed via verified Stripe billing webhooks. Overages and seat expansions are billed according to published rate schedules.
+          ),
+        },
+        {
+          title: "AI replies",
+          body: (
+            <p>
+              The assistant writes replies automatically and can make mistakes. You are responsible for the information you give
+              it and for checking what it tells your customers. Do not use it for emergencies, or for medical, legal or financial
+              advice.
             </p>
-          </section>
-
-          <div className="rounded-[21px] border border-[#efc76b]/25 bg-[#0e0b1a]/80 p-4 text-xs text-[#aaa4ba]">
-            Questions about an account, plan, or billing can be sent to{" "}
-            <a className="font-semibold text-[#efc76b] hover:underline" href="mailto:contact@j10-nexus.com">
-              contact@j10-nexus.com
-            </a>
-            . This page describes current product terms and responsibilities and is not a guarantee of service availability.
-          </div>
-        </div>
-      </section>
-
-      <Footer />
-    </main>
+          ),
+        },
+        {
+          title: "Messaging your customers",
+          body: (
+            <>
+              <p>
+                Only message people who agreed to hear from you, and follow the laws and the rules of each channel, including
+                WhatsApp, Telegram and phone carriers. Tell customers they are talking to an automated assistant where the law
+                requires it.
+              </p>
+              <p>
+                When a customer sends STOP, respect it on every channel. Marketing emails must include an unsubscribe link and
+                your postal address.
+              </p>
+            </>
+          ),
+        },
+        {
+          title: "Your content and websites",
+          body: (
+            <p>
+              You keep ownership of what you add, and you let us use it to run the service for you. You must have the right to
+              everything you publish, including on website pages made with J10 NEXUS. To report content that copies your work or
+              breaks the law, contact <SupportContact subject="Report content" />. We may remove it.
+            </p>
+          ),
+        },
+        {
+          title: "Not allowed",
+          body: (
+            <p>
+              No spam, fraud, harassment, illegal products or services, attempts to reach other workspaces, or attempts to get
+              around limits or security. We may pause or close accounts that do this.
+            </p>
+          ),
+        },
+        {
+          title: "Availability",
+          body: (
+            <p>
+              We work to keep the service running, but we do not promise that it will never stop or that it will bring a certain
+              number of customers or sales. It depends on other companies, such as messaging and AI providers, whose services can
+              change or fail.
+            </p>
+          ),
+        },
+        {
+          title: "Changes and contact",
+          body: (
+            <p>
+              We will tell workspace owners before an important change to these terms or to their price takes effect. How we handle
+              data is in the <Link className="font-semibold text-[#efc76b] hover:underline" href="/privacy">Privacy Policy</Link>.
+              Questions: <SupportContact subject="Terms question" />.
+            </p>
+          ),
+        },
+      ]}
+    />
   );
 }

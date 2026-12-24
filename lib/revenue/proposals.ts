@@ -119,7 +119,7 @@ export async function createWorkspaceProposal(
   }
 
   // 2. Generate linked payment checkout session
-  const origin = input.origin || "https://app.j10nexus.com";
+  const origin = input.origin || "https://j10-nexus.vercel.app";
   const secretKey = process.env.STRIPE_SECRET_KEY;
   let checkoutSessionId: string;
   let checkoutUrl: string;

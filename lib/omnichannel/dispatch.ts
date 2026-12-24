@@ -127,6 +127,14 @@ export async function sendChannelProviderMessage(
           error: "Email channel unconfigured: missing Resend API key.",
         };
       }
+      const from = params.metadata?.from || process.env.RESEND_FROM_EMAIL?.trim();
+      if (!from) {
+        return {
+          provider: "resend",
+          status: "unavailable",
+          error: "Email channel unconfigured: no verified sender address.",
+        };
+      }
       try {
         const res = await fetch("https://api.resend.com/emails", {
           method: "POST",
@@ -135,7 +143,7 @@ export async function sendChannelProviderMessage(
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            from: params.metadata?.from || "notifications@j10nexus.com",
+            from,
             to: [params.recipient],
             subject: params.metadata?.subject || "New Message from J10 NEXUS",
             text: params.body,
@@ -403,8 +411,8 @@ const CHANNEL_PROVIDERS: Partial<Record<InboxChannel, string[]>> = {
   telegram: ["telegram"],
 };
 
-/** Staff may reply but not read keys, so the server reads them after the workspace check. */
-function credentialReader(supabase: SupabaseClient): SupabaseClient {
+/** Staff may not read keys or refund usage, so the server does it after the workspace check. */
+export function credentialReader(supabase: SupabaseClient): SupabaseClient {
   try {
     return createWebhookServiceClient();
   } catch {
@@ -549,6 +557,19 @@ export async function dispatchOmnichannelMessage(
     }
   }
 
+  // Respect STOP: no text messages at all, and nothing automated on other channels.
+  if (thread.metadata?.optedOut === true && (input.channel === "sms" || !input.senderUserId)) {
+    return {
+      success: false,
+      messageId: "",
+      provider: "none",
+      externalMessageId: "",
+      deliveryStatus: "unavailable",
+      channel: input.channel,
+      error: "This customer sent STOP. They must send START before you can message them again.",
+    };
+  }
+
   // Mandatory Correction 12: Outbound Idempotency Check
   const idempotencyKey = input.metadata?.idempotencyKey;
   if (idempotencyKey) {
@@ -626,12 +647,12 @@ export async function dispatchOmnichannelMessage(
   // If dispatch failed or channel unavailable, refund/release reserved quota
   if (dispatchResult.status === "failed" || dispatchResult.status === "unavailable") {
     if (reservationId) {
-      await releaseWorkspaceQuota(supabase, {
+      await releaseWorkspaceQuota(credentialReader(supabase), {
         workspaceId: input.workspaceId,
         quantity: 1,
         reservationId,
         reason: `Channel dispatch ${dispatchResult.status}: ${dispatchResult.error || "unknown"}`,
-      }).catch(() => null);
+      }).catch((error) => console.error("Quota refund failed:", error instanceof Error ? error.message : "unknown error"));
     }
   }
 

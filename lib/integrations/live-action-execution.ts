@@ -321,7 +321,7 @@ export async function executeLiveIntegrationAction(
       const storedCredentials =
         await getIntegrationCredentials(
           input.supabase,
-          input.userId,
+          input.connection.workspaceId,
           input.connection.id,
         );
 
@@ -464,7 +464,7 @@ export async function executeLiveIntegrationAction(
 
       await storeIntegrationCredentials(
         input.supabase,
-        input.userId,
+        input.connection.workspaceId,
         {
           connectionId:
             input.connection.id,

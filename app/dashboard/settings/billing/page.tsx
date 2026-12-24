@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import J10Buddy from "@/components/brand/J10Buddy";
 import { useSearchParams } from "next/navigation";
@@ -118,6 +118,18 @@ interface UsageAccountingData {
     campaign_broadcast: number;
     workflow_execution: number;
   };
+}
+
+/** The renewal terms, always shown right above a button that leads to payment. */
+function RenewalTerms({ dueToday, monthly, children }: { dueToday: number; monthly: number; children: ReactNode }) {
+  return (
+    <p className="mt-5 max-w-sm rounded-xl border border-white/15 bg-black/30 p-3 text-left text-sm leading-6 text-white/85">
+      <strong className="text-white">Due today: ${dueToday}</strong> ({children}).{" "}
+      <strong className="text-white">Then ${monthly} is charged automatically every month until you cancel.</strong>{" "}
+      Cancel anytime in Settings, Billing. You keep access until the end of the month you paid for. By subscribing you agree to
+      the <Link href="/terms" target="_blank" className="text-[#ecd9a4] underline">Terms</Link>.
+    </p>
+  );
 }
 
 export default function BillingPage() {
@@ -706,8 +718,11 @@ export default function BillingPage() {
                   <p className="j10-gold-text mt-1 text-5xl font-extrabold tracking-tight">${offer.monthly}<span className="text-lg">/month</span></p>
                   <p className="mt-2 text-sm text-white/75">+ ${offer.setup} one-time setup, done for you</p>
                   {offer.founding && <p className="mt-2 text-sm text-[#ecd9a4]">Founding price: {offer.seatsLeft} of 5 places left</p>}
-                  <button onClick={() => handleCheckout(plan.id)} disabled={upgradingId !== null} className="j10-gold-button mt-5">
-                    {upgradingId ? "Opening secure checkout…" : "Continue to secure checkout"}
+                  <RenewalTerms dueToday={offer.setup + offer.monthly} monthly={offer.monthly}>
+                    {`$${offer.setup} setup + $${offer.monthly} for the first month`}
+                  </RenewalTerms>
+                  <button onClick={() => handleCheckout(plan.id)} disabled={upgradingId !== null} className="j10-gold-button mt-4">
+                    {upgradingId ? "Opening secure checkout…" : "Subscribe and pay"}
                   </button>
                 </>
               )}
@@ -922,6 +937,8 @@ export default function BillingPage() {
                     )}
                   </div>
                 ) : (
+                  <>
+                  <RenewalTerms dueToday={99} monthly={99}>first month, no setup fee. From month 13 the price is $149 a month</RenewalTerms>
                   <button
                     onClick={() => handleCheckout("founders3")}
                     disabled={upgradingId === "founders3" || isSlotFull}
@@ -944,6 +961,7 @@ export default function BillingPage() {
                       </>
                     )}
                   </button>
+                  </>
                 )}
               </div>
             </div>

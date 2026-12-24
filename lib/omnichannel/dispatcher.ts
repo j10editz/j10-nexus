@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordCanonicalLeadIntake } from "@/lib/leads/intake";
+import { optOutRequest, setThreadOptOut } from "@/lib/messaging/opt-out";
 
 export interface OmnichannelDispatchResult {
   success: boolean;
@@ -32,10 +33,11 @@ export async function dispatchTwilioInboundMessage(
     metadata?: Record<string, unknown>;
   }
 ): Promise<OmnichannelDispatchResult> {
-  const { workspaceId, integrationId, fromPhone, toPhone, body, messageSid, senderName, origin = "https://j10-nexus.com" } = args;
+  const { workspaceId, integrationId, fromPhone, toPhone, body, messageSid, senderName, origin = "https://j10-nexus.vercel.app" } = args;
 
   const digits = fromPhone.replace(/\D/g, "");
   const normalizedPhone = digits.length >= 7 ? `+${digits}` : fromPhone;
+  const optOut = optOutRequest(body, "sms");
   const idempotencyKey = `twilio_${workspaceId}_${normalizedPhone}_${messageSid}`;
 
   const intakeResult = await recordCanonicalLeadIntake(
@@ -52,12 +54,23 @@ export async function dispatchTwilioInboundMessage(
       idempotencyKey,
       consents: [
         {
-          status: "granted",
+          status: optOut === "stop" ? "revoked" : "granted",
           communicationChannel: "sms",
           purpose: "operational",
           disclosureVersion: "v1",
           captureSource: "inbound_twilio_sms",
         },
+        ...(optOut === "stop"
+          ? [
+              {
+                status: "revoked" as const,
+                communicationChannel: "sms" as const,
+                purpose: "marketing" as const,
+                disclosureVersion: "v1",
+                captureSource: "inbound_twilio_sms",
+              },
+            ]
+          : []),
       ],
       metadata: {
         twilio_message_sid: messageSid,
@@ -70,11 +83,22 @@ export async function dispatchTwilioInboundMessage(
     origin
   );
 
+  // Twilio confirms STOP and START to the customer itself, so J10 only remembers the choice.
+  if (optOut && intakeResult?.intake_id) {
+    const { data: intake, error } = await supabase
+      .from("lead_intakes")
+      .select("thread_id")
+      .eq("id", intakeResult.intake_id)
+      .maybeSingle();
+    if (error) throw new Error("J10 could not find the conversation for this opt-out.");
+    if (intake?.thread_id) await setThreadOptOut(supabase, workspaceId, intake.thread_id, optOut === "stop");
+  }
+
   return {
     success: true,
     channel: "twilio_sms",
-    leadIntakeId: intakeResult?.leadIntakeId || null,
-    contactId: intakeResult?.contactId || null,
+    leadIntakeId: intakeResult?.intake_id || null,
+    contactId: intakeResult?.contact_id || null,
     threadId: intakeResult?.threadId || null,
     messageId: intakeResult?.messageId || null,
     jobEnqueued: true,
@@ -98,7 +122,7 @@ export async function dispatchInstagramInboundMessage(
     metadata?: Record<string, unknown>;
   }
 ): Promise<OmnichannelDispatchResult> {
-  const { workspaceId, integrationId, senderId, recipientId, text, messageMid, senderUsername, origin = "https://j10-nexus.com" } = args;
+  const { workspaceId, integrationId, senderId, recipientId, text, messageMid, senderUsername, origin = "https://j10-nexus.vercel.app" } = args;
 
   const senderDisplayName = senderUsername ? `@${senderUsername.replace(/^@/, "")}` : `Instagram User (${senderId.slice(-4)})`;
   const idempotencyKey = `ig_${workspaceId}_${senderId}_${messageMid}`;
@@ -139,8 +163,8 @@ export async function dispatchInstagramInboundMessage(
   return {
     success: true,
     channel: "instagram_dm",
-    leadIntakeId: intakeResult?.leadIntakeId || null,
-    contactId: intakeResult?.contactId || null,
+    leadIntakeId: intakeResult?.intake_id || null,
+    contactId: intakeResult?.contact_id || null,
     threadId: intakeResult?.threadId || null,
     messageId: intakeResult?.messageId || null,
     jobEnqueued: true,
@@ -178,7 +202,7 @@ export async function dispatchShopifyOrderEvent(
     customerName,
     totalPrice,
     currency = "USD",
-    origin = "https://j10-nexus.com",
+    origin = "https://j10-nexus.vercel.app",
   } = args;
 
   const entityId = orderId ? String(orderId) : checkoutId || `evt_${Date.now()}`;
@@ -222,8 +246,8 @@ export async function dispatchShopifyOrderEvent(
   return {
     success: true,
     channel: "shopify_event",
-    leadIntakeId: intakeResult?.leadIntakeId || null,
-    contactId: intakeResult?.contactId || null,
+    leadIntakeId: intakeResult?.intake_id || null,
+    contactId: intakeResult?.contact_id || null,
     threadId: intakeResult?.threadId || null,
     messageId: intakeResult?.messageId || null,
     jobEnqueued: true,

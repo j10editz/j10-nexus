@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import { createStripePaymentLink } from "@/lib/stripe";
 import { stripEmojis } from "@/lib/website/service";
-import { getActiveWorkspaceContext } from "@/lib/workspaces/server";
+import { requireApiWorkspaceContext } from "@/lib/workspaces/server";
 import { createServerSupabaseClient } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
+    // 1. Only signed-in staff of a workspace may create payment links
+    const { context, error: authError } = await requireApiWorkspaceContext("agent");
+    if (authError) return authError;
+    const workspaceId = context.workspace.id;
+
     const body = await req.json();
     const {
       productId,
@@ -48,83 +53,80 @@ export async function POST(req: Request) {
       );
     }
 
-    // 1. Resolve workspace context
-    const context = await getActiveWorkspaceContext();
-    const workspaceId = context?.workspace?.id || null;
     let validatedContactId = rawContactId || null;
     let validatedThreadId = threadId || null;
 
     const supabase = createServerSupabaseClient();
 
-    // 2. Validate tenant boundaries if context is active
-    if (context && workspaceId) {
-      if (threadId) {
-        const { data: thread } = await supabase
-          .from("inbox_threads")
-          .select("id, workspace_id, contact_id")
-          .eq("id", threadId)
-          .eq("workspace_id", workspaceId)
-          .maybeSingle();
+    // 2. Validate tenant boundaries
+    if (threadId) {
+      const { data: thread } = await supabase
+        .from("inbox_threads")
+        .select("id, workspace_id, contact_id")
+        .eq("id", threadId)
+        .eq("workspace_id", workspaceId)
+        .maybeSingle();
 
-        if (!thread) {
-          return NextResponse.json(
-            { success: false, error: "Forbidden: Conversation thread does not belong to active workspace." },
-            { status: 403 }
-          );
-        }
-
-        if (!validatedContactId && thread.contact_id) {
-          validatedContactId = thread.contact_id;
-        }
+      if (!thread) {
+        return NextResponse.json(
+          { success: false, error: "Forbidden: Conversation thread does not belong to active workspace." },
+          { status: 403 }
+        );
       }
 
-      if (validatedContactId) {
-        const { data: contact } = await supabase
-          .from("contacts")
-          .select("id, workspace_id")
-          .eq("id", validatedContactId)
-          .eq("workspace_id", workspaceId)
-          .maybeSingle();
-
-        if (!contact) {
-          return NextResponse.json(
-            { success: false, error: "Forbidden: Contact does not belong to active workspace." },
-            { status: 403 }
-          );
-        }
+      if (!validatedContactId && thread.contact_id) {
+        validatedContactId = thread.contact_id;
       }
     }
 
-    // 3. Pre-create pending payment checkout record in database if workspace is resolved
-    let internalCheckoutId = `chk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    if (workspaceId) {
-      const { data: checkoutRecord, error: checkoutError } = await supabase
-        .from("payment_checkouts")
-        .insert({
-          workspace_id: workspaceId,
-          contact_id: validatedContactId,
-          thread_id: validatedThreadId,
-          amount: resolvedPrice,
-          currency: currency.toUpperCase(),
-          description: resolvedTitle,
-          status: "pending",
-          checkout_url: "pending_provider_creation",
-          provider_mode: process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_") ? "live" : "test",
-          metadata: {
-            customerEmail: customerEmail || null,
-            customerPhone: customerPhone || null,
-            customerName: customerName || null,
-            productId: productId || null,
-            sku: sku || null,
-          },
-        })
-        .select("id")
-        .single();
+    if (validatedContactId) {
+      const { data: contact } = await supabase
+        .from("contacts")
+        .select("id, workspace_id")
+        .eq("id", validatedContactId)
+        .eq("workspace_id", workspaceId)
+        .maybeSingle();
 
-      if (!checkoutError && checkoutRecord) {
-        internalCheckoutId = checkoutRecord.id;
+      if (!contact) {
+        return NextResponse.json(
+          { success: false, error: "Forbidden: Contact does not belong to active workspace." },
+          { status: 403 }
+        );
       }
     }
+
+    // 3. Record the checkout first: a payment nobody recorded could never be matched
+    const { data: checkoutRecord, error: checkoutError } = await supabase
+      .from("payment_checkouts")
+      .insert({
+        workspace_id: workspaceId,
+        contact_id: validatedContactId,
+        thread_id: validatedThreadId,
+        amount: resolvedPrice,
+        currency: currency.toUpperCase(),
+        description: resolvedTitle,
+        status: "pending",
+        checkout_url: "pending_provider_creation",
+        provider_mode: process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_") ? "live" : "test",
+        metadata: {
+          customerEmail: customerEmail || null,
+          customerPhone: customerPhone || null,
+          customerName: customerName || null,
+          productId: productId || null,
+          sku: sku || null,
+        },
+      })
+      .select("id")
+      .single();
+
+    if (checkoutError || !checkoutRecord) {
+      console.error("Payment checkout could not be recorded:", checkoutError?.message);
+      return NextResponse.json(
+        { success: false, error: "The payment link could not be saved. Please try again." },
+        { status: 500 }
+      );
+    }
+    const internalCheckoutId: string = checkoutRecord.id;
 
     // 4. Create Stripe checkout session with trusted internal metadata
     const stripeResult = await createStripePaymentLink({
@@ -136,7 +138,7 @@ export async function POST(req: Request) {
       productId,
       sku,
       metadata: {
-        workspace_id: workspaceId || "sandbox",
+        workspace_id: workspaceId,
         contact_id: validatedContactId || "",
         thread_id: validatedThreadId || "",
         internal_checkout_id: internalCheckoutId,
@@ -144,16 +146,15 @@ export async function POST(req: Request) {
     });
 
     // 5. Update checkout record with provider URL and session id
-    if (workspaceId && internalCheckoutId) {
-      await supabase
-        .from("payment_checkouts")
-        .update({
-          stripe_checkout_session_id: stripeResult.sessionId,
-          checkout_url: stripeResult.checkoutUrl,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", internalCheckoutId);
-    }
+    await supabase
+      .from("payment_checkouts")
+      .update({
+        stripe_checkout_session_id: stripeResult.sessionId,
+        checkout_url: stripeResult.checkoutUrl,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", internalCheckoutId)
+      .eq("workspace_id", workspaceId);
 
     // 6. Build companion WhatsApp Click-to-Pay deep link
     const cleanPhone = (customerPhone || "").replace(/\D/g, "");
@@ -173,7 +174,7 @@ export async function POST(req: Request) {
       provider_mode: stripeResult.provider_mode || (stripeResult.mode === "live" ? "live" : "sandbox"),
       amount: stripeResult.amount,
       currency: stripeResult.currency,
-      workspaceId: workspaceId || null,
+      workspaceId,
       whatsappPaymentLink,
     });
   } catch (error) {

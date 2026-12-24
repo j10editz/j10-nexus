@@ -516,6 +516,7 @@ describe("Tier 3 — True Omnichannel Operations", () => {
           channel: "email",
           recipient: "executive@aegis.com",
           body: "Attached is your proposal.",
+          metadata: { from: "hello@example.com" },
           credentials: { resendApiKey: "re_live_test_key" },
         });
         expect(email.provider).toBe("resend");

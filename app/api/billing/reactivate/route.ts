@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiWorkspaceContext } from "@/lib/workspaces/server";
-import { createServerSupabaseClient } from "@/lib/auth";
+import { createAdminSupabaseClient, createServerSupabaseClient } from "@/lib/auth";
 import { reconstructFounderSubscriptionSchedule } from "@/lib/billing/subscription-schedule";
 
 export const dynamic = "force-dynamic";
@@ -35,42 +35,69 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const secretKey = process.env.STRIPE_SECRET_KEY;
-    if (secretKey && secretKey.startsWith("sk_") && sub.stripe_subscription_id) {
-      try {
-        const res = await fetch(`https://api.stripe.com/v1/subscriptions/${sub.stripe_subscription_id}`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${secretKey}`,
-            "Content-Type": "application/x-www-form-urlencoded",
-          },
-          body: new URLSearchParams({ cancel_at_period_end: "false" }).toString(),
-        });
+    // Only a scheduled cancellation can be undone; an ended plan needs a new checkout.
+    const isScheduled = sub.cancel_at_period_end || sub.status === "canceled_at_period_end";
+    const status = sub.status === "canceled_at_period_end" ? "active" : sub.status;
+    if (!isScheduled || sub.status === "canceled" || !sub.stripe_subscription_id) {
+      return NextResponse.json(
+        { success: false, error: "This subscription has ended. Subscribe again from Settings, Billing." },
+        { status: 400 }
+      );
+    }
 
-        if (!res.ok) {
-          const errData = await res.json();
-          console.warn("Stripe cancel_at_period_end reactivation warning:", errData);
-        } else {
-          const updatedSub = await res.json();
-          if (sub.plan_id === "founders3" && !updatedSub.schedule) {
-            await reconstructFounderSubscriptionSchedule({
-              supabase,
-              workspaceId: wsId,
-              stripeSubscriptionId: sub.stripe_subscription_id,
-              secretKey,
-            });
-          }
-        }
-      } catch (stripeErr) {
-        console.warn("Stripe API call error during reactivation:", stripeErr);
+    const secretKey = process.env.STRIPE_SECRET_KEY;
+    if (!secretKey?.startsWith("sk_")) {
+      return NextResponse.json(
+        { success: false, error: "Billing is not available right now. Your subscription was not changed." },
+        { status: 503 }
+      );
+    }
+
+    const admin = createAdminSupabaseClient();
+    let updatedSub: { schedule?: string | null } | null = null;
+    try {
+      const res = await fetch(`https://api.stripe.com/v1/subscriptions/${sub.stripe_subscription_id}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ cancel_at_period_end: "false" }).toString(),
+      });
+      const result = await res.json().catch(() => null);
+      if (res.ok && result?.cancel_at_period_end === false && !result.cancel_at) updatedSub = result;
+      else console.error("Stripe refused the reactivation:", res.status, result?.error?.code);
+    } catch (stripeErr) {
+      console.error("Stripe could not be reached for a reactivation:", stripeErr);
+    }
+    if (!updatedSub) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Your subscription was not reactivated because Stripe did not confirm it. Try again, or use Manage billing.",
+        },
+        { status: 502 }
+      );
+    }
+
+    if (sub.plan_id === "founders3" && !updatedSub.schedule) {
+      try {
+        await reconstructFounderSubscriptionSchedule({
+          supabase: admin,
+          workspaceId: wsId,
+          stripeSubscriptionId: sub.stripe_subscription_id,
+          secretKey,
+        });
+      } catch (scheduleErr) {
+        console.error("Founder price schedule could not be rebuilt:", scheduleErr);
       }
     }
 
-    // Update subscription in database
-    const { error: updateErr } = await supabase
+    // Members can only read subscriptions, so the server records the confirmed change.
+    const { error: updateErr } = await admin
       .from("workspace_subscriptions")
       .update({
-        status: "active",
+        status,
         cancel_at_period_end: false,
         updated_at: new Date().toISOString(),
       })
@@ -86,7 +113,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       message: "Subscription successfully reactivated. Your monthly plan will continue without interruption.",
-      status: "active",
+      status,
       cancelAtPeriodEnd: false,
     });
   } catch (err: any) {

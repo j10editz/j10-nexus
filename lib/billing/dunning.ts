@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { alertWorkspaceOwners } from "@/lib/notifications/owner-alerts";
 
 export interface DunningFailureEvent {
   stripeSubscriptionId?: string;
@@ -20,7 +21,7 @@ export interface DunningRecoveryEvent {
 
 /**
  * Handles failed invoice payments, increments dunning attempts, activates a 7-day grace period,
- * and notifies the workspace owner via inbox system message.
+ * and alerts the workspace owners. Never writes into customer conversations.
  */
 export async function recordDunningPaymentFailure(
   supabase: SupabaseClient,
@@ -74,45 +75,21 @@ export async function recordDunningPaymentFailure(
     return { success: false, action: "database_update_failed", error: updateErr.message };
   }
 
-  // 2. Dispatch in-app dunning alert into workspace system inbox thread
-  try {
-    const formattedAmount = event.amount != null ? `$${event.amount.toFixed(2)} ${event.currency || "USD"}` : "subscription payment";
-    const graceFormatted = new Date(gracePeriodEnd).toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-
-    const alertMessage = `Payment failed for J10 NEXUS ${formattedAmount} (Attempt #${currentAttempts}). Your workspace has entered a 7-day grace period ending on ${graceFormatted}. Please update your payment method via Billing Settings to maintain uninterrupted autonomous operations.`;
-
-    // Check for an existing system notification thread
-    const { data: thread } = await supabase
-      .from("inbox_threads")
-      .select("id")
-      .eq("workspace_id", workspaceId)
-      .limit(1)
-      .maybeSingle();
-
-    if (thread?.id) {
-      await supabase.from("inbox_messages").insert({
-        workspace_id: workspaceId,
-        thread_id: thread.id,
-        direction: "outbound",
-        provider: "stripe",
-        content: alertMessage,
-        delivery_status: "delivered",
-        message_type: "system",
-        metadata: {
-          dunningAlert: true,
-          attemptCount: currentAttempts,
-          gracePeriodEnd,
-          invoiceId: event.invoiceId,
-        },
-      });
-    }
-  } catch (err) {
-    console.warn("Failed to dispatch dunning alert message to inbox:", err);
-  }
+  // 2. Alert the owners
+  const formattedAmount = event.amount != null ? `$${event.amount.toFixed(2)} ${event.currency || "USD"}` : "subscription payment";
+  const graceFormatted = new Date(gracePeriodEnd).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  await alertWorkspaceOwners(supabase, {
+    workspaceId,
+    type: "billing",
+    title: "Your J10 NEXUS payment failed",
+    message: `Payment failed for J10 NEXUS ${formattedAmount} (attempt ${currentAttempts}). Your bot keeps working until ${graceFormatted}. Update your card in Settings, Billing.`,
+    href: "/dashboard/settings/billing",
+    dedupeKey: `payment_failed:${event.invoiceId ?? sub.id}:${currentAttempts}`,
+  });
 
   return {
     success: true,
@@ -162,35 +139,18 @@ export async function recordDunningPaymentRecovery(
     return { success: false, action: "database_update_failed", error: updateErr.message };
   }
 
-  // Dispatch confirmation message to inbox
-  try {
+  // Tell the owners only when a problem was fixed, not on every renewal
+  if (sub.status === "past_due" || (sub.dunning_status && sub.dunning_status !== "none")) {
     const formattedAmount = event.amount != null ? `$${event.amount.toFixed(2)} ${event.currency || "USD"}` : "subscription payment";
-    const recoveryMessage = `Payment of ${formattedAmount} received successfully. Your J10 NEXUS subscription is active and all automated messaging quotas have been verified.`;
-
-    const { data: thread } = await supabase
-      .from("inbox_threads")
-      .select("id")
-      .eq("workspace_id", workspaceId)
-      .limit(1)
-      .maybeSingle();
-
-    if (thread?.id) {
-      await supabase.from("inbox_messages").insert({
-        workspace_id: workspaceId,
-        thread_id: thread.id,
-        direction: "outbound",
-        provider: "stripe",
-        content: recoveryMessage,
-        delivery_status: "delivered",
-        message_type: "system",
-        metadata: {
-          dunningRecovery: true,
-          invoiceId: event.invoiceId,
-        },
-      });
-    }
-  } catch (err) {
-    console.warn("Failed to dispatch dunning recovery message to inbox:", err);
+    await alertWorkspaceOwners(supabase, {
+      workspaceId,
+      type: "billing",
+      title: "Your J10 NEXUS payment went through",
+      message: `Payment of ${formattedAmount} received successfully. Your J10 NEXUS subscription is active.`,
+      href: "/dashboard/settings/billing",
+      needsAttention: false,
+      dedupeKey: `payment_recovered:${event.invoiceId ?? sub.id}`,
+    });
   }
 
   return {
@@ -227,37 +187,17 @@ export async function recordTrialExpirationWarning(
   const { data: sub } = await query.maybeSingle();
   if (!sub) return { success: false, action: "not_found" };
 
-  try {
-    const trialEndFormatted = trialEnd
-      ? new Date(trialEnd).toLocaleDateString(undefined, { month: "short", day: "numeric" })
-      : "soon";
-    const warningMessage = `⏳ Your J10 NEXUS free trial period will conclude on ${trialEndFormatted}. Set up an active billing plan to prevent interruption of your WhatsApp AI sales workforce.`;
-
-    const { data: thread } = await supabase
-      .from("inbox_threads")
-      .select("id")
-      .eq("workspace_id", sub.workspace_id)
-      .limit(1)
-      .maybeSingle();
-
-    if (thread?.id) {
-      await supabase.from("inbox_messages").insert({
-        workspace_id: sub.workspace_id,
-        thread_id: thread.id,
-        direction: "outbound",
-        provider: "stripe",
-        content: warningMessage,
-        delivery_status: "delivered",
-        message_type: "system",
-        metadata: {
-          trialWarning: true,
-          trialEnd,
-        },
-      });
-    }
-  } catch (err) {
-    console.warn("Failed to dispatch trial warning message to inbox:", err);
-  }
+  const ends = trialEnd
+    ? `on ${new Date(trialEnd).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+    : "soon";
+  await alertWorkspaceOwners(supabase, {
+    workspaceId: sub.workspace_id,
+    type: "billing",
+    title: "Your J10 NEXUS trial is ending",
+    message: `Your free trial ends ${ends}. Choose a plan in Settings, Billing to keep your bot replying.`,
+    href: "/dashboard/settings/billing",
+    dedupeKey: `trial_ending:${sub.id}`,
+  });
 
   return { success: true, action: "trial_warning_dispatched" };
 }

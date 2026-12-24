@@ -270,9 +270,11 @@ export default function Topbar({
     }
 
     void loadNotificationSummary();
+    const refresh = setInterval(() => void loadNotificationSummary(), 60_000);
 
     return () => {
       cancelled = true;
+      clearInterval(refresh);
     };
   }, []);
 
