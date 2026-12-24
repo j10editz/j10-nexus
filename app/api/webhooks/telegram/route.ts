@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
 import { persistCanonicalTelegramInbound } from "@/lib/omnichannel/provider-contract";
 import { runTelegramAiJobsAfterResponse } from "@/lib/telegram/run-ai-jobs";
+import { isDuplicateMessage, telegramMessageKey } from "@/lib/telegram/message-key";
 import { parseTelegramCustomerLink } from "@/lib/telegram/customer-link";
 import { consumeTelegramBindingToken } from "@/lib/telegram/binding-token";
 import { consumeTelegramBusinessSession, findVerifiedSessionByTelegramUserId } from "@/lib/telegram/connection-session";
@@ -463,10 +464,10 @@ export async function POST(request: Request) {
       p_message_text: text || null,
       p_business_connection_id: isBusinessMessage ? businessConnectionId : null,
       p_is_business_message: isBusinessMessage,
-      // An edit keeps its message ID, which the inbox accepts only once.
-      p_external_message_id: update.edited_message || update.edited_business_message
-        ? `${rawMsg.message_id}:edit:${update.update_id}`
-        : String(rawMsg?.message_id || ""),
+      // Telegram deletes Business messages by their plain number, so those keep it.
+      p_external_message_id: update.business_message
+        ? String(rawMsg.message_id)
+        : telegramMessageKey(chatId ?? "", rawMsg.message_id, update.update_id),
       p_metadata: {
         raw_update: update,
         origin: new URL(request.url).origin,
@@ -474,6 +475,7 @@ export async function POST(request: Request) {
       p_integration_id: integrationId,
     });
 
+    if (isDuplicateMessage(txError)) return NextResponse.json({ ok: true });
     if (txError) {
       console.error("[Telegram Webhook] Transactional ingress error:", txError);
       // Nothing was saved, so accept this update when Telegram sends it again.
