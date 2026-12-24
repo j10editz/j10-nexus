@@ -9,7 +9,13 @@ export async function middleware(request: NextRequest) {
   const authError = request.nextUrl.searchParams.get("error");
   const isCallbackPath = request.nextUrl.pathname.startsWith("/auth/callback");
 
-  if ((code || authError) && !isCallbackPath) {
+  // Our own error pages carry ?error= too. Sending those back to the callback would loop forever.
+  const isOwnErrorPage =
+    !code &&
+    ((request.nextUrl.pathname === "/login" && authError === "auth_callback_failed") ||
+      (request.nextUrl.pathname === "/reset-password" && authError === "expired"));
+
+  if ((code || authError) && !isCallbackPath && !isOwnErrorPage) {
     const callbackUrl = new URL("/auth/callback", request.url);
     request.nextUrl.searchParams.forEach((value, key) => {
       callbackUrl.searchParams.set(key, value);

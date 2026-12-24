@@ -616,7 +616,7 @@ describe("Phase 2C: Social Authentication Behavioral Test Suite", () => {
       const response = await authCallbackGet(request);
       expect(response.status).toBe(307);
       expect(response.headers.get("location")).toBe(
-        "https://j10-nexus.vercel.app/login?error=auth_callback_failed"
+        "https://j10-nexus.vercel.app/login?error=auth_callback_failed&reason=session"
       );
     });
   });

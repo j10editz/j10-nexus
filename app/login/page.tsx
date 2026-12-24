@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 import { getSafeRedirectUrl } from "@/lib/auth/redirect";
 import { sanitizeAuthError } from "@/lib/auth/errors";
+import { callbackReasonMessage } from "@/lib/auth/callback-reason";
 import { SocialAuthButtons } from "@/components/auth/social-auth-buttons";
 
 export default function LoginPage() {
@@ -43,7 +44,7 @@ export default function LoginPage() {
     const errorParam = params.get("error");
     if (errorParam) {
       if (errorParam === "auth_callback_failed") {
-        setErrorMessage("The recovery link is invalid or has expired. Request a new link to continue.");
+        setErrorMessage(callbackReasonMessage(params.get("reason")));
       } else {
         setErrorMessage("Authentication could not be verified. Please try signing in again.");
       }
