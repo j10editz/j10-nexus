@@ -10,7 +10,7 @@ export default function Pricing() {
           One plan. <span className="j10-gold-text">Set up for you.</span>
         </h1>
         <p className="mt-5 text-base leading-7 text-[#bcb4cc] sm:text-lg">
-          The AI front desk for plumbers and HVAC companies. No contract, cancel any time.
+          The AI front desk for local businesses. No contract, cancel any time.
         </p>
       </div>
       <div className="px-4 pb-14"><PlanCard /></div>

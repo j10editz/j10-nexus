@@ -6,7 +6,7 @@ import Pricing from "@/components/Pricing";
 export const metadata: Metadata = {
   title: "Pricing | J10 NEXUS",
   description:
-    "One plan for plumbers and HVAC companies. First 5 clients: $199 setup and $99 a month. After that: $299 and $149.",
+    "One plan for every local business. First 5 clients: $199 setup and $99 a month. After that: $299 and $149.",
   alternates: { canonical: "/pricing" },
 };
 

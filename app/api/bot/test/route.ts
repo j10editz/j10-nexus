@@ -1,4 +1,5 @@
 import { getWorkspaceKnowledgeGrounding } from "@/lib/knowledge/service";
+import { industryPrompt } from "@/lib/industries/packs";
 import { NextResponse } from "next/server";
 import { getActiveWorkspaceContext } from "@/lib/workspaces/server";
 import { createServerSupabaseClient } from "@/lib/auth";
@@ -93,7 +94,7 @@ export async function POST(req: Request) {
 
     // Grounded LLM generation
     const formattedServices = (activeConfig.services || [])
-      .map((s, idx) => `${idx + 1}. ${s.name}: ${s.description} (Price: ${s.price}${s.duration ? `, Duration: ${s.duration}` : ""})`)
+      .map((s, idx) => `${idx + 1}. ${s.name}: ${s.description} (Price: ${s.price || "not listed, the team will confirm"}${s.duration ? `, Duration: ${s.duration}` : ""})`)
       .join("\n");
 
     const formattedFaqs = (activeConfig.faqs || [])
@@ -126,6 +127,8 @@ ${activeConfig.pricing_details ? `Additional Pricing Notes: ${activeConfig.prici
 FREQUENTLY ASKED QUESTIONS (FAQS):
 ${formattedFaqs || "No specific FAQs provided."}
 ${groundingPrompt ? `\nCOMPANY KNOWLEDGE:\n${groundingPrompt}\n` : ""}
+${industryPrompt(activeConfig.industry)}
+
 RESPONSE GUIDELINES:
 - Keep responses concise (2 to 4 punchy sentences or clear bullet points).
 - Proactively offer next steps (e.g. /book or /services) when appropriate.

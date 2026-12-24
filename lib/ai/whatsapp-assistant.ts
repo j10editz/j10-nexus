@@ -1,4 +1,5 @@
 import { geminiText, GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL } from "@/lib/ai/gemini-text";
+import { industryPrompt } from "@/lib/industries/packs";
 import "server-only";
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -310,7 +311,7 @@ export async function generateAndSendWhatsAppAIResponse(
 
   // 7. Grounded System Prompt
   const formattedServices = (botConfig.services || [])
-    .map((s, idx) => `${idx + 1}. ${s.name}: ${s.description} (Price: ${s.price}${s.duration ? `, Duration: ${s.duration}` : ""})`)
+    .map((s, idx) => `${idx + 1}. ${s.name}: ${s.description} (Price: ${s.price || "not listed, the team will confirm"}${s.duration ? `, Duration: ${s.duration}` : ""})`)
     .join("\n");
 
   const formattedFaqs = (botConfig.faqs || [])
@@ -343,6 +344,8 @@ ${botConfig.pricing_details ? `Additional Pricing Notes: ${botConfig.pricing_det
 FREQUENTLY ASKED QUESTIONS (FAQS):
 ${formattedFaqs || "No specific FAQs provided."}
 ${groundingPrompt ? `\nCOMPANY KNOWLEDGE:\n${groundingPrompt}\n` : ""}
+${industryPrompt(botConfig.industry)}
+
 RESPONSE GUIDELINES:
 ${channel === "sms"
     ? "- Keep each text under 300 characters. Plain text only: no markdown, no emoji."

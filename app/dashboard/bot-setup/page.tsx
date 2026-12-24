@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
+import { INDUSTRY_OPTIONS, INDUSTRY_PACKS, industryId, type IndustryPack } from "@/lib/industries/packs";
 import AiOperatorPage from "@/app/dashboard/ai-operator/page";
 import {
   AlertCircle,
@@ -37,6 +38,7 @@ interface FaqItem {
 }
 
 interface BotConfigForm {
+  industry: string;
   business_name: string;
   description: string;
   services: ServiceItem[];
@@ -98,6 +100,7 @@ export default function BotSetupPage() {
 
   // Form State
   const [form, setForm] = useState<BotConfigForm>({
+    industry: "general",
     business_name: "",
     description: "",
     services: [],
@@ -133,6 +136,7 @@ export default function BotSetupPage() {
           setBrandName(data.brandName || "");
           setIsJ10Official(!!data.isJ10Official);
           setForm({
+            industry: industryId(cfg.industry),
             business_name: cfg.business_name || data.brandName || "",
             description: cfg.description || "",
             services: Array.isArray(cfg.services) ? cfg.services : [],
@@ -203,6 +207,11 @@ export default function BotSetupPage() {
       ],
     }));
   }
+
+  const pack: IndustryPack = INDUSTRY_PACKS[industryId(form.industry)];
+  const starterServices = pack.services.filter(
+    (name) => !form.services.some((service) => service.name.trim().toLowerCase() === name.toLowerCase()),
+  );
 
   function handleUpdateService(index: number, field: keyof ServiceItem, value: string) {
     setForm((prev) => {
@@ -450,6 +459,22 @@ export default function BotSetupPage() {
               </div>
 
               <div>
+                <label htmlFor="industry" className="block text-xs font-medium text-white/70">Type of business</label>
+                <select
+                  id="industry"
+                  value={form.industry}
+                  onChange={(e) => setForm({ ...form, industry: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-white/[0.08] bg-black/40 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+                >
+                  {INDUSTRY_OPTIONS.map(({ id, label }) => (
+                    <option key={id} value={id} className="bg-slate-900 text-white">{label}</option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-white/50">Sets the questions the bot asks and the limits it follows.</p>
+                {pack.notice && <p className="mt-1 text-xs text-amber-200">{pack.notice}</p>}
+              </div>
+
+              <div>
                 <label className="block text-xs font-medium text-white/70">Company Overview & Value Proposition</label>
                 <textarea
                   rows={3}
@@ -534,6 +559,16 @@ export default function BotSetupPage() {
                 Add Service
               </button>
             </div>
+
+            {starterServices.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setForm((prev) => ({ ...prev, services: [...prev.services, ...starterServices.map((name) => ({ name, price: "", duration: "", description: "" }))] }))}
+                className="mt-3 text-left text-xs text-blue-400 hover:underline"
+              >
+                Add common services: {starterServices.join(", ")}. Then set your prices and remove what you don&apos;t offer.
+              </button>
+            )}
 
             <div className="mt-4 space-y-3">
               {form.services.length === 0 ? (

@@ -6,6 +6,7 @@ import { ArrowLeft,ArrowRight,CalendarCheck,Check,ChevronDown,Cpu,CreditCard,Inb
 import MascotPortal from "./MascotPortal";
 import PlanCard from "./PlanCard";
 import s from "./royal-marketing.module.css";
+import { INDUSTRY_PACKS, type IndustryPack } from "@/lib/industries/packs";
 
 const stages=[
   {name:"Lead captured",summary:"A new inquiry arrives from your website, ad, message or form.",outcome:"The opportunity is saved instantly, with its source and contact details."},
@@ -15,12 +16,7 @@ const stages=[
   {name:"Payment link sent",summary:"Send a secure Stripe payment link in the same conversation.",outcome:"The payment status stays next to the customer."},
   {name:"Follow-up",summary:"Estimate follow-up and review requests, rolling out to founding clients.",outcome:"Quotes stop going quiet because somebody got busy."},
 ];
-const trades=[
-  {name:"Plumbing",lead:"Our water heater is leaking. Can someone come today?",reply:"Sorry to hear that. Is water still running, and what is the service address?",next:"Your escalation rules decide when your team steps in."},
-  {name:"Heating",lead:"Furnace is blowing cold air and it is freezing in here.",reply:"That sounds uncomfortable. Is the thermostat on, and is anyone in the home elderly or very young?",next:"Your urgent-job questions are asked every time."},
-  {name:"Cooling",lead:"How much for a new AC for a three bedroom house?",reply:"It depends on the home. What is the address, and how old is the current unit?",next:"Quote details are collected before you spend time on it."},
-  {name:"Drains",lead:"Kitchen sink is backed up again. Do you do weekends?",reply:"Let me check our hours. Is it only the kitchen, or other drains too?",next:"Hours and prices come from what you approved."},
-];
+const trades: IndustryPack[]=Object.values(INDUSTRY_PACKS);
 const products=[
   {title:"Command Center",detail:"See leads, conversations, bookings and activity together.",icon:LayoutDashboard},
   {title:"Unified Inbox",detail:"Telegram, WhatsApp and SMS in one place, with instant takeover.",icon:Inbox},
@@ -55,9 +51,9 @@ export default function RoyalMarketingSections(){
    <div className={s.journey}><div className={s.stageRail} role="tablist" aria-label="Revenue workflow stages">{stages.map((item,index)=><button key={item.name} type="button" role="tab" aria-selected={step===index} className={step===index?s.activeStage:""} onClick={()=>setStep(index)}><span>{String(index+1).padStart(2,"0")}</span><strong>{item.name}</strong></button>)}</div><div className={s.stagePanel} role="tabpanel" data-reveal><div key={step} className={s.stageVisual}><MessageSquareText size={46}/><span>STEP {String(step+1).padStart(2,"0")}</span></div><div><p className={s.kicker}>ACTIVE WORKFLOW STAGE</p><h3>{stages[step].name}</h3><p>{stages[step].summary}</p></div><div className={s.outcome}><span>EXPECTED RESULT</span><p>{stages[step].outcome}</p></div><div className={s.controls}><button type="button" aria-label="Previous stage" onClick={()=>setStep(v=>(v+stages.length-1)%stages.length)}><ArrowLeft size={18}/></button><span>{step+1} / {stages.length}</span><button type="button" aria-label="Next stage" onClick={()=>setStep(v=>(v+1)%stages.length)}><ArrowRight size={18}/></button></div></div></div>
   </section>
   <section id="j10-trades" className={s.section} aria-labelledby="j10-trades-heading">
-   <div className={s.headingBlock}><p className={s.kicker}>BUILT FOR PLUMBERS &amp; HVAC</p><h2 id="j10-trades-heading">Your jobs. <span>Your questions.</span></h2><p className={s.intro}>J10 answers from the business information and rules you approve. Pick a job to see how a first reply can go.</p></div>
-   <div className={s.billing} role="group" aria-label="Choose a job type">{trades.map((item,index)=><button key={item.name} type="button" className={trade===index?s.selected:""} aria-pressed={trade===index} onClick={()=>setTrade(index)}>{item.name}</button>)}</div>
-   <div className={s.tradeDemo} data-reveal aria-live="polite"><span className={s.tradeTag}>Example conversation</span><div key={trade}><p className={s.tradeLead}>{trades[trade].lead}</p><p className={s.tradeReply}>{trades[trade].reply}</p><p className={s.tradeNext}><Check size={15}/>{trades[trade].next}</p></div></div>
+   <div className={s.headingBlock}><p className={s.kicker}>BUILT FOR YOUR BUSINESS</p><h2 id="j10-trades-heading">Your customers. <span>Your questions.</span></h2><p className={s.intro}>J10 answers from the business information and rules you approve. Pick a business to see how a first reply can go.</p></div>
+   <div className={s.billing} role="group" aria-label="Choose a type of business">{trades.map((item,index)=><button key={item.label} type="button" className={trade===index?s.selected:""} aria-pressed={trade===index} onClick={()=>setTrade(index)}>{item.label}</button>)}</div>
+   <div className={s.tradeDemo} data-reveal aria-live="polite"><span className={s.tradeTag}>Example conversation</span><div key={trade}><p className={s.tradeLead}>{trades[trade].example.lead}</p><p className={s.tradeReply}>{trades[trade].example.reply}</p><p className={s.tradeNext}><Check size={15}/>You decide when your team steps in.</p></div></div>
   </section>
   <section id="j10-trust" className={s.section} aria-labelledby="j10-trust-heading">
    <div className={s.headingBlock}><p className={s.kicker}>BUILT FOR TRUST</p><h2 id="j10-trust-heading">Automation with <span>serious infrastructure.</span></h2><p className={s.intro}>J10 is designed to move quickly without taking control away from the business owner.</p></div>

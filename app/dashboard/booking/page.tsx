@@ -113,7 +113,7 @@ export default function BookingPage() {
       {adding && (
         <form className={s.form} onSubmit={add}>
           <div className={s.formHead}><h2>New booking</h2><button type="button" onClick={() => setAdding(false)} aria-label="Close"><X size={18} /></button></div>
-          <label className={s.wide}>Job and customer<input name="title" required maxLength={160} autoFocus placeholder="Water heater repair, Maria" /></label>
+          <label className={s.wide}>Service and customer<input name="title" required maxLength={160} autoFocus placeholder="Consultation, Maria" /></label>
           <label>Date<input name="date" type="date" required defaultValue={localDate(today)} /></label>
           <label>Time<input name="time" type="time" required defaultValue="09:00" /></label>
           <label>Length<select name="duration" defaultValue="60"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="240">Half day</option><option value="480">Full day</option></select></label>
@@ -139,7 +139,7 @@ export default function BookingPage() {
       {bookings?.length === 0 && !adding ? (
         <div className={s.empty}>
           <J10Buddy mood="ask" size={150} />
-          <h2>What&apos;s your next job?</h2>
+          <h2>What&apos;s your next booking?</h2>
           <p>Add it here and it shows up on your schedule and in your command center.</p>
           <button type="button" className="j10-gold-button" onClick={() => setAdding(true)}><Plus size={17} /> Add the first booking</button>
         </div>
