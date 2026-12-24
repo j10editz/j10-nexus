@@ -79,6 +79,22 @@ describe("shared Telegram bot", () => {
     expect(mocks.after).toHaveBeenCalledOnce();
   });
 
+  it("gives two messages with the same Telegram number different inbox IDs", async () => {
+    mocks.rows = [{ workspace_id: "workspace-a" }, { id: "integration-a" }, { workspace_id: "workspace-a" }, { id: "integration-a" }];
+    await send("Hi");
+    await send("/start");
+    const ids = mocks.rpc.mock.calls.map((call) => call[1].p_external_message_id);
+    expect(new Set(ids).size).toBe(2);
+  });
+
+  it("asks Telegram to retry a real failure, but not a message it already has", async () => {
+    mocks.rows = [{ workspace_id: "workspace-a" }, { id: "integration-a" }, { workspace_id: "workspace-a" }, { id: "integration-a" }];
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "57014", message: "timeout" } });
+    expect((await send("Hi")).status).toBe(500);
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "23505", message: "duplicate key" } });
+    expect((await send("Hi")).status).toBe(200);
+  });
+
   it("does not hand out Telegram Business links while that mode is off", async () => {
     mocks.context.mockResolvedValue({ workspace: { id: "workspace-a", status: "active" }, user: { id: "user-a" } });
     const response = await startBusinessSession(new Request("https://example.test", { method: "POST" }));

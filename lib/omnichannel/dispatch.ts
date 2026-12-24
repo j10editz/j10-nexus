@@ -1,3 +1,4 @@
+import { telegramMessageKey } from "@/lib/telegram/message-key";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { InboxChannel, InboxMessage } from "@/types/inbox";
 import { getIntegrationCredentials } from "@/lib/integrations/credentials";
@@ -666,7 +667,10 @@ export async function dispatchOmnichannelMessage(
       thread_id: input.threadId,
       direction: "outbound",
       provider: dispatchResult.provider,
-      external_message_id: dispatchResult.externalId,
+      external_message_id:
+        input.channel === "telegram" && dispatchResult.externalId
+          ? telegramMessageKey(input.recipient, dispatchResult.externalId)
+          : dispatchResult.externalId,
       idempotency_key: idempotencyKey || null,
       content: input.body,
       delivery_status:

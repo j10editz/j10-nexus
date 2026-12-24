@@ -4,6 +4,7 @@ import { SupabaseClient } from "@supabase/supabase-js";
 import https from "https";
 import { getIntegrationCredentials } from "@/lib/integrations/credentials";
 import { resolveTelegramBotToken } from "@/lib/telegram/bot-token";
+import { telegramMessageKey } from "@/lib/telegram/message-key";
 import { assertWorkspaceEntitlement, BillingRequiredError, recordVerifiedWorkspaceUsage } from "@/lib/billing/entitlements";
 import { optOutConfirmation, optOutRequest, setThreadOptOut } from "@/lib/messaging/opt-out";
 import { alertWorkspaceOwners } from "@/lib/notifications/owner-alerts";
@@ -866,7 +867,8 @@ async function sendTelegramOutbound(
       thread_id: threadId,
       direction: "outbound",
       provider: "telegram",
-      external_message_id: externalMessageId,
+      external_message_id:
+        externalMessageId && !businessConnectionId ? telegramMessageKey(chatId, externalMessageId) : externalMessageId,
       idempotency_key: idempotencyKey,
       content: plainText,
       delivery_status: isDelivered ? "sent" : isAmbiguous ? "failed" : "failed",

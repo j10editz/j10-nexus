@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
 import { getIntegrationWebhookEndpointByKey } from "@/lib/integrations/webhooks/database";
 import { runTelegramAiJobsAfterResponse } from "@/lib/telegram/run-ai-jobs";
+import { isDuplicateMessage, telegramMessageKey } from "@/lib/telegram/message-key";
 import { persistCanonicalTelegramInbound } from "@/lib/omnichannel/provider-contract";
 
 export const runtime = "nodejs";
@@ -51,9 +52,7 @@ export async function POST(request: Request, context: { params: Promise<{ endpoi
             p_message_text: text || null,
             p_business_connection_id: null,
             p_is_business_message: false,
-            p_external_message_id: update.edited_message
-              ? `${rawMsg.message_id}:edit:${update.update_id}`
-              : String(rawMsg?.message_id || ""),
+            p_external_message_id: telegramMessageKey(chatId, rawMsg.message_id, update.update_id),
             p_metadata: {
               raw_update: update,
               custom_endpoint_key: endpointKey,
@@ -61,6 +60,7 @@ export async function POST(request: Request, context: { params: Promise<{ endpoi
             p_integration_id: endpoint.integrationId || null,
           });
 
+          if (isDuplicateMessage(ingestError)) return response;
           if (ingestError) throw ingestError;
 
           runTelegramAiJobsAfterResponse(supabase);
