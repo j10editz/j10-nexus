@@ -277,6 +277,7 @@ export async function POST(request: Request) {
         : undefined;
 
     let resolvedWorkspaceId: string | null = null;
+    let openedConnectionLink = false;
 
     // 7. Multi-Tenant Workspace Resolution
     // Strategy A1: Telegram Business Connection Resolution (Flag-guarded)
@@ -358,6 +359,7 @@ export async function POST(request: Request) {
               }
             }
             resolvedWorkspaceId = verification.workspaceId;
+            openedConnectionLink = true;
           } else {
             console.warn("[Telegram Webhook] Rejected invalid or expired binding token:", verification.error);
           }
@@ -456,6 +458,24 @@ export async function POST(request: Request) {
     if (txError) {
       console.error("[Telegram Webhook] Transactional ingress error:", txError);
       return NextResponse.json({ ok: false, error: txError.message }, { status: 500 });
+    }
+
+    // A fresh connection link is a new start: turn the AI back on if this chat was paused.
+    if (openedConnectionLink && ingested?.thread_id) {
+      const { data: thread } = await supabase
+        .from("inbox_threads")
+        .select("metadata")
+        .eq("id", ingested.thread_id)
+        .eq("workspace_id", resolvedWorkspaceId)
+        .maybeSingle();
+      if (thread?.metadata?.humanHandoff === true || thread?.metadata?.aiBotEnabled === false) {
+        const { error: resumeError } = await supabase
+          .from("inbox_threads")
+          .update({ metadata: { ...thread.metadata, aiBotEnabled: true, humanHandoff: false } })
+          .eq("id", ingested.thread_id)
+          .eq("workspace_id", resolvedWorkspaceId);
+        if (resumeError) console.error("[Telegram Webhook] Could not resume AI replies:", resumeError.message);
+      }
     }
 
     // Also persist canonical lead intake if new contact
