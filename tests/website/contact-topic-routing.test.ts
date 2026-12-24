@@ -46,8 +46,8 @@ describe("contact topic routing", () => {
   });
 
   it("sends pricing sales links to the enterprise topic", () => {
-    // Enterprise plan card and the bottom "Talk to Sales" button.
-    expect(linkedTopics(Pricing)).toEqual(["enterprise", "enterprise"]);
+    // The "More than one location?" link.
+    expect(linkedTopics(Pricing)).toEqual(["enterprise"]);
   });
 
   it("sends security page links to the security topic", () => {

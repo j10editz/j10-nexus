@@ -1,6 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { KnowledgeCategory, KnowledgeGroundingSource } from "@/types/knowledge";
+import { FOUNDING_SEATS, MESSAGES_PER_MONTH, OFFERS } from "@/lib/billing/offer-prices";
 import { KNOWLEDGE_CATEGORIES } from "@/lib/knowledge/service";
+
+const PRICE_TEXT = `J10 Front Desk is one plan. The first ${FOUNDING_SEATS} clients pay $${OFFERS.founding.setup} for setup and $${OFFERS.founding.monthly} a month. After that the cost is $${OFFERS.standard.setup} for setup and $${OFFERS.standard.monthly} a month. It includes ${MESSAGES_PER_MONTH.toLocaleString("en-US")} automated messages a month.`;
 
 export type GroundedGroupAnswer = {
   grounded: boolean;
@@ -24,7 +27,7 @@ export const FALLBACK_WORKSPACE_SHARDS: KnowledgeGroundingSource[] = [
     title: "Commercial Pricing & Subscription Tiers",
     category: "pricing_terms",
     snippet:
-      "Starter plan is $29/mo (1 WhatsApp connection, 1,000 automated msgs/mo). Growth is $99/mo (up to 3 numbers, 10,000 msgs/mo). Enterprise is $299/mo with unlimited messaging and SLA.",
+      PRICE_TEXT,
   },
   {
     id: "kb_shard_3",
@@ -52,7 +55,7 @@ export function matchKnowledgeShards(
   const cleanQuery = query.toLowerCase().trim();
   if (!cleanQuery) return [];
 
-  const queryWords = cleanQuery.split(/\s+/).filter((w) => w.length > 2);
+  const queryWords = cleanQuery.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
 
   // Score each shard based on title and snippet matches
   const scored = sources.map((source) => {
@@ -102,10 +105,7 @@ export function generateGroundedGroupAnswer(options: {
 
   if (qLower.includes("price") || qLower.includes("cost") || qLower.includes("plan") || qLower.includes("tier")) {
     answer =
-      "J10 NEXUS offers three transparent pricing plans:\n" +
-      "• *Starter ($29/mo)*: 1 WhatsApp number & 1,000 automated messages/mo\n" +
-      "• *Growth ($99/mo)*: 3 WhatsApp numbers & 10,000 automated messages/mo\n" +
-      "• *Enterprise ($299/mo)*: Unlimited messages, dedicated SLA & custom AI agents.";
+      PRICE_TEXT;
   } else if (qLower.includes("trial") || qLower.includes("free trial")) {
     answer =
       "Your 72-hour free trial starts after you complete and approve Outcome Onboarding. No card is charged upfront, and subscriptions can be upgraded or canceled at any time.";

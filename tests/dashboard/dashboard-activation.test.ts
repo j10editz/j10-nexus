@@ -165,3 +165,10 @@ describe("Dashboard activation", () => {
     );
   });
 });
+
+describe("launch navigation", () => {
+  it("leaves out the modules cut from the launch", () => {
+    const cut = /ai-operator|tab=operator|ai-employees|automation|finance|\/hr|commerce|website|agency|governance/;
+    expect(readyDashboardNavigationItems.map((item) => item.href).filter((href) => cut.test(href))).toEqual([]);
+  });
+});

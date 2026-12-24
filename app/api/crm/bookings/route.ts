@@ -4,6 +4,7 @@ import { createServerSupabaseClient } from "@/lib/auth";
 import {
   createWorkspaceBooking,
   getWorkspaceBookings,
+  updateBookingStatus,
   type BookingStatus,
 } from "@/lib/revenue/bookings";
 
@@ -86,5 +87,23 @@ export async function POST(req: Request) {
       },
       { status: 500 }
     );
+  }
+}
+
+const STATUSES: BookingStatus[] = ["scheduled", "completed", "canceled", "rescheduled", "no_show"];
+
+export async function PATCH(req: Request) {
+  const auth = await requireApiWorkspaceContext("agent");
+  if (auth.error) return auth.error;
+  const body = await req.json().catch(() => ({}));
+  if (typeof body.id !== "string" || !STATUSES.includes(body.status)) {
+    return NextResponse.json({ success: false, error: "A booking id and a valid status are required." }, { status: 400 });
+  }
+  try {
+    const booking = await updateBookingStatus(createServerSupabaseClient(), auth.context.workspace.id, body.id, body.status);
+    return NextResponse.json({ success: true, booking });
+  } catch (error) {
+    console.error("PATCH /api/crm/bookings error:", error);
+    return NextResponse.json({ success: false, error: "Could not update the booking." }, { status: 500 });
   }
 }

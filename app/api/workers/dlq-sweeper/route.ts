@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
 import { isAuthorizedWorkerRequest } from "@/lib/workers/auth";
 import { sweepDeadLetterQueueOnce } from "@/lib/integrations/dlq-sweeper";
+import { rotateStoredSecrets } from "@/lib/security/rotate-secrets";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -30,8 +31,10 @@ export async function POST(request: Request) {
 
     const supabase = createWebhookServiceClient();
     const result = await sweepDeadLetterQueueOnce(supabase, { limit: 10 });
+    // Only does work while a leaked encryption key is being replaced.
+    const keyRotation = await rotateStoredSecrets(supabase);
 
-    return NextResponse.json({ ok: true, result });
+    return NextResponse.json({ ok: true, result, keyRotation });
   } catch (err) {
     console.error("[DLQ Sweeper Worker Route] Error:", err);
     return NextResponse.json(

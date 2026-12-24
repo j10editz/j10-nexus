@@ -1,10 +1,11 @@
 import { ArrowUpRight, CalendarCheck, Inbox, MessageCircle } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import J10Chat from "@/components/marketing/J10Chat";
 import ScrollReveal from "@/components/marketing/ScrollReveal";
 
 const columns = [
-  { title: "Platform", links: [["Product Overview", "/#product"], ["AI Receptionist", "/#services"], ["Integrations", "/integrations"], ["Unified Inbox", "/#j10-products"], ["Automations", "/#j10-workflow"], ["Pricing", "/pricing"]] },
+  { title: "Platform", links: [["Product Overview", "/#product"], ["AI Receptionist", "/#services"], ["Integrations", "/integrations"], ["Unified Inbox", "/#j10-products"], ["How It Works", "/#j10-at-work"], ["Pricing", "/pricing"]] },
   { title: "Company", links: [["Security", "/security"], ["System Status", "/status"], ["Contact", "/contact"], ["Sign In", "/login"]] },
   { title: "Legal", links: [["Privacy Policy", "/privacy"], ["Terms of Service", "/terms"], ["Data Deletion", "/data-deletion"], ["Responsible Disclosure", "/security#disclosure"]] },
 ] as const;
@@ -18,6 +19,7 @@ const outcomes = [
 export default function Footer() {
   return (
     <footer className="relative overflow-hidden bg-[#03030a] text-white">
+      <J10Chat />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_58%_50%_at_15%_55%,rgba(95,38,204,0.14),transparent_72%)]" />
       <div className="relative mx-auto max-w-[1280px] px-5 pb-8 pt-10 lg:px-8 lg:pt-14">
         <div className="grid gap-14 lg:grid-cols-[1.25fr_1fr] lg:gap-20">

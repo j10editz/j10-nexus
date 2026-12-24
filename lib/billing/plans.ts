@@ -1,3 +1,5 @@
+import { MESSAGES_PER_MONTH, OFFERS } from "./offer-prices";
+
 export type PlanId = "starter" | "growth" | "business" | "enterprise" | "founders3";
 
 export type PublicPlanId = "starter" | "growth" | "business" | "enterprise";
@@ -30,6 +32,7 @@ export interface PlanDefinition {
   name: string;
   price: number;
   annualPrice?: number;
+  setupFee?: number;
   standardPrice?: number;
   introductoryCycleDuration?: number;
   interval: string;
@@ -50,6 +53,7 @@ export interface PlanDefinition {
   entitlements: PlanEntitlements;
 }
 
+/** Only "growth" is sold. The private plans are kept so existing subscriptions still work. */
 export const PLANS: PlanDefinition[] = [
   {
     id: "starter",
@@ -64,7 +68,7 @@ export const PLANS: PlanDefinition[] = [
     connectedChannelsAllowed: 1,
     popular: false,
     quoteOnly: false,
-    privateOnly: false,
+    privateOnly: true,
     stripePriceLookupKey: "j10_starter_monthly_19",
     features: [
       "$19/month or $190/year (10 monthly payments)",
@@ -91,29 +95,29 @@ export const PLANS: PlanDefinition[] = [
   },
   {
     id: "growth",
-    name: "Growth",
-    price: 49,
-    annualPrice: 490,
+    name: "J10 Front Desk",
+    price: OFFERS.standard.monthly,
+    setupFee: OFFERS.standard.setup,
     interval: "month",
-    description: "For scaling teams that need autonomous multi-agent sales & marketing.",
-    messageLimit: 10000,
+    description: "An AI front desk for plumbers and HVAC companies, set up for you.",
+    messageLimit: MESSAGES_PER_MONTH,
     aiEmployees: 10,
     seatsAllowed: 5,
     connectedChannelsAllowed: 5,
     popular: true,
     quoteOnly: false,
     privateOnly: false,
-    stripePriceLookupKey: "j10_growth_monthly_49",
+    stripePriceLookupKey: OFFERS.standard.monthlyKey,
     features: [
-      "$49/month or $490/year (10 monthly payments)",
-      "10,000 automated messages/mo",
-      "10 active AI Employees",
-      "WhatsApp & Marketing Broadcasts",
-      "Full Knowledge Hub grounding (unlimited)",
-      "SOP-grounded AI reply suggestions",
-      "Stripe payment webhooks & finance sync",
-      "Priority latency routing",
-      "Provider usage charges billed separately",
+      "Done-for-you setup of your services, prices and rules",
+      "One inbox for Telegram, WhatsApp and SMS",
+      "AI answers from your approved business information",
+      "Take over any conversation yourself, any time",
+      "Contacts and appointments in one place",
+      "Missed-call text-back and estimate follow-up (rolling out to founding clients)",
+      "Google review requests (rolling out to founding clients)",
+      "1,000 automated messages a month",
+      "No contract, cancel any time",
     ],
     entitlements: {
       whatsappBroadcasts: true,
@@ -141,7 +145,7 @@ export const PLANS: PlanDefinition[] = [
     connectedChannelsAllowed: 10,
     popular: false,
     quoteOnly: false,
-    privateOnly: false,
+    privateOnly: true,
     stripePriceLookupKey: "j10_business_monthly_99",
     features: [
       "$99/month or $990/year (10 monthly payments)",
@@ -178,7 +182,7 @@ export const PLANS: PlanDefinition[] = [
     connectedChannelsAllowed: 999,
     popular: false,
     quoteOnly: true,
-    privateOnly: false,
+    privateOnly: true,
     features: [
       "Starting from $199/month (custom quote)",
       "Contact sales — no self-service checkout",
@@ -210,7 +214,7 @@ export const PLANS: PlanDefinition[] = [
     standardPrice: 49,
     introductoryCycleDuration: 12,
     interval: "month",
-    description: "Private offer limited to the first three eligible paying customers—Growth tier for $29/month for 12 months, then automatically transitions to normal $49/month Growth price.",
+    description: "Private offer limited to the first three eligible paying customers—Growth tier for $29/month for 12 months, then automatically transitions to the standard Growth price.",
     messageLimit: 10000,
     aiEmployees: 10,
     seatsAllowed: 5,
@@ -248,6 +252,10 @@ export const PLANS: PlanDefinition[] = [
 ];
 
 export const PUBLIC_PLANS: PlanDefinition[] = PLANS.filter((p) => !p.privateOnly);
+
+export function isSellablePlan(planId: string): boolean {
+  return PUBLIC_PLANS.some((plan) => plan.id === planId && !plan.quoteOnly);
+}
 
 export function getPlanById(planId: string): PlanDefinition {
   const normalized = (planId || "").trim().toLowerCase();

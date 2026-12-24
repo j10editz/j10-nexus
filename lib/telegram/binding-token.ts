@@ -1,4 +1,5 @@
 import "server-only";
+import { activeMasterKey } from "@/lib/security/master-key.mjs";
 import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -17,7 +18,7 @@ export function getBindingSigningKey(): Buffer {
   }
 
   // Domain-separated HKDF derivation
-  const masterKey = process.env.J10_INTEGRATION_ENCRYPTION_KEY?.trim();
+  const masterKey = activeMasterKey();
   if (!masterKey) throw new Error("Telegram binding signing key is not configured.");
   return Buffer.from(
     crypto.hkdfSync(

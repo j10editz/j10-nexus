@@ -4,9 +4,9 @@ import Navbar from "@/components/Navbar";
 import Pricing from "@/components/Pricing";
 
 export const metadata: Metadata = {
-  title: "Pricing Plans | J10 NEXUS",
+  title: "Pricing | J10 NEXUS",
   description:
-    "Approved J10 NEXUS commercial operating plans: Starter ($19/mo), Growth ($49/mo), Business ($99/mo), and Enterprise (Contact Sales).",
+    "One plan for plumbers and HVAC companies. First 5 clients: $199 setup and $99 a month. After that: $299 and $149.",
   alternates: { canonical: "/pricing" },
 };
 

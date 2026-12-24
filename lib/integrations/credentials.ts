@@ -1,5 +1,7 @@
 import "server-only";
 
+import { masterKeys } from "@/lib/security/master-key.mjs";
+
 import {
   createCipheriv,
   createDecipheriv,
@@ -187,12 +189,10 @@ function createCredentialError(
   );
 }
 
-function getEncryptionKey():
-  Buffer {
-  const encodedKey =
-    process.env
-      .J10_INTEGRATION_ENCRYPTION_KEY
-      ?.trim();
+function getEncryptionKey(
+  encodedKey =
+    masterKeys()[0]?.value,
+): Buffer {
 
   if (!encodedKey) {
     throw new IntegrationCredentialError(
@@ -221,17 +221,8 @@ function getEncryptionKey():
 
 function getEncryptionKeyVersion():
   number {
-  const rawVersion =
-    process.env
-      .J10_INTEGRATION_ENCRYPTION_KEY_VERSION
-      ?.trim() ??
-    "1";
-
   const keyVersion =
-    Number.parseInt(
-      rawVersion,
-      10,
-    );
+    masterKeys()[0]?.version ?? 1;
 
   if (
     !Number.isInteger(
@@ -523,12 +514,37 @@ function encryptCredentialValues(
   };
 }
 
+/** Tries each configured key, so secrets stay readable while a key is being replaced. */
 function decryptCredentialEnvelope(
   providerId:
     IntegrationProviderId,
 
   envelope:
     CredentialEnvelopeRow,
+): StoredCredentialPayload {
+  let failure: unknown;
+
+  for (const { value } of masterKeys()) {
+    try {
+      return decryptWithKey(providerId, envelope, value);
+    } catch (error) {
+      failure = error;
+    }
+  }
+
+  // With no key configured this reports the missing setting.
+  throw failure ?? getEncryptionKey();
+}
+
+function decryptWithKey(
+  providerId:
+    IntegrationProviderId,
+
+  envelope:
+    CredentialEnvelopeRow,
+
+  masterKey:
+    string,
 ): StoredCredentialPayload {
   if (
     envelope.algorithm !==
@@ -542,7 +558,7 @@ function decryptCredentialEnvelope(
   }
 
   const encryptionKey =
-    getEncryptionKey();
+    getEncryptionKey(masterKey);
 
   const initializationVector =
     Buffer.from(

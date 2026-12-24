@@ -4,6 +4,15 @@ import { resolve } from "node:path";
 import { resolvePlanPriceId, validateStripePriceForCheckout, createWorkspaceSubscriptionCheckout } from "@/lib/billing/checkout";
 import { createStripePaymentLink } from "@/lib/stripe";
 
+vi.mock("@/lib/billing/offers", async (original) => {
+  const actual = await original<typeof import("@/lib/billing/offers")>();
+  return {
+    ...actual,
+    getOfferForWorkspace: async () => ({ offer: actual.OFFERS.founding, seatsLeft: 5 }),
+    ensureOfferPrices: async () => ({ monthlyPriceId: "price_monthly", setupPriceId: "price_setup" }),
+  };
+});
+
 describe("Launch Phase 2: P0 Blockers Certification Suite", () => {
   const originalEnv = { ...process.env };
 
@@ -113,8 +122,7 @@ describe("Launch Phase 2: P0 Blockers Certification Suite", () => {
       ).rejects.toThrow(/Enterprise plans require a custom quote/);
     });
 
-    it("creates checkout session for growth tier ($49) when price ID is configured", async () => {
-      process.env.STRIPE_GROWTH_PRICE_ID = "price_growth_test_123";
+    it("creates a founding checkout ($199 setup + $99) for the plan on sale", async () => {
       delete process.env.STRIPE_SECRET_KEY; // Sandbox mode
 
       const mockSupabase = {
@@ -138,7 +146,7 @@ describe("Launch Phase 2: P0 Blockers Certification Suite", () => {
       });
 
       expect(checkout.planId).toBe("growth");
-      expect(checkout.amount).toBe(49);
+      expect(checkout.amount).toBe(298);
       expect(checkout.checkoutUrl).toBeDefined();
     });
   });

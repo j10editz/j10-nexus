@@ -56,7 +56,7 @@ const SAMPLE_TEMPLATES: Array<{
     category: "pricing_terms",
     tags: ["pricing", "plans", "billing"],
     content:
-      "J10 NEXUS offers three subscription plans:\n1. Starter ($29/mo): Includes 1 WhatsApp connection, 1,000 automated messages/mo, basic CRM, and standard AI replies.\n2. Growth ($99/mo): Up to 3 WhatsApp numbers, 10,000 automated messages/mo, full Flow builder, custom webhooks, and priority Gemini routing.\n3. Enterprise ($299/mo): Unlimited messaging, dedicated support, custom AI fine-tuning, SLA, and enterprise compliance guarantees.",
+      "J10 Front Desk is one plan. The first 5 clients pay $199 for setup and $99 a month. After that it is $299 for setup and $149 a month. It includes 1,000 automated messages a month.",
   },
   {
     title: "Refund Policy & Cancellation Terms",

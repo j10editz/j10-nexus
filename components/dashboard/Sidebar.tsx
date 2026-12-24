@@ -120,7 +120,7 @@ export default function Sidebar({
       text-left text-[13px] font-medium transition-all duration-200
       ${
         active
-          ? "border border-[#7b52bd]/35 bg-[#241638] text-white font-semibold"
+          ? "border border-[#d9b85f]/45 bg-[linear-gradient(100deg,#3a2a16,#241638_55%)] text-white font-semibold"
           : isJ10
             ? "bg-white/[0.04] text-white hover:bg-white/[0.08]"
             : available
@@ -223,7 +223,7 @@ export default function Sidebar({
             onClick={handleNavigation}
             className="flex items-center gap-3"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#171020] p-1.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#d9b85f]/50 bg-[#171020] p-1.5">
               <Image
                 src="/brand/j10-logo.png"
                 alt="J10 monogram"
@@ -235,10 +235,10 @@ export default function Sidebar({
 
             <div>
               <div className="text-[15px] font-bold tracking-tight text-white">
-                J10 <span className="font-medium text-[#8d96a8]">NEXUS</span>
+                J10 <span className="j10-gold-text">NEXUS</span>
               </div>
               <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#d9b85f]">
-                AI Business Operator
+                AI Front Desk
               </div>
             </div>
           </Link>

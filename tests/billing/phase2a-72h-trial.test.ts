@@ -44,7 +44,7 @@ describe("Phase 2A — Canonical 72-Hour Trial Experience Hardening", () => {
     });
 
     it("ensures components/Pricing.tsx features exact activation copy", () => {
-      const pricing = readFileSync(resolve(root, "components/Pricing.tsx"), "utf8");
+      const pricing = readFileSync(resolve(root, "components/marketing/PlanCard.tsx"), "utf8");
       expect(pricing).toContain("Start 72-Hour Free Trial");
       expect(pricing).toContain(canonicalActivationCopy);
       expect(pricing).not.toMatch(/14-day\s+trial/i);

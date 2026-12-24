@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getActiveWorkspaceContext } from "@/lib/workspaces/server";
 import { createServerSupabaseClient, createAdminSupabaseClient } from "@/lib/auth";
-import { PLANS, getPlanById, type PlanId } from "@/lib/billing/plans";
+import { PLANS, PUBLIC_PLANS, getPlanById, isSellablePlan, type PlanId } from "@/lib/billing/plans";
+import { getOfferForWorkspace } from "@/lib/billing/offers";
 import { createWorkspaceSubscriptionCheckout } from "@/lib/billing/checkout";
 import { getFounders3SlotStatus } from "@/lib/billing/invitations";
 
@@ -100,6 +101,7 @@ export async function GET(request?: Request) {
 
     // Live Founder's 3 slot status
     const slotStatus = await getFounders3SlotStatus(supabase, context.workspace.id);
+    const { offer, seatsLeft } = await getOfferForWorkspace(context.workspace.id);
 
     // Honest state: If no subscription row exists, report unconfigured rather than inventing an active plan
     if (!sub) {
@@ -139,7 +141,8 @@ export async function GET(request?: Request) {
           stripePriceId: null,
         },
         slotStatus,
-        plans: PLANS,
+        plans: PUBLIC_PLANS,
+      offer: { setup: offer.setup, monthly: offer.monthly, founding: offer.id === "founding", seatsLeft },
       });
     }
 
@@ -212,7 +215,8 @@ export async function GET(request?: Request) {
         priceTransitionStatus: sub.price_transition_status || (currentPlanId === "founders3" ? "introductory" : "none"),
       },
       slotStatus,
-      plans: PLANS,
+      plans: PUBLIC_PLANS,
+      offer: { setup: offer.setup, monthly: offer.monthly, founding: offer.id === "founding", seatsLeft },
     });
   } catch (error) {
     console.error("Billing GET error:", error);
@@ -258,6 +262,13 @@ export async function POST(request: Request) {
     const isPlatformFounder = context.platformRole === "platform_founder";
 
     if (!isPlatformFounder) {
+      if (!isSellablePlan(plan.id)) {
+        return NextResponse.json(
+          { success: false, error: "Invalid plan. J10 Front Desk (growth) is the only plan on sale." },
+          { status: 400 }
+        );
+      }
+
       const supabase = createServerSupabaseClient();
       const checkoutResult = await createWorkspaceSubscriptionCheckout(supabase, {
         workspaceId: context.workspace.id,

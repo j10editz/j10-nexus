@@ -32,6 +32,15 @@ import {
 } from "@/lib/billing/stripe-webhook";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+vi.mock("@/lib/billing/offers", async (original) => {
+  const actual = await original<typeof import("@/lib/billing/offers")>();
+  return {
+    ...actual,
+    getOfferForWorkspace: async () => ({ offer: actual.OFFERS.founding, seatsLeft: 5 }),
+    ensureOfferPrices: async () => ({ monthlyPriceId: "price_monthly", setupPriceId: "price_setup" }),
+  };
+});
+
 describe("Tier 0G: SaaS Billing & Subscription Architecture", () => {
   describe("1. Plan Entitlements & Feature Flags", () => {
     it("delineates feature entitlements across Starter, Growth, and Enterprise tiers", () => {
@@ -307,7 +316,7 @@ describe("Tier 0G: SaaS Billing & Subscription Architecture", () => {
       });
 
       expect(checkout.planId).toBe("growth");
-      expect(checkout.amount).toBe(49);
+      expect(checkout.amount).toBe(298);
       expect(checkout.mode).toBe("simulated");
       expect(checkout.providerMode).toBe("sandbox");
       expect(checkout.checkoutUrl).toContain("checkout.stripe.com");

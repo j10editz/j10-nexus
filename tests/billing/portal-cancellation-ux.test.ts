@@ -3,6 +3,15 @@ import { readFileSync } from "fs";
 import { resolve } from "path";
 import { createBillingPortalSession } from "@/lib/billing/portal";
 
+vi.mock("@/lib/billing/offers", async (original) => {
+  const actual = await original<typeof import("@/lib/billing/offers")>();
+  return {
+    ...actual,
+    getOfferForWorkspace: async () => ({ offer: actual.OFFERS.founding, seatsLeft: 5 }),
+    ensureOfferPrices: async () => ({ monthlyPriceId: "price_monthly", setupPriceId: "price_setup" }),
+  };
+});
+
 describe("Customer Portal, Cancellation-at-Period-End, and Billing UX Certification", () => {
   it("enforces server-side workspace authorization and adds portal_return=true to return URL", async () => {
     // Mock Supabase client that verifies workspace
@@ -356,6 +365,8 @@ describe("Customer Portal, Cancellation-at-Period-End, and Billing UX Certificat
         // Verify managed_payments[enabled]=false is in the urlencoded request body
         const decodedBody = decodeURIComponent(capturedBody);
         expect(decodedBody).toContain("managed_payments[enabled]=false");
+        expect(decodedBody).toContain("line_items[0][price]=price_monthly");
+        expect(decodedBody).toContain("line_items[1][price]=price_setup");
       } finally {
         global.fetch = originalFetch;
         process.env.STRIPE_SECRET_KEY = prevKey;

@@ -1,10 +1,17 @@
+import { FOUNDING_SEATS, MESSAGES_PER_MONTH, OFFERS } from "@/lib/billing/offer-prices";
+
+const { founding, standard } = OFFERS;
+
 export function answerPublicQuestion(question: string): string {
   const q = question.toLowerCase();
   if (/password|secret|token|api key|delete my|rotate/.test(q)) return "I cannot access accounts or change credentials. Please use your authenticated account settings. Never share passwords or API keys here.";
-  if (/price|pricing|cost|plan|annual/.test(q)) return "Starter is $19/month or $190/year, Growth is $49/month or $490/year, and Business is $99/month or $990/year. Provider usage fees are separate. See Pricing for plan details.";
+  if (/price|pricing|cost|plan|setup fee|how much/.test(q)) return `One plan. The first ${FOUNDING_SEATS} clients pay $${founding.setup} for setup and $${founding.monthly}/month. After that it is $${standard.setup} and $${standard.monthly}/month. It includes ${MESSAGES_PER_MONTH.toLocaleString("en-US")} automated messages a month, with no contract. Provider usage fees, such as texting, are separate.`;
+  if (/missed|call|voice|phone/.test(q)) return "Missed-call text-back is being rolled out with our founding clients, so it is not live for everyone yet. J10 does not answer phone calls with a voice. Today it answers messages on connected channels.";
+  if (/review/.test(q)) return "Google review requests are being rolled out with our founding clients. J10 will help you ask every customer the same way, happy or not.";
+  if (/plumb|hvac|heating|cooling|trade/.test(q)) return "Yes, J10 is built for plumbers and HVAC companies first. It answers from the services, prices and rules you approve, and hands anything it does not know to you.";
   if (/trial|72|free/.test(q)) return "Your 72-hour free trial starts after you complete and approve Outcome Onboarding, not simply when you create an account.";
   if (/sign|account|google|apple|register/.test(q)) return "Use Start Free to create your account, or Sign in if you already have one. Google sign-in is available when enabled for the current environment. Apple sign-in is not currently offered.";
   if (/whatsapp|telegram|instagram|channel|connect|messenger/.test(q)) return "WhatsApp and Telegram have connection flows. Check J10 Connections in your workspace for your actual connection status. I cannot confirm that another channel is available for your account.";
-  if (/book|appointment|deposit|payment/.test(q)) return "The conversation on this page illustrates a booking and deposit workflow. It does not create a real appointment or payment. Actual availability depends on your workspace setup and connected services.";
-  return "I can help with pricing, the 72-hour trial, signup, and supported connections. Choose a topic below, or visit Contact for a question I cannot answer. This is an automated FAQ assistant; it cannot access your workspace.";
+  if (/book|appointment|deposit|payment/.test(q)) return "J10 asks for the details and a good time, then hands the job to you to confirm. The conversation on this page is an example: it does not create a real appointment or payment.";
+  return "I can help with pricing, setup, the 72-hour trial, missed calls and connections. Choose a topic below, or visit Contact for a question I cannot answer. This is an automated FAQ assistant; it cannot access your workspace.";
 }

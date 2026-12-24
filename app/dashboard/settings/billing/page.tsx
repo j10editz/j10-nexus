@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import J10Buddy from "@/components/brand/J10Buddy";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
@@ -95,6 +96,13 @@ interface PlanDefinition {
   popular?: boolean;
 }
 
+interface Offer {
+  setup: number;
+  monthly: number;
+  founding: boolean;
+  seatsLeft: number;
+}
+
 interface UsageAccountingData {
   quota: {
     limit: number;
@@ -117,6 +125,7 @@ export default function BillingPage() {
   const [subscription, setSubscription] = useState<SubscriptionData | null>(null);
   const [slotStatus, setSlotStatus] = useState<SlotStatus | null>(null);
   const [plans, setPlans] = useState<PlanDefinition[]>([]);
+  const [offer, setOffer] = useState<Offer | null>(null);
   const [usageAccounting, setUsageAccounting] = useState<UsageAccountingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [invitationCode, setInvitationCode] = useState("");
@@ -145,6 +154,7 @@ export default function BillingPage() {
         setSubscription(subData.subscription);
         setSlotStatus(subData.slotStatus || null);
         setPlans(subData.plans || []);
+        setOffer(subData.offer || null);
       }
 
       const usageData = await usageRes.json();
@@ -322,6 +332,9 @@ export default function BillingPage() {
   );
   const isCanceled = subscription?.status === "canceled";
   const isActive = subscription?.status === "active";
+  const hasPaidPlan = Boolean(subscription?.stripeSubscriptionId) && !isCanceled;
+  const showFounders3 = isFounders3 || Boolean(searchParams.get("invite"));
+  const plan = plans[0];
   const isSlotFull = Boolean(slotStatus?.isFull && !slotStatus?.hasWorkspaceReservation && !isFounders3);
 
   const formattedPeriodEnd = subscription?.currentPeriodEnd
@@ -469,7 +482,7 @@ export default function BillingPage() {
                   Your plan remains active until {formattedPeriodEnd}. You will not be charged again unless you reactivate.
                 </h3>
                 <p className="mt-1 text-xs text-amber-200/70">
-                  All Founder entitlements, AI conversation meters, and team member seats remain fully active and occupied through the end of your billing cycle.
+                  Everything in your plan keeps working until then.
                 </p>
               </div>
             </div>
@@ -568,12 +581,12 @@ export default function BillingPage() {
             </div>
             <div className="mt-4 flex items-baseline gap-2">
               <span className="text-3xl font-bold">
-                ${subscription?.planId === "founders3"
-                  ? (subscription.priceTransitionStatus === "transitioned" ? "149" : "99")
-                  : "0"}
+                {isFounders3
+                  ? (subscription?.priceTransitionStatus === "transitioned" ? "$149" : "$99")
+                  : hasPaidPlan ? "Paid plan" : subscription?.trialActive ? "Free trial" : "No plan"}
               </span>
               <span className="text-xs text-white/40">
-                / month {subscription?.planId === "founders3" && (subscription.priceTransitionStatus === "transitioned" ? "(Standard)" : "(Founder's 3)")}
+                {isFounders3 && "/ month "}{isFounders3 && (subscription?.priceTransitionStatus === "transitioned" ? "(Standard)" : "(Founder's 3)")}
               </span>
             </div>
             {subscription?.planId === "founders3" && (
@@ -655,7 +668,7 @@ export default function BillingPage() {
           <div className="rounded-2xl border border-white/[0.08] bg-[#111216] p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium uppercase tracking-wider text-white/40">
-                {isCanceledAtPeriodEnd ? "Access ends" : "Next renewal"}
+                {isCanceledAtPeriodEnd ? "Access ends" : hasPaidPlan ? "Next renewal" : "Trial ends"}
               </span>
               <Clock size={16} className={isCanceledAtPeriodEnd ? "text-amber-400" : "text-emerald-400"} />
             </div>
@@ -669,14 +682,46 @@ export default function BillingPage() {
               {isCanceledAtPeriodEnd
                 ? `Access ends on ${formattedPeriodEnd}`
                 : subscription?.currentPeriodEnd
-                ? `Renews on ${formattedPeriodEnd}`
+                ? `${hasPaidPlan ? "Renews" : "Ends"} on ${formattedPeriodEnd}`
                 : "No active billing cycle"}
             </p>
           </div>
         </div>
 
-        {/* Founder's 3 Pilot Offer & Slot Reservation Section */}
-        <div className="mt-12 rounded-3xl border border-cyan-500/30 bg-gradient-to-b from-[#101524] to-[#0d0f17] p-6 sm:p-8">
+        {!showFounders3 && plan && offer && (
+          <section className="mt-10 grid overflow-hidden rounded-3xl border border-[#d9b85f]/60 bg-[#0d0a16] md:grid-cols-[1fr_1.2fr]">
+            <div className="flex flex-col items-center justify-center border-b border-[#d9b85f]/25 bg-[radial-gradient(circle_at_50%_25%,#d9b85f33,transparent_60%)] p-8 text-center md:border-b-0 md:border-r">
+              <J10Buddy mood={hasPaidPlan ? "celebrate" : "wave"} size={110} />
+              <h2 className="mt-3 text-lg font-bold">{plan.name}</h2>
+              {hasPaidPlan ? (
+                <>
+                  <p className="mt-2 text-sm text-white/70">You&apos;re on this plan. Thank you.</p>
+                  <button onClick={handleOpenPortal} disabled={openingPortal} className="j10-gold-button mt-5">Manage billing</button>
+                  {isActive && !isCanceledAtPeriodEnd && (
+                    <button onClick={() => setShowCancelModal(true)} className="mt-4 text-sm text-white/55 underline underline-offset-4 hover:text-white">Cancel subscription at period end</button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="j10-gold-text mt-1 text-5xl font-extrabold tracking-tight">${offer.monthly}<span className="text-lg">/month</span></p>
+                  <p className="mt-2 text-sm text-white/75">+ ${offer.setup} one-time setup, done for you</p>
+                  {offer.founding && <p className="mt-2 text-sm text-[#ecd9a4]">Founding price: {offer.seatsLeft} of 5 places left</p>}
+                  <button onClick={() => handleCheckout(plan.id)} disabled={upgradingId !== null} className="j10-gold-button mt-5">
+                    {upgradingId ? "Opening secure checkout…" : "Continue to secure checkout"}
+                  </button>
+                </>
+              )}
+            </div>
+            <ul className="grid gap-3 p-8 text-sm text-white/85">
+              {plan.features.map((feature) => (
+                <li key={feature} className="flex gap-2.5"><Check size={17} className="mt-0.5 shrink-0 text-[#d9b85f]" />{feature}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* Founder's 3: existing subscribers and invited businesses only */}
+        {showFounders3 && <div className="mt-12 rounded-3xl border border-cyan-500/30 bg-gradient-to-b from-[#101524] to-[#0d0f17] p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -903,7 +948,7 @@ export default function BillingPage() {
               </div>
             </div>
           </div>
-        </div>
+        </div>}
 
         {/* Cancellation Modal */}
         {showCancelModal && (
@@ -918,7 +963,7 @@ export default function BillingPage() {
                     Cancel Subscription at Period End?
                   </h3>
                   <p className="mt-1 text-xs text-white/60">
-                    Your Founder’s 3 plan will remain active until the end of your current billing period (
+                    Your plan will remain active until the end of your current billing period (
                     {subscription?.currentPeriodEnd
                       ? new Date(subscription.currentPeriodEnd).toLocaleDateString()
                       : "period end"}
@@ -965,7 +1010,7 @@ export default function BillingPage() {
                 </h3>
                 <p className="mt-1 text-xs text-white/50 max-w-xl">
                   J10 NEXUS processes subscriptions through PCI DSS Level 1 certified Stripe infrastructure.
-                  Atomic quota locks ensure exact message accounting with zero-surprise billing.
+                  J10 never sees or stores your card number.
                 </p>
               </div>
             </div>

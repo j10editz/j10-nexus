@@ -1,0 +1,30 @@
+.dock{position:fixed;right:18px;bottom:14px;z-index:60;display:flex;align-items:flex-end;gap:4px;pointer-events:none;transition:opacity .2s}.dock>*{pointer-events:auto}.dock[data-away]{opacity:0;visibility:hidden}
+.launcher{transition:transform .2s}.launcher:hover{transform:translateY(-4px)}
+.nudge{max-width:250px;margin-bottom:40px;padding:14px 16px;border:1px solid #d9b85f88;border-radius:18px 18px 4px 18px;background:linear-gradient(150deg,#1f1338,#0d0918);color:#fff;box-shadow:0 14px 44px #000b;animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.nudge p{font-size:13.5px;line-height:1.5}.nudge div{display:flex;align-items:center;gap:12px;margin-top:11px;font-size:12.5px}
+.nudge a{padding:7px 13px;border-radius:9px;font-weight:700;color:#1a1005;background:linear-gradient(120deg,#ffe9ad,#d9b85f 60%,#b98a35)}.nudge button{color:#b8adc8}.nudge button:hover{color:#fff}
+
+/* Task strip. Clicks pass through, so work is never blocked. */
+.task{position:fixed;inset:auto 0 0 260px;height:225px;z-index:59;pointer-events:none;overflow:hidden;background:linear-gradient(transparent,#07060cd9);animation:fade .2s}
+.task:after{content:'';position:absolute;inset:auto 0 16px;height:2px;background:linear-gradient(90deg,transparent,#d9b85f 30%,#ffe9ad 50%,#d9b85f 70%,transparent);background-size:300% 100%}
+.task[data-moving]:after{animation:road 1s linear infinite}
+.runner{position:absolute;bottom:12px;left:50%;translate:-50% 0;display:grid;justify-items:center}
+.task[data-moving] .runner{animation:cross 2.6s linear infinite}
+.runner span{order:-1;margin-bottom:4px;padding:6px 15px;border:1px solid #d9b85f77;border-radius:30px;background:#140d26;font-size:13px;font-weight:650;color:#fff;white-space:nowrap}
+
+.panel{position:fixed;right:18px;bottom:18px;z-index:70;width:min(385px,calc(100vw - 28px));max-height:calc(100dvh - 100px);display:flex;flex-direction:column;padding:16px 18px;border:1px solid #d9b85f77;border-radius:24px;color:#fff;background:radial-gradient(circle at 15% 0,#4a1fb055,transparent 45%),#0b0817;box-shadow:0 24px 80px #000c;animation:pop .3s cubic-bezier(.2,1.2,.4,1)}
+.panel header{display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid #d9b85f33}.panel header div{flex:1}.panel header strong{font-size:18px}.panel header small{display:block;font-size:12px;color:#e9c573}.panel header button{padding:8px;color:#b8adc8}
+.log{flex:1;overflow:auto;min-height:130px;max-height:330px;padding:12px 0;display:flex;flex-direction:column;gap:8px}
+.message{max-width:88%;padding:11px 14px;border-radius:4px 16px 16px;background:#1d1630;font-size:13.5px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere;animation:pop .25s ease}.message[data-user]{align-self:flex-end;border-radius:16px 4px 16px 16px;background:linear-gradient(130deg,#6b2ff0,#4a17c0)}
+.message a{display:block;width:fit-content;margin-top:9px;font-weight:700;color:#ffe9ad;text-decoration:underline;text-underline-offset:3px}
+.typing{display:flex;gap:4px;align-self:flex-start;padding:14px;border-radius:4px 16px 16px;background:#1d1630}.typing i{width:6px;height:6px;border-radius:50%;background:#ffe9ad;animation:dot 1.1s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+.topics{display:flex;flex-wrap:wrap;gap:7px;padding:4px 0 12px}.topics button{padding:7px 12px;border:1px solid #d9b85f55;border-radius:20px;font-size:12px;color:#f0dca8}.topics button:hover{background:#d9b85f1f}
+.panel form{display:flex;gap:8px}.panel input{flex:1;min-width:0;padding:12px 14px;border:1px solid #6d5790;border-radius:13px;background:#07050e;font-size:16px;color:#fff}.panel input:focus{outline:2px solid #d9b85f88;border-color:transparent}
+.panel form button{padding:0 15px;border-radius:13px;color:#1a1005;background:linear-gradient(120deg,#ffe9ad,#d9b85f 55%,#b98a35)}.panel form button:disabled{opacity:.4}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.96)}}
+@keyframes fade{from{opacity:0}}
+@keyframes cross{from{left:-12%}to{left:112%}}
+@keyframes road{from{background-position:150% 0}to{background-position:0 0}}
+@keyframes dot{0%,70%,100%{opacity:.3}35%{opacity:1}}
+@media(max-width:1023px){.task{left:0}}
+@media(prefers-reduced-motion:reduce){.task,.task *,.task:after,.panel,.panel *,.nudge{animation:none!important}}

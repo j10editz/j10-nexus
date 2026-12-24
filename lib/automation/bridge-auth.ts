@@ -1,5 +1,7 @@
 import "server-only";
 
+import { activeMasterKey } from "@/lib/security/master-key.mjs";
+
 import {
   createHash,
   createHmac,
@@ -73,9 +75,7 @@ function isRecord(
 
 function requireServerSecret() {
   const source =
-    process.env
-      .J10_INTEGRATION_ENCRYPTION_KEY
-      ?.trim();
+    activeMasterKey();
 
   if (!source) {
     throw new Error(

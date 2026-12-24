@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ensureOfferPrices, getOfferForWorkspace, SEAT_HOLD_MINUTES, type Offer } from "./offers";
 import { getPlanById, type PlanId } from "./plans";
 import { reserveFounders3Slot, releaseFounders3Reservation } from "./invitations";
 
@@ -270,10 +271,35 @@ export async function createWorkspaceSubscriptionCheckout(
 
   const plan = getPlanById(options.planId);
   const interval = options.interval || "month";
-  const amount = interval === "year" && plan.annualPrice ? plan.annualPrice : plan.price;
+  let amount = interval === "year" && plan.annualPrice ? plan.annualPrice : plan.price;
   const secretKey = process.env.STRIPE_SECRET_KEY;
   const isProduction = process.env.NODE_ENV === "production" || Boolean(secretKey && secretKey.startsWith("sk_live_"));
-  const effectivePriceId = resolvePlanPriceId(options.planId, interval);
+  let effectivePriceId = resolvePlanPriceId(options.planId, interval);
+  let offer: Offer | undefined;
+  let setupPriceId: string | undefined;
+
+  // The plan on sale: the server picks founding or standard, never the browser.
+  if (options.planId === "growth") {
+    const { data: current } = await supabase
+      .from("workspace_subscriptions")
+      .select("stripe_subscription_id, stripe_status")
+      .eq("workspace_id", options.workspaceId)
+      .maybeSingle();
+    if (current?.stripe_subscription_id && ["active", "trialing", "past_due"].includes(current.stripe_status)) {
+      throw new Error("Your subscription is already active. Use Manage billing to change it.");
+    }
+
+    offer = (await getOfferForWorkspace(options.workspaceId)).offer;
+    amount = offer.setup + offer.monthly;
+    effectivePriceId = undefined;
+    if (secretKey?.startsWith("sk_")) {
+      const prices = await ensureOfferPrices(secretKey, offer);
+      effectivePriceId = prices.monthlyPriceId;
+      setupPriceId = prices.setupPriceId;
+    } else if (isProduction) {
+      throw new Error("Stripe secret key must be configured in production.");
+    }
+  }
 
   if (isProduction) {
     if (options.planId === "founders3" && !effectivePriceId) {
@@ -295,7 +321,7 @@ export async function createWorkspaceSubscriptionCheckout(
   let reservationId: string | undefined;
 
   // Step 2: Validate price if live/test Stripe key present
-  if (secretKey && secretKey.startsWith("sk_")) {
+  if (!offer && secretKey && secretKey.startsWith("sk_")) {
     const priceVal = await validateStripePriceForCheckout({
       secretKey,
       priceId: effectivePriceId,
@@ -408,6 +434,14 @@ export async function createWorkspaceSubscriptionCheckout(
         params.append("line_items[0][quantity]", "1");
       }
 
+      if (offer && setupPriceId) {
+        // Charged once, on the first invoice.
+        params.append("line_items[1][price]", setupPriceId);
+        params.append("line_items[1][quantity]", "1");
+        params.append("metadata[offer]", offer.id);
+        params.append("expires_at", String(Math.floor(Date.now() / 1000) + SEAT_HOLD_MINUTES * 60));
+      }
+
       if (reservationId) {
         params.append("metadata[reservation_id]", reservationId);
         params.append("subscription_data[metadata][reservation_id]", reservationId);
@@ -476,6 +510,7 @@ export async function createWorkspaceSubscriptionCheckout(
         metadata: {
           checkout_attempt_id: checkoutAttemptId,
           checkout_type: "subscription_checkout",
+          offer: offer?.id ?? null,
           plan_id: plan.id,
           interval,
           actor_user_id: options.actorUserId || null,
@@ -541,6 +576,7 @@ export async function createWorkspaceSubscriptionCheckout(
               metadata: {
                 checkout_attempt_id: checkoutAttemptId,
                 checkout_type: "subscription_checkout",
+                offer: offer?.id ?? null,
                 plan_id: plan.id,
                 interval,
                 actor_user_id: options.actorUserId || null,
@@ -610,6 +646,7 @@ export async function createWorkspaceSubscriptionCheckout(
       metadata: {
         checkout_attempt_id: checkoutAttemptId,
         checkout_type: "subscription_checkout",
+        offer: offer?.id ?? null,
         plan_id: plan.id,
         interval,
         actor_user_id: options.actorUserId || null,
