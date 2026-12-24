@@ -58,7 +58,7 @@ export async function GET(request: Request) {
  *
  * Security & Routing Invariants:
  * 1. Verifies X-Hub-Signature-256 with META_WHATSAPP_APP_SECRET BEFORE parsing or resolving tenants.
- * 2. Extracts metadata.phone_number_id from payload.
+ * 2. Extracts metadata.phone_number_id from every change and routes each number separately.
  * 3. Resolves exactly one integration via canonical phone expression:
  *    COALESCE(external_account_id, public_configuration->>'phone_number_id').
  * 4. Strictly requires:
@@ -129,14 +129,18 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. Extract metadata.phone_number_id
-    const entry = Array.isArray(payload.entry) ? payload.entry[0] : null;
-    const changes = Array.isArray(entry?.changes) ? entry.changes[0] : null;
-    const value = changes?.value || {};
-    const rawPhoneId = value?.metadata?.phone_number_id;
-    const phoneNumberId = typeof rawPhoneId === "string" ? rawPhoneId.trim() : null;
+    // 5. Group changes by metadata.phone_number_id: one delivery can carry several businesses.
+    const changesByPhone = new Map<string, unknown[]>();
+    for (const entry of Array.isArray(payload.entry) ? payload.entry : []) {
+      for (const change of Array.isArray(entry?.changes) ? entry.changes : []) {
+        const rawPhoneId = change?.value?.metadata?.phone_number_id;
+        const phoneNumberId = typeof rawPhoneId === "string" ? rawPhoneId.trim() : "";
+        if (!phoneNumberId) continue;
+        changesByPhone.set(phoneNumberId, [...(changesByPhone.get(phoneNumberId) ?? []), change]);
+      }
+    }
 
-    if (!phoneNumberId) {
+    if (changesByPhone.size === 0) {
       return NextResponse.json(
         {
           success: false,
@@ -148,130 +152,24 @@ export async function POST(request: Request) {
     }
 
     const supabase = createWebhookServiceClient();
-
-    // 6. Resolve integration through canonical connected phone identifier:
-    // COALESCE(external_account_id, public_configuration->>'phone_number_id')
-    // Invariants:
-    // 1. Query only provider = 'whatsapp-business'
-    // 2. Query only status = 'connected'
-    // 3. First match external_account_id = phoneNumberId
-    // 4. Legacy JSON matching is allowed ONLY when external_account_id IS NULL
-    // 5. Deduplicate by integration ID
-    // 6. Require exactly one connected canonical match
-    // 7. Zero matches returns safe 404
-    // 8. More than one connected canonical match returns safe 409
-    const { data: rows1, error: err1 } = await supabase
-      .from("integrations")
-      .select(INTEGRATION_DATABASE_SELECT)
-      .eq("provider", "whatsapp-business")
-      .eq("status", "connected")
-      .eq("external_account_id", phoneNumberId);
-
-    const { data: rows2, error: err2 } = await supabase
-      .from("integrations")
-      .select(INTEGRATION_DATABASE_SELECT)
-      .eq("provider", "whatsapp-business")
-      .eq("status", "connected")
-      .is("external_account_id", null)
-      .eq("public_configuration->>phone_number_id", phoneNumberId);
-
-    if (err1 || err2) {
-      console.error("[WhatsApp Meta Webhook] db_error stage: resolve_phone code: DB_ERROR");
-      return NextResponse.json(
-        { success: false, error: "Database error resolving WhatsApp integration.", code: "DB_ERROR" },
-        { status: 500, headers: { "Cache-Control": "no-store" } }
-      );
-    }
-
-    const combinedMap = new Map<string, IntegrationDatabaseRow>();
-    for (const r of (rows1 || [])) {
-      if (r.status === "connected" && r.provider === "whatsapp-business") {
-        combinedMap.set(r.id, r);
+    const responses: Response[] = [];
+    let failure: unknown;
+    for (const [phoneNumberId, changes] of changesByPhone) {
+      try {
+        responses.push(
+          await routePhoneNumber(supabase, phoneNumberId, { ...payload, entry: [{ changes }] }, request.url)
+        );
+      } catch (error) {
+        failure ??= error;
       }
     }
-    for (const r of (rows2 || [])) {
-      if (
-        r.status === "connected" &&
-        r.provider === "whatsapp-business" &&
-        (r.external_account_id === null || r.external_account_id === undefined)
-      ) {
-        combinedMap.set(r.id, r);
-      }
-    }
-    const matchingRows = Array.from(combinedMap.values());
-
-    if (matchingRows.length === 0) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "WhatsApp phone number is not registered to any active connected integration.",
-          code: "WHATSAPP_INTEGRATION_NOT_FOUND",
-        },
-        { status: 404, headers: { "Cache-Control": "no-store" } }
-      );
-    }
-
-    if (matchingRows.length > 1) {
-      console.error("[WhatsApp Meta Webhook] ambiguous_binding stage: resolve_tenant code: WHATSAPP_BINDING_AMBIGUOUS");
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Ambiguous WhatsApp phone number binding across multiple connected integrations.",
-          code: "WHATSAPP_BINDING_AMBIGUOUS",
-        },
-        { status: 409, headers: { "Cache-Control": "no-store" } }
-      );
-    }
-
-    const row = matchingRows[0];
-    const connection = mapIntegrationDatabaseRow(row as IntegrationDatabaseRow);
-
-    if (!connection || !connection.workspaceId) {
-      return NextResponse.json(
-        { success: false, error: "Invalid WhatsApp integration binding.", code: "WHATSAPP_INTEGRATION_INVALID" },
-        { status: 500, headers: { "Cache-Control": "no-store" } }
-      );
-    }
-
-    // Require webhook_subscribed = true
-    const pubConfig = (connection.publicConfiguration || {}) as Record<string, any>;
-    if (pubConfig.webhook_subscribed !== true) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "WhatsApp integration webhook is not subscribed.",
-          code: "WHATSAPP_WEBHOOK_NOT_SUBSCRIBED",
-        },
-        { status: 403, headers: { "Cache-Control": "no-store" } }
-      );
-    }
-
-    // Require active canonical webhook endpoint
-    const endpoint = await getIntegrationWebhookEndpointByConnection(
-      supabase,
-      connection.workspaceId,
-      connection.id
-    );
-
-    if (!endpoint || endpoint.status !== "active") {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Active webhook endpoint not found for this WhatsApp integration.",
-          code: "WHATSAPP_ENDPOINT_INACTIVE",
-        },
-        { status: 403, headers: { "Cache-Control": "no-store" } }
-      );
-    }
-
-    // 7. Reuse existing durable Inbox -> CRM -> AI job queue pipeline
-    return await processWhatsAppPayload({
-      supabase,
-      connection,
-      endpoint,
-      payload,
-      requestUrl: request.url,
-    });
+    // Any server-side failure makes Meta send the delivery again; saved messages are recognised.
+    if (failure) throw failure;
+    if (responses.length === 1) return responses[0];
+    const failed = responses.find((response) => response.status >= 500);
+    if (failed) return failed;
+    if (!responses.some((response) => response.ok)) return responses[0];
+    return NextResponse.json({ success: true, accepted: true, event: "multiple_numbers" }, { status: 200 });
   } catch (err: any) {
     console.error("[WhatsApp Meta Webhook] unhandled_error stage: route_dispatch code:", err?.code || "UNHANDLED_ERROR");
     return NextResponse.json(
@@ -283,4 +181,136 @@ export async function POST(request: Request) {
       { status: 500, headers: { "Cache-Control": "no-store" } }
     );
   }
+}
+
+/** Finds the one business that owns this number and saves its part of the delivery. */
+async function routePhoneNumber(
+  supabase: ReturnType<typeof createWebhookServiceClient>,
+  phoneNumberId: string,
+  payload: Record<string, unknown>,
+  requestUrl: string
+): Promise<Response> {
+  // 6. Resolve integration through canonical connected phone identifier:
+  // COALESCE(external_account_id, public_configuration->>'phone_number_id')
+  // Invariants:
+  // 1. Query only provider = 'whatsapp-business'
+  // 2. Query only status = 'connected'
+  // 3. First match external_account_id = phoneNumberId
+  // 4. Legacy JSON matching is allowed ONLY when external_account_id IS NULL
+  // 5. Deduplicate by integration ID
+  // 6. Require exactly one connected canonical match
+  // 7. Zero matches returns safe 404
+  // 8. More than one connected canonical match returns safe 409
+  const { data: rows1, error: err1 } = await supabase
+    .from("integrations")
+    .select(INTEGRATION_DATABASE_SELECT)
+    .eq("provider", "whatsapp-business")
+    .eq("status", "connected")
+    .eq("external_account_id", phoneNumberId);
+
+  const { data: rows2, error: err2 } = await supabase
+    .from("integrations")
+    .select(INTEGRATION_DATABASE_SELECT)
+    .eq("provider", "whatsapp-business")
+    .eq("status", "connected")
+    .is("external_account_id", null)
+    .eq("public_configuration->>phone_number_id", phoneNumberId);
+
+  if (err1 || err2) {
+    console.error("[WhatsApp Meta Webhook] db_error stage: resolve_phone code: DB_ERROR");
+    return NextResponse.json(
+      { success: false, error: "Database error resolving WhatsApp integration.", code: "DB_ERROR" },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const combinedMap = new Map<string, IntegrationDatabaseRow>();
+  for (const r of (rows1 || [])) {
+    if (r.status === "connected" && r.provider === "whatsapp-business") {
+      combinedMap.set(r.id, r);
+    }
+  }
+  for (const r of (rows2 || [])) {
+    if (
+      r.status === "connected" &&
+      r.provider === "whatsapp-business" &&
+      (r.external_account_id === null || r.external_account_id === undefined)
+    ) {
+      combinedMap.set(r.id, r);
+    }
+  }
+  const matchingRows = Array.from(combinedMap.values());
+
+  if (matchingRows.length === 0) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "WhatsApp phone number is not registered to any active connected integration.",
+        code: "WHATSAPP_INTEGRATION_NOT_FOUND",
+      },
+      { status: 404, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  if (matchingRows.length > 1) {
+    console.error("[WhatsApp Meta Webhook] ambiguous_binding stage: resolve_tenant code: WHATSAPP_BINDING_AMBIGUOUS");
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Ambiguous WhatsApp phone number binding across multiple connected integrations.",
+        code: "WHATSAPP_BINDING_AMBIGUOUS",
+      },
+      { status: 409, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const row = matchingRows[0];
+  const connection = mapIntegrationDatabaseRow(row as IntegrationDatabaseRow);
+
+  if (!connection || !connection.workspaceId) {
+    return NextResponse.json(
+      { success: false, error: "Invalid WhatsApp integration binding.", code: "WHATSAPP_INTEGRATION_INVALID" },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  // Require webhook_subscribed = true
+  const pubConfig = (connection.publicConfiguration || {}) as Record<string, any>;
+  if (pubConfig.webhook_subscribed !== true) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "WhatsApp integration webhook is not subscribed.",
+        code: "WHATSAPP_WEBHOOK_NOT_SUBSCRIBED",
+      },
+      { status: 403, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  // Require active canonical webhook endpoint
+  const endpoint = await getIntegrationWebhookEndpointByConnection(
+    supabase,
+    connection.workspaceId,
+    connection.id
+  );
+
+  if (!endpoint || endpoint.status !== "active") {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Active webhook endpoint not found for this WhatsApp integration.",
+        code: "WHATSAPP_ENDPOINT_INACTIVE",
+      },
+      { status: 403, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  // 7. Reuse existing durable Inbox -> CRM -> AI job queue pipeline
+  return await processWhatsAppPayload({
+    supabase,
+    connection,
+    endpoint,
+    payload,
+    requestUrl,
+  });
 }

@@ -28,6 +28,7 @@ type NotificationKind =
   | "success"
   | "running"
   | "queued"
+  | "alert"
   | "information";
 
 type NotificationItem = {
@@ -133,6 +134,16 @@ function getNotificationPresentation(
         iconClassName: "text-amber-300",
         iconBackground: "bg-amber-500/10",
         label: "Approval",
+        badgeClassName:
+          "border-amber-400/15 bg-amber-400/[0.07] text-amber-300",
+      };
+
+    case "alert":
+      return {
+        icon: Bell,
+        iconClassName: "text-amber-300",
+        iconBackground: "bg-amber-500/10",
+        label: "Alert",
         badgeClassName:
           "border-amber-400/15 bg-amber-400/[0.07] text-amber-300",
       };

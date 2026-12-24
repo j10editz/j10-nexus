@@ -4,8 +4,11 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Check, Copy, Send } from "lucide-react";
 import MascotPortal from "./MascotPortal";
+import SupportContact from "@/components/legal/SupportContact";
+import { FOUNDER_LINKEDIN, SUPPORT_EMAIL } from "@/lib/legal";
 
-const SUPPORT_EMAIL = "contact@j10-nexus.com";
+const contactHref = (subject: string) =>
+  SUPPORT_EMAIL ? `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}` : FOUNDER_LINKEDIN;
 
 const TOPICS = [
   { id: "support", label: "Workspace & Setup" },
@@ -85,24 +88,24 @@ export default function ContactContent({ initialTopic }: { initialTopic?: string
               </p>
               <h2 className="mt-3 text-lg font-bold text-white">Support &amp; Workspace Setup</h2>
               <p className="mt-2 text-xs leading-6 text-[#9c94aa]">
-                Need help with channel connections, WhatsApp Cloud setup, or workspace configuration? Email our support team directly.
+                Need help with channel connections, WhatsApp Cloud setup, or workspace configuration? Contact us directly.
               </p>
             </div>
             <div className="mt-6 flex flex-wrap gap-2.5">
               <a
-                href={`mailto:${SUPPORT_EMAIL}?subject=J10%20NEXUS%20Workspace%20Support`}
+                href={contactHref("J10 NEXUS workspace support")}
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] px-4 py-3 text-xs font-bold text-white shadow-[0_0_25px_rgba(100,49,187,0.3)] transition hover:brightness-110"
               >
-                {SUPPORT_EMAIL} <ArrowUpRight size={14} />
+                {SUPPORT_EMAIL || "Message the founder on LinkedIn"} <ArrowUpRight size={14} />
               </a>
-              <button
+              {SUPPORT_EMAIL && <button
                 type="button"
                 onClick={handleCopyEmail}
                 className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#efc76b]/45 bg-[#121027]/80 px-4 py-3 text-xs font-bold text-[#efc76b] transition hover:bg-[#efc76b]/10"
               >
                 {copied ? <Check size={14} /> : <Copy size={14} />}
                 {copied ? "Copied" : "Copy"}
-              </button>
+              </button>}
             </div>
           </div>
 
@@ -119,7 +122,7 @@ export default function ContactContent({ initialTopic }: { initialTopic?: string
             </div>
             <div className="mt-6 flex flex-wrap gap-2.5">
               <a
-                href={`mailto:${SUPPORT_EMAIL}?subject=J10%20Scale%20Capacity%20Inquiry`}
+                href={contactHref("J10 scale capacity inquiry")}
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] px-4 py-3 text-xs font-bold text-white shadow-[0_0_25px_rgba(100,49,187,0.3)] transition hover:brightness-110"
               >
                 Request Scale Capacity <ArrowUpRight size={14} />
@@ -135,7 +138,7 @@ export default function ContactContent({ initialTopic }: { initialTopic?: string
         </div>
 
         {/* Interactive Message Composer */}
-        <form
+        {SUPPORT_EMAIL && <form
           onSubmit={handleSubmit}
           className="mt-8 rounded-[24px] border border-[#a76dff]/30 bg-[#0e0b1a]/85 p-6 sm:p-8 shadow-[0_24px_80px_rgba(24,7,69,0.3)]"
         >
@@ -229,7 +232,7 @@ export default function ContactContent({ initialTopic }: { initialTopic?: string
               Send Message <Send size={14} />
             </button>
           </div>
-        </form>
+        </form>}
 
         {/* Security & Trust Notice */}
         <div className="mt-8 rounded-[21px] border border-[#efc76b]/25 bg-[#0e0b1a]/80 p-6">
@@ -239,7 +242,7 @@ export default function ContactContent({ initialTopic }: { initialTopic?: string
               <Link href="/security" className="font-semibold text-[#efc76b] hover:underline">
                 security architecture overview
               </Link>{" "}
-              and email us with concise reproduction steps.
+              and send concise reproduction steps to <SupportContact subject="Security vulnerability report" />.
             </div>
             <Link
               href="/security#disclosure"

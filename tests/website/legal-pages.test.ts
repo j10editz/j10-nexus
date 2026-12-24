@@ -23,7 +23,7 @@ describe("public legal pages", () => {
 
   it("provides complete and actionable deletion instructions", async () => {
     const source = await readFile(path.join(repoRoot, "app", "data-deletion", "page.tsx"), "utf8");
-    expect(source).toContain("contact@j10-nexus.com");
+    expect(source).toContain("SupportContact");
     expect(source).toContain("Identity and workspace verification");
     expect(source).toContain("Data covered");
     expect(source).toContain("Processing timeframe and confirmation");

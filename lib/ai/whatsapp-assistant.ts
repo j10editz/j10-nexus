@@ -4,8 +4,10 @@ import "server-only";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import https from "node:https";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getWorkspaceBotConfig, redactPii } from "@/lib/ai/telegram-assistant";
-import { assertWorkspaceEntitlement, recordVerifiedWorkspaceUsage } from "@/lib/billing/entitlements";
+import { billingAlert, getWorkspaceBotConfig, handoffAlert, redactPii, unansweredAlert } from "@/lib/ai/telegram-assistant";
+import { optOutConfirmation, optOutRequest, setThreadOptOut } from "@/lib/messaging/opt-out";
+import { alertWorkspaceOwners } from "@/lib/notifications/owner-alerts";
+import { assertWorkspaceEntitlement, BillingRequiredError, recordVerifiedWorkspaceUsage } from "@/lib/billing/entitlements";
 import { WHATSAPP_RUNTIME_ADAPTER } from "@/lib/integrations/providers/whatsapp/adapter";
 import { WHATSAPP_ACTION_CAPABILITY_IDS } from "@/types/integration-whatsapp";
 import { getIntegrationCredentials } from "@/lib/integrations/credentials";
@@ -149,7 +151,33 @@ export async function generateAndSendWhatsAppAIResponse(
     .maybeSingle();
 
   const threadMeta = (thread?.metadata || {}) as Record<string, any>;
-  if (threadMeta.aiBotEnabled === false || threadMeta.humanHandoff === true) {
+
+  // STOP and START always work, even while a person is handling the chat.
+  const optOut = optOutRequest(inboundText);
+  if (optOut === "stop" && threadMeta.optedOut !== true) {
+    await setThreadOptOut(supabase, workspaceId, threadId, true);
+    const { config, brandName: name } = await getWorkspaceBotConfig(supabase, workspaceId);
+    const confirmation = optOutConfirmation(config.business_name || name);
+    const sent = await sendWhatsAppOutbound({
+      supabase,
+      workspaceId,
+      integrationId,
+      threadId,
+      recipientPhone,
+      text: confirmation,
+      inboundWamid,
+    });
+    return { replyText: confirmation, ...sent, skippedReason: "customer_opted_out" };
+  }
+  const paused = threadMeta.aiBotEnabled === false || threadMeta.humanHandoff === true;
+  if (optOut === "start" && (threadMeta.optedOut === true || paused)) {
+    await setThreadOptOut(supabase, workspaceId, threadId, false);
+    Object.assign(threadMeta, { optedOut: false, aiBotEnabled: true, humanHandoff: false });
+  } else if (threadMeta.optedOut === true) {
+    return { replyText: "", deliveryStatus: "failed", skippedReason: "customer_opted_out" };
+  }
+
+  if (paused && optOut !== "start") {
     return {
       replyText: "",
       deliveryStatus: "failed",
@@ -194,7 +222,10 @@ export async function generateAndSendWhatsAppAIResponse(
       .eq("id", threadId)
       .eq("workspace_id", workspaceId);
 
-    const handoffNotice = `Our team at ${businessName} has been alerted. An executive specialist will respond to you directly here shortly.`;
+    const alerted = await alertWorkspaceOwners(supabase, handoffAlert(workspaceId, threadId, "WhatsApp"));
+    const handoffNotice = alerted
+      ? `Our team at ${businessName} has been alerted and will reply to you here. Send START to use the automated assistant again.`
+      : `Your request is saved for our team at ${businessName}, who will reply to you here. Send START to use the automated assistant again.`;
     const sendResult = await sendWhatsAppOutbound({
       supabase,
       workspaceId,
@@ -213,10 +244,13 @@ export async function generateAndSendWhatsAppAIResponse(
       requiredMessages: 1,
     });
   } catch (billingErr) {
+    // A database hiccup is not a billing problem, so let the job retry.
+    if (!(billingErr instanceof BillingRequiredError)) throw billingErr;
+    await alertWorkspaceOwners(supabase, billingAlert(workspaceId, billingErr.message));
     return {
       replyText: "",
       deliveryStatus: "failed",
-      error: billingErr instanceof Error ? billingErr.message : String(billingErr),
+      error: billingErr.message,
       skippedReason: "billing_or_quota_exceeded",
     };
   }
@@ -226,14 +260,14 @@ export async function generateAndSendWhatsAppAIResponse(
   try {
     const { data: pastMsgs } = await supabase
       .from("inbox_messages")
-      .select("direction, content")
+      .select("direction, content, message_type")
       .eq("thread_id", threadId)
       .order("created_at", { ascending: false })
       .limit(10);
 
     if (pastMsgs && pastMsgs.length > 0) {
       for (const m of pastMsgs.reverse()) {
-        if (m.content && m.content.trim()) {
+        if (m.message_type !== "system" && m.content && m.content.trim()) {
           history.push({
             role: m.direction === "inbound" ? "user" : "model",
             text: m.content.trim(),
@@ -323,7 +357,8 @@ RESPONSE GUIDELINES:
 
   // Fallover message if LLM is unavailable
   if (!replyText) {
-    replyText = `Thank you for reaching out to ${businessName}. Our team has received your message and will follow up with you shortly.`;
+    await alertWorkspaceOwners(supabase, unansweredAlert(workspaceId, threadId));
+    replyText = `Thank you for reaching out to ${businessName}. Your message is saved for our team, who will reply to you here.`;
   }
 
   // 8. Dispatch Outbound Reply to WhatsApp
@@ -351,8 +386,8 @@ RESPONSE GUIDELINES:
           channel: "whatsapp",
         },
       });
-    } catch {
-      // Usage recording notice
+    } catch (usageErr) {
+      console.error("WhatsApp usage was not recorded:", usageErr instanceof Error ? usageErr.message : "unknown error");
     }
   }
 

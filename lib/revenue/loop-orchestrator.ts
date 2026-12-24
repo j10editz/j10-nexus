@@ -63,7 +63,7 @@ export async function processInboundWhatsAppRevenueLoop(
   const cleanPhone = input.senderPhone.replace(/[\s()+.-]/g, "");
   const fallbackName = input.customerName?.trim() || `WhatsApp ••••${cleanPhone.slice(-4)}`;
   const threshold = input.autoProposalThreshold ?? 60;
-  const origin = input.origin || "https://app.j10nexus.com";
+  const origin = input.origin || "https://j10-nexus.vercel.app";
 
   // 1. Resolve or create Contact
   let contactQuery = supabase

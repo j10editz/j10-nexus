@@ -157,8 +157,7 @@ export async function processWhatsAppAiJobsOnce(
       } else {
         // AI execution skipped or failed
         const isPermanent =
-          aiResult.skippedReason === "human_handoff_requested" ||
-          aiResult.skippedReason === "no_reply_needed" ||
+          Boolean(aiResult.skippedReason) ||
           aiResult.error?.includes("400") ||
           aiResult.error?.includes("403") ||
           aiResult.error?.includes("404");

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/omnichannel/dispatch", () => ({
+  credentialReader: (client: unknown) => client,
   resolveChannelBillableMetric: () => "sms_outbound",
   resolveWorkspaceChannelCredentials: async () => ({ credentials: {}, isSharedPlatform: mocks.shared }),
   sendChannelProviderMessage: mocks.send,

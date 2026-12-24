@@ -2,6 +2,10 @@ import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_SUPPORT_EMAIL = "support@example.com";
+});
+
 // Site chrome is irrelevant to topic routing.
 vi.mock("@/components/Navbar", () => ({ default: () => null }));
 vi.mock("@/components/Footer", () => ({ default: () => null }));

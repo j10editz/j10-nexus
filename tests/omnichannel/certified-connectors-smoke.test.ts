@@ -320,6 +320,7 @@ describe("Certified Connectors End-to-End Live Webhook Smoke Tests", () => {
                       Promise.resolve({
                         data: {
                           id: "msg_existing_123",
+                          thread_id: "thread_existing_123",
                           content: "Hi, I need an emergency plumbing quote for tomorrow morning!",
                         },
                         error: null,
@@ -329,7 +330,14 @@ describe("Certified Connectors End-to-End Live Webhook Smoke Tests", () => {
               }),
             };
           }
-          return {};
+          // The queue already holds this message's job, so the database refuses a second one.
+          return {
+            insert: () => ({
+              select: () => ({
+                maybeSingle: async () => ({ data: null, error: { code: "23505", message: "duplicate key" } }),
+              }),
+            }),
+          };
         },
       };
 
@@ -398,6 +406,9 @@ describe("Certified Connectors End-to-End Live Webhook Smoke Tests", () => {
     it("B. Update ID deduplication immediately returns { ok: true } on replay", async () => {
       const { POST } = await import("@/app/api/webhooks/telegram/route");
       const secret = "telegram_webhook_test_secret_789";
+    // The first delivery is fully handled (a chat no business owns), so the replay must be ignored.
+    const nothing: Record<string, unknown> = { select: () => nothing, eq: () => nothing, or: () => nothing, order: () => nothing, limit: () => nothing, filter: () => nothing, maybeSingle: async () => ({ data: null, error: null }) };
+    const client = vi.spyOn(await import("@/lib/integrations/webhooks/service-client"), "createWebhookServiceClient").mockReturnValue({ from: () => nothing } as never);
 
       const update = {
         update_id: 8887771,
@@ -427,6 +438,8 @@ describe("Certified Connectors End-to-End Live Webhook Smoke Tests", () => {
       expect(res2.status).toBe(200);
       const data2 = await res2.json();
       expect(data2).toEqual({ ok: true });
+      expect(client).toHaveBeenCalledTimes(1);
+      client.mockRestore();
     });
 
     it("D. Handles Telegram business_connection updates and records connection state", async () => {

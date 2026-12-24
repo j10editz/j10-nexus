@@ -5,6 +5,7 @@ import {
   reserveWorkspaceQuota,
 } from "@/lib/billing/entitlements";
 import {
+  credentialReader,
   resolveChannelBillableMetric,
   resolveWorkspaceChannelCredentials,
   sendChannelProviderMessage,
@@ -46,12 +47,15 @@ async function fetchAll<T>(
   }
 }
 
-/** Contacts whose most recent marketing choice for this channel is a yes. */
+/** Contacts whose most recent marketing choice for this channel is a yes, and phones that said no. */
 async function contactsWithConsent(supabase: SupabaseClient, workspaceId: string, channel: string) {
-  const rows = await fetchAll<{ status: string; intake: { contact_id: string | null } | null }>((from, to) =>
+  const rows = await fetchAll<{
+    status: string;
+    intake: { contact_id: string | null; normalized_phone?: string | null } | null;
+  }>((from, to) =>
     supabase
       .from("lead_intake_consents")
-      .select("status, intake:lead_intakes(contact_id)")
+      .select("status, intake:lead_intakes(contact_id, normalized_phone)")
       .eq("workspace_id", workspaceId)
       .eq("purpose", "marketing")
       .eq("communication_channel", channel)
@@ -60,8 +64,15 @@ async function contactsWithConsent(supabase: SupabaseClient, workspaceId: string
       .range(from, to),
   );
   const latest = new Map<string, string>();
-  for (const row of rows) if (row.intake?.contact_id) latest.set(row.intake.contact_id, row.status);
-  return new Set([...latest].filter(([, status]) => status === "granted").map(([id]) => id));
+  // A STOP counts for the phone number even when it could not be tied to one contact.
+  const latestByPhone = new Map<string, string>();
+  for (const row of rows) {
+    if (row.intake?.contact_id) latest.set(row.intake.contact_id, row.status);
+    if (row.intake?.normalized_phone) latestByPhone.set(row.intake.normalized_phone, row.status);
+  }
+  return (contact: Contact) =>
+    latest.get(contact.id) === "granted" &&
+    latestByPhone.get((contact.phone ?? "").replace(/\D/g, "")) !== "revoked";
 }
 
 /** WhatsApp only delivers free text within 24 hours of the customer's last message. */
@@ -96,6 +107,7 @@ async function sendCampaign(
   const { workspace_id: workspaceId, channel } = campaign;
 
   if (channel === "social") throw new BroadcastError("Social posts cannot be sent as direct messages.");
+  // Before enabling this, every email needs an unsubscribe link and the business's postal address.
   if (channel === "email") {
     throw new BroadcastError("Email broadcasts are not available yet: a business cannot connect its own sending domain.");
   }
@@ -135,7 +147,7 @@ async function sendCampaign(
   const seen = new Set<string>();
   for (const contact of contacts) {
     const phone = contact.phone?.replace(/[^\d+]/g, "");
-    if (!consented.has(contact.id)) result.noConsent++;
+    if (!consented(contact)) result.noConsent++;
     else if (!phone || seen.has(phone)) result.noAddress++;
     else if (inWindow && !inWindow.has(contact.id)) result.outsideWindow++;
     else {
@@ -181,7 +193,8 @@ async function sendCampaign(
     if (outcome.status === "failed" || outcome.status === "unavailable") {
       result.failed++;
       result.firstError ??= outcome.error;
-      await releaseWorkspaceQuota(supabase, {
+      // Clients cannot refund their own usage, so the server does it.
+      await releaseWorkspaceQuota(credentialReader(supabase), {
         workspaceId,
         quantity: 1,
         reservationId,

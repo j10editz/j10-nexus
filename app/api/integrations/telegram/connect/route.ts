@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
-import { getActiveWorkspaceContext } from "@/lib/workspaces/server";
+import { getActiveWorkspaceContext, hasMinimumRole } from "@/lib/workspaces/server";
 import { createServerSupabaseClient, createAdminSupabaseClient } from "@/lib/auth";
 import { storeIntegrationCredentials } from "@/lib/integrations/credentials";
 import { createTelegramBindingToken } from "@/lib/telegram/binding-token";
@@ -17,6 +17,13 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { success: false, error: "Unauthorized." },
         { status: 401 }
+      );
+    }
+
+    if (!hasMinimumRole(context.membership.role, "admin")) {
+      return NextResponse.json(
+        { success: false, error: "Only an owner or admin can connect a bot." },
+        { status: 403 }
       );
     }
 

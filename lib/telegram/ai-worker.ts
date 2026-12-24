@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateAndSendTelegramAIResponse } from "@/lib/ai/telegram-assistant";
+import { optOutRequest } from "@/lib/messaging/opt-out";
 
 export interface ProcessJobsOptions {
   workerId?: string;
@@ -127,7 +128,10 @@ export async function processTelegramAiJobsOnce(
 
         // Check human takeover guard
         const metadata = (thread.metadata as any) || {};
-        if (metadata.humanHandoff === true || metadata.aiBotEnabled === false) {
+        if (
+          (metadata.humanHandoff === true || metadata.aiBotEnabled === false) &&
+          !optOutRequest(job.message_text)
+        ) {
           console.log(`[Telegram AI Worker] Job ${job.job_id} suppressed: human handoff active`);
           await supabase.rpc("complete_telegram_ai_job", {
             p_job_id: job.job_id,
@@ -175,6 +179,19 @@ export async function processTelegramAiJobsOnce(
             return true;
           },
         });
+
+        // J10 chose not to reply (opt-out, handoff, billing): finished, never retried
+        if (dispatchResult.suppressed) {
+          await supabase.rpc("complete_telegram_ai_job", {
+            p_job_id: job.job_id,
+            p_claim_token: workerId,
+            p_success: true,
+            p_error: `suppressed_${dispatchResult.suppressed}`,
+          });
+          result.successCount++;
+          result.jobDetails.push({ jobId: job.job_id, success: true });
+          continue;
+        }
 
         // Handle ambiguous delivery (e.g. timeout / network break / 5xx)
         if (dispatchResult.deliveryStatus === "delivery_unknown") {

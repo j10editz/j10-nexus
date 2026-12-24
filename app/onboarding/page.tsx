@@ -15,6 +15,9 @@ import {
   Zap,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
+import LegalConsent, { hasLegalConsent } from "@/components/legal/LegalConsent";
+import SupportContact from "@/components/legal/SupportContact";
+import { legalConsentRecord } from "@/lib/legal";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -37,6 +40,18 @@ export default function OnboardingPage() {
   const [inviteError, setInviteError] = useState("");
   const [trialIntent, setTrialIntent] = useState(false);
 
+  // Google and Apple sign-ins can arrive here without having seen the signup checkboxes.
+  const [needsConsent, setNeedsConsent] = useState(false);
+  const [consent, setConsent] = useState({ adult: false, terms: false });
+  const blocked = needsConsent && !hasLegalConsent(consent);
+
+  async function saveConsent() {
+    if (!needsConsent) return;
+    const { error } = await supabase.auth.updateUser({ data: legalConsentRecord() });
+    if (error) throw new Error("Your confirmation could not be saved. Please try again.");
+    setNeedsConsent(false);
+  }
+
   useEffect(() => {
     async function checkAuth() {
       const {
@@ -49,6 +64,7 @@ export default function OnboardingPage() {
       }
 
       setUserEmail(user.email || "");
+      setNeedsConsent(user.user_metadata?.age_confirmed_18 !== true);
       setTrialIntent(window.sessionStorage.getItem("j10_launch_trial") === "1");
 
       // Check if user already has an active workspace membership
@@ -72,12 +88,13 @@ export default function OnboardingPage() {
 
   async function handleCreateWorkspace(e: React.FormEvent) {
     e.preventDefault();
-    if (!workspaceName.trim()) return;
+    if (!workspaceName.trim() || blocked) return;
 
     setCreating(true);
     setCreateError("");
 
     try {
+      await saveConsent();
       const res = await fetch("/api/workspaces", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -106,12 +123,13 @@ export default function OnboardingPage() {
 
   async function handleAcceptInvitation(e: React.FormEvent) {
     e.preventDefault();
-    if (!inviteToken.trim()) return;
+    if (!inviteToken.trim() || blocked) return;
 
     setAccepting(true);
     setInviteError("");
 
     try {
+      await saveConsent();
       // Extract token if raw link was pasted
       let token = inviteToken.trim();
       if (token.includes("invitation=")) {
@@ -253,6 +271,12 @@ export default function OnboardingPage() {
           </button>
         </div>
 
+        {needsConsent && activeTab !== "contact" && (
+          <div className="mt-5">
+            <LegalConsent value={consent} onChange={setConsent} disabled={creating || accepting} />
+          </div>
+        )}
+
         {/* Tab 1: Create Client Workspace */}
         {activeTab === "create" && (
           <form onSubmit={handleCreateWorkspace} className="mt-5 space-y-4">
@@ -298,7 +322,7 @@ export default function OnboardingPage() {
 
             <button
               type="submit"
-              disabled={creating || !workspaceName.trim()}
+              disabled={creating || blocked || !workspaceName.trim()}
               className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] py-3 text-xs font-bold text-white shadow-[0_0_24px_rgba(100,49,187,0.35)] hover:brightness-110 disabled:opacity-50 transition"
             >
               {creating ? "Provisioning Workspace..." : "Provision Client Workspace"}
@@ -336,7 +360,7 @@ export default function OnboardingPage() {
 
             <button
               type="submit"
-              disabled={accepting || !inviteToken.trim()}
+              disabled={accepting || blocked || !inviteToken.trim()}
               className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] py-3 text-xs font-bold text-white shadow-[0_0_24px_rgba(100,49,187,0.35)] hover:brightness-110 disabled:opacity-50 transition"
             >
               {accepting ? "Verifying & Joining..." : "Accept Workspace Invitation"}
@@ -355,12 +379,7 @@ export default function OnboardingPage() {
               </p>
               <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-slate-400">
                 <span>Platform Support</span>
-                <a
-                  href="mailto:contact@j10-nexus.com?subject=J10%20NEXUS%20Workspace%20Access%20Request"
-                  className="text-[#efc76b] hover:underline font-mono"
-                >
-                  contact@j10-nexus.com
-                </a>
+                <SupportContact subject="Workspace access request" />
               </div>
             </div>
 

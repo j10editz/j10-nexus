@@ -219,6 +219,7 @@ export async function persistCanonicalWhatsAppInbound(
   }
 ) {
   const { recordCanonicalLeadIntake } = await import("@/lib/leads/intake");
+  const { optOutRequest } = await import("@/lib/messaging/opt-out");
 
   const entry = Array.isArray(args.payload.entry) ? (args.payload.entry[0] as Record<string, unknown> | undefined) : undefined;
   const change = Array.isArray(entry?.changes) ? (entry?.changes[0] as Record<string, unknown> | undefined) : undefined;
@@ -261,7 +262,8 @@ export async function persistCanonicalWhatsAppInbound(
     {
       workspaceId: args.workspaceId,
       source: "whatsapp",
-      channel: "whatsapp",
+      // The webhook stores the message itself; the "whatsapp" channel would store it a second time.
+      channel: "crm",
       name: senderName,
       email: null,
       phone: normalizedPhone,
@@ -270,10 +272,12 @@ export async function persistCanonicalWhatsAppInbound(
       idempotencyKey,
       consents: [
         {
-          status: "not_provided",
+          status: optOutRequest(messageText) === "stop" ? "revoked" : "not_provided",
           communicationChannel: "whatsapp",
           purpose: "marketing",
           disclosureVersion: "v1",
+          // Fixed per message, so a repeated delivery matches the first one.
+          capturedAt: Number(message.timestamp) > 0 ? new Date(Number(message.timestamp) * 1000).toISOString() : undefined,
           captureSource: "inbound_whatsapp_message",
         },
       ],

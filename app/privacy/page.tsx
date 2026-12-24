@@ -1,85 +1,165 @@
 import type { Metadata } from "next";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
+import Link from "next/link";
+import LegalPage from "@/components/legal/LegalPage";
+import SupportContact from "@/components/legal/SupportContact";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "Enterprise SaaS privacy policy, tenant data boundaries, and data processing practices.",
+  description: "What data J10 NEXUS handles, why, who processes it, and how to have it deleted.",
   alternates: { canonical: "/privacy" },
 };
 
 export default function PrivacyPage() {
   return (
-    <main className="min-h-screen bg-[#03030a] text-white">
-      <Navbar />
-
-      <section className="mx-auto max-w-4xl px-5 py-16 sm:py-24 lg:px-8">
-        <div>
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.25em] text-[#efc76b]">
-            Data Protection &amp; Trust
-          </p>
-          <h1 className="mt-3 text-3xl font-extrabold text-white tracking-tight sm:text-5xl">
-            Privacy <span className="text-[#ad71ff]">Policy</span>
-          </h1>
-          <p className="mt-3 text-xs text-[#9c94aa]">Last updated: September 14, 2026</p>
-        </div>
-
-        <div className="mt-10 space-y-6 text-sm leading-relaxed text-[#ded8e7]">
-          <section className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-7">
-            <h2 className="text-base font-bold text-white mb-2">1. Multi-Tenant Architectural Isolation</h2>
-            <p className="text-xs text-[#8d96a8] leading-6">
-              J10 NEXUS is an enterprise multi-tenant platform. All business records, customer conversation threads, CRM contacts, workforce automations, and payment ledgers are strictly partitioned using PostgreSQL Row Level Security (RLS) bound to cryptographic workspace identifiers. Data from one tenant is strictly inaccessible to users belonging to other workspaces.
-            </p>
-          </section>
-
-          <section className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-7">
-            <h2 className="text-base font-bold text-white mb-2">2. Data Ingestion &amp; Processing Boundaries</h2>
-            <p className="text-xs text-[#8d96a8] leading-6">
-              We process customer communications, contact records, integration credentials, and business documents solely to provide autonomous operations and AI assistance on behalf of your workspace. We do not sell your personal data. Messages and inquiries submitted through communication channels are processed by our configured AI subprocessor (Google Gemini) to deliver automated conversational assistance and receptionist workflows.
-            </p>
-          </section>
-
-          <section className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-7">
-            <h2 className="text-base font-bold text-white mb-2">3. Subprocessors &amp; AI Model Routing</h2>
-            <p className="text-xs text-[#8d96a8] leading-6 mb-3">
-              To operate our 24/7 AI Receptionist and omnichannel workflows, J10 NEXUS transmits necessary data to vetted enterprise subprocessors over encrypted TLS 1.3 connections:
-            </p>
-            <ul className="list-disc list-inside text-xs text-[#8d96a8] space-y-2 mb-3">
-              <li><strong className="text-white">Google Cloud / Google Gemini:</strong> AI language model provider utilized for real-time customer query interpretation, appointment scheduling intake, and assistant replies.</li>
-              <li><strong className="text-white">Telegram Bot API &amp; Meta WhatsApp:</strong> Message transport networks used to receive inbound customer inquiries and deliver assistant responses.</li>
-              <li><strong className="text-white">Supabase / AWS:</strong> Encrypted database infrastructure with PostgreSQL Row Level Security for tenant data persistence.</li>
-              <li><strong className="text-white">Stripe:</strong> Payment processing and invoice generation.</li>
+    <LegalPage
+      eyebrow="Your data"
+      title="Privacy"
+      accent="Policy"
+      intro={
+        <p>
+          J10 NEXUS gives businesses an AI front desk that answers their customers. This page explains what we handle for
+          those businesses, for their customers, and for visitors to this website.
+        </p>
+      }
+      sections={[
+        {
+          title: "Who is responsible",
+          body: (
+            <>
+              <p>
+                For your J10 NEXUS account and this website, J10 NEXUS decides how data is used. For the customer
+                conversations inside a workspace, the business that owns the workspace decides, and we process the data
+                for that business.
+              </p>
+              <p>
+                If you wrote to a business that uses J10 NEXUS, please contact that business first. You can also contact
+                us: <SupportContact subject="Privacy question" />.
+              </p>
+            </>
+          ),
+        },
+        {
+          title: "What we handle",
+          body: (
+            <ul className="space-y-2">
+              <li><strong>Account:</strong> name, email, sign-in method, workspace role, and your record of accepting our terms.</li>
+              <li><strong>Business setup:</strong> business name, services, prices, hours, questions and answers, website pages, and other text you add.</li>
+              <li><strong>Customer conversations:</strong> messages, names, phone numbers, emails, usernames, appointment requests, and notes in the CRM.</li>
+              <li><strong>Connections:</strong> the keys and account details needed to connect the apps you choose. Keys are encrypted before they are stored.</li>
+              <li><strong>Billing:</strong> plan, invoices and payment status. Stripe collects card details; we do not store card numbers.</li>
+              <li><strong>Technical records:</strong> error logs, security logs and message delivery records.</li>
             </ul>
-            <p className="text-xs text-[#8d96a8] leading-6">
-              Sensitive PII—including customer phone numbers, email addresses, and payment card details—is automatically redacted or excluded before prompt transmission to AI providers.
+          ),
+        },
+        {
+          title: "How we use it",
+          body: (
+            <p>
+              We use this data to run the service: receive and answer messages, keep the inbox and CRM, take payments, alert
+              workspace owners, prevent abuse, and give support. We do not sell personal data, and we do not use it for
+              advertising.
             </p>
-          </section>
-
-          <section className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-7">
-            <h2 className="text-base font-bold text-white mb-2">4. AI Tier Policy &amp; Training Boundaries</h2>
-            <p className="text-xs text-[#8d96a8] leading-6">
-              Free Gemini API tiers are permitted strictly for internal J10 system testing and non-sensitive demonstrations. All paid client production conversations require and utilize paid API tiers, because Google terms specify that free-tier API inputs may be reviewed by human reviewers and used to improve Google products. Paid enterprise tiers ensure your customer conversations are not used to train upstream AI models.
+          ),
+        },
+        {
+          title: "AI processing",
+          body: (
+            <>
+              <p>
+                Messages sent to an AI assistant, the business&apos;s setup text and recent conversation are sent to an AI
+                provider, mainly Google Gemini, to write a reply. Some workspace tools can use OpenAI when it is set up.
+              </p>
+              <p>
+                Before a customer message goes to the AI, we try to remove phone numbers, email addresses and card numbers.
+                This is automatic and can miss things. Names, addresses and anything else written in a message may be
+                included, so please do not send sensitive information to an AI assistant.
+              </p>
+              <p>
+                The provider handles the text under its own terms. Depending on the provider plan in use, those terms may
+                allow the provider to review text and use it to improve its products.
+              </p>
+            </>
+          ),
+        },
+        {
+          title: "Companies that process data for us",
+          body: (
+            <ul className="space-y-2">
+              <li><strong>Vercel:</strong> hosts the website and app.</li>
+              <li><strong>Supabase:</strong> database and sign-in.</li>
+              <li><strong>Google Gemini</strong> and, where set up, <strong>OpenAI:</strong> AI replies and writing tools.</li>
+              <li><strong>Telegram, Meta (WhatsApp, Instagram), 360dialog and Twilio:</strong> carry messages on the channels a business connects.</li>
+              <li><strong>Stripe:</strong> payments and invoices.</li>
+              <li><strong>Resend:</strong> email, where it is set up.</li>
+              <li><strong>Google and Apple:</strong> sign-in, when you choose that button.</li>
+              <li><strong>Other apps</strong> that a business connects to its own workspace.</li>
+            </ul>
+          ),
+        },
+        {
+          title: "Cookies and browser storage",
+          body: (
+            <p>
+              We use only what the service needs: cookies that keep you signed in, protect sign-in, and remember your current
+              workspace, plus browser storage for choices such as read notifications and unfinished forms. We do not use
+              advertising cookies, analytics trackers or session recording. If that changes, we will ask for your consent
+              first where the law requires it.
             </p>
-          </section>
-
-          <section className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-7">
-            <h2 className="text-base font-bold text-white mb-2">5. Data Retention &amp; Deletion Rights</h2>
-            <p className="text-xs text-[#8d96a8] leading-6">
-              Workspace Owners retain full authority to export, archive, or delete their tenant records. Customers interacting with our bots can request immediate human assistance with <code className="text-[#efc76b]">/human</code> or complete deletion of their conversation history at any time.
+          ),
+        },
+        {
+          title: "Stopping messages",
+          body: (
+            <p>
+              Reply <strong>STOP</strong> to a business&apos;s J10 NEXUS assistant on text message, WhatsApp or Telegram to end
+              automated messages. Send <strong>START</strong> to turn them back on.
             </p>
-          </section>
-
-          <div className="rounded-[21px] border border-[#efc76b]/25 bg-[#0e0b1a]/80 p-4 text-xs text-[#aaa4ba]">
-            Questions about privacy, subprocessors, or account data can be sent to{" "}
-            <a className="font-semibold text-[#efc76b] hover:underline" href="mailto:contact@j10-nexus.com">
-              contact@j10-nexus.com
-            </a>
-            . This page describes current product practices and is not a guarantee of service availability.
-          </div>
-        </div>
-      </section>
-
-      <Footer />
-    </main>
+          ),
+        },
+        {
+          title: "How long we keep data, and your rights",
+          body: (
+            <>
+              <p>
+                We keep workspace data while the workspace exists, and after that only until deletion is requested or the
+                data is no longer needed. Some records, such as invoices, may have to be kept longer by law.
+              </p>
+              <p>
+                Depending on where you live, you may have the right to see, correct, export or delete your data, or to object
+                to its use. See <Link className="font-semibold text-[#efc76b] hover:underline" href="/data-deletion">how to request deletion</Link>.
+              </p>
+            </>
+          ),
+        },
+        {
+          title: "Security and location",
+          body: (
+            <p>
+              Each workspace&apos;s records are separated by database access rules, and connections to the service are encrypted.
+              No online service can promise perfect security. Our providers may process data in the United States and other
+              countries.
+            </p>
+          ),
+        },
+        {
+          title: "Adults only",
+          body: (
+            <p>
+              J10 NEXUS accounts are for people aged 18 or older acting for a business. We do not knowingly create accounts for
+              children. Tell us if you believe a child has given us data and we will delete it.
+            </p>
+          ),
+        },
+        {
+          title: "Changes and contact",
+          body: (
+            <p>
+              We will update the date above when this policy changes and tell workspace owners about important changes.
+              Questions: <SupportContact subject="Privacy question" />.
+            </p>
+          ),
+        },
+      ]}
+    />
   );
 }
