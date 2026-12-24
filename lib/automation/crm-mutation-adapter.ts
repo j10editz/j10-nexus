@@ -459,6 +459,7 @@ export async function executeApprovedCrmMutation({
 
     await recordApprovedMutationActivity({
       supabase,
+      workspaceId: String(contact.workspace_id),
       userId,
       userEmail,
       workflowId,
@@ -592,7 +593,7 @@ export async function executeApprovedCrmMutation({
       await dispatchAutomationEvent({
         supabase,
 
-        userId,
+        workspaceId: String(contact.workspace_id),
 
         origin,
 
@@ -661,6 +662,7 @@ export async function executeApprovedCrmMutation({
 
   await recordApprovedMutationActivity({
     supabase,
+    workspaceId: String(contact.workspace_id),
     userId,
     userEmail,
     workflowId,
@@ -708,6 +710,7 @@ export async function executeApprovedCrmMutation({
 
 async function recordApprovedMutationActivity({
   supabase,
+  workspaceId,
   userId,
   userEmail,
   workflowId,
@@ -725,6 +728,8 @@ async function recordApprovedMutationActivity({
 }: {
   supabase:
     SupabaseClient;
+
+  workspaceId: string;
 
   userId: string;
 
@@ -769,6 +774,9 @@ async function recordApprovedMutationActivity({
         "activity_logs"
       )
       .insert({
+        workspace_id:
+          workspaceId,
+
         user_id:
           userId,
 

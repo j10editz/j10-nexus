@@ -568,8 +568,7 @@ export async function POST(
       await dispatchAutomationEvent({
         supabase,
 
-        userId:
-          user.id,
+        workspaceId,
 
         origin:
           new URL(

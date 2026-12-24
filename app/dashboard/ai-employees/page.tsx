@@ -3,6 +3,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -352,6 +353,8 @@ export default function AIEmployeesPage() {
   ============================================================
   */
 
+  const activeWorkspaceId = useRef<string | null>(null);
+
   async function logActivity({
     action,
     entityId,
@@ -367,6 +370,8 @@ export default function AIEmployeesPage() {
           "activity_logs"
         )
         .insert({
+          workspace_id:
+            activeWorkspaceId.current,
           action,
           entity_type:
             "ai_employee",
@@ -395,40 +400,11 @@ export default function AIEmployeesPage() {
     setLoading(true);
 
     try {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
+      const response = await fetch("/api/ai-employees", { cache: "no-store" });
+      const result = await response.json();
 
-      if (userError || !user) {
-        setEmployeeList([]);
-        setLoading(false);
-        return;
-      }
-
-      const { data, error } = await supabase
-        .from("employees")
-        .select(
-          `
-          id,
-          name,
-          role,
-          department,
-          status,
-          tasks_completed,
-          revenue_generated,
-          last_active,
-          avatar,
-          model
-          `
-        )
-        .order("created_at", { ascending: false });
-
-      if (error || !data) {
-        setEmployeeList([]);
-      } else {
-        setEmployeeList((data as EmployeeRow[]).map(mapEmployee));
-      }
+      activeWorkspaceId.current = result.workspaceId ?? null;
+      setEmployeeList(((result.employees ?? []) as EmployeeRow[]).map(mapEmployee));
     } catch {
       setEmployeeList([]);
     } finally {
@@ -1036,70 +1012,19 @@ export default function AIEmployeesPage() {
   async function createEmployee(
     employee: Employee
   ) {
-    const {
-      data,
-      error,
-    } =
-      await supabase
-        .from(
-          "employees"
-        )
-        .insert({
-          name:
-            employee.name,
+    const response = await fetch("/api/ai-employees", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(employee),
+    });
+    const result = await response.json().catch(() => null);
 
-          role:
-            employee.role,
-
-          department:
-            employee.department,
-
-          status:
-            employee.status,
-
-          tasks_completed:
-            employee.tasksCompleted,
-
-          revenue_generated:
-            employee.revenueGenerated,
-
-          last_active:
-            employee.lastActive,
-
-          avatar:
-            employee.avatar,
-
-          model:
-            employee.model,
-        })
-        .select(
-          `
-          id,
-          name,
-          role,
-          department,
-          status,
-          tasks_completed,
-          revenue_generated,
-          last_active,
-          avatar,
-          model
-          `
-        )
-        .single();
-
-    if (error) {
-      console.error(
-        "Failed to create employee:",
-        error
-      );
-
-      window.alert(
-        "Could not create employee."
-      );
-
+    if (!response.ok || !result?.success) {
+      window.alert(result?.error ?? "Could not create employee.");
       return;
     }
+
+    const data = result.employee;
 
     const createdEmployee =
       mapEmployee(

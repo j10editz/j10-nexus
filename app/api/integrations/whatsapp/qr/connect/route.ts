@@ -75,6 +75,7 @@ export async function POST() {
         .from("integrations")
         .insert({
           ...integrationPayload,
+          user_id: context.user.id,
           created_at: new Date().toISOString(),
         });
 

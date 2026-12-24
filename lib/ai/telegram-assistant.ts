@@ -1,4 +1,5 @@
-import { geminiText } from "@/lib/ai/gemini-text";
+import { geminiText, redactPii, GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL } from "@/lib/ai/gemini-text";
+import { getWorkspaceKnowledgeGrounding } from "@/lib/knowledge/service";
 import { SupabaseClient } from "@supabase/supabase-js";
 import https from "https";
 import { getIntegrationCredentials } from "@/lib/integrations/credentials";
@@ -72,33 +73,10 @@ export function formatTelegramHtml(text: string): { html: string; plain: string 
   return { html, plain };
 }
 
-/**
- * Exact Google Gemini models:
- * Primary: gemini-3.8-flash
- * Fallback: gemini-3.5-flash-lite
- */
-const PRIMARY_MODEL = "gemini-3.8-flash";
-const FALLBACK_MODEL = "gemini-3.5-flash-lite";
-
 // Fallback key if neither environment nor vault configured
 const DEFAULT_GEMINI_KEY = process.env.GEMINI_API_KEY?.trim() || "";
 
-/**
- * Redacts PII (emails, phone numbers, payment card numbers, SSNs) from text
- * before transmitting to external AI model providers.
- */
-export function redactPii(text: string): string {
-  if (!text) return text;
-  return text
-    // Email addresses
-    .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi, "[email redacted]")
-    // Phone numbers (international, formatted, standard 10-digit)
-    .replace(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/g, "[phone redacted]")
-    // Credit card / payment card numbers (13-19 digits with spaces or hyphens)
-    .replace(/\b(?:\d[ -]*?){13,19}\b/g, "[payment info redacted]")
-    // Social Security Numbers (US format)
-    .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[ssn redacted]");
-}
+export { redactPii };
 
 /**
  * Calls Google Gemini LLM with strict 8-second timeout, primary/fallback failover,
@@ -121,7 +99,7 @@ export async function callGeminiAPI(
     parts: [{ text: redactPii(prompt) }],
   });
 
-  const modelsToTry = [PRIMARY_MODEL, FALLBACK_MODEL];
+  const modelsToTry = [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL];
 
   for (const model of modelsToTry) {
     const startTime = Date.now();
@@ -565,8 +543,7 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
 
     if (contact) {
       const parts: string[] = [];
-      if (contact.name) parts.push(`Name: ${contact.name}`);
-      if (contact.company) parts.push(`Company: ${contact.company}`);
+      if (contact.name) parts.push("Name: [OnFile]");
       if (contact.deal_stage) parts.push(`Stage: ${contact.deal_stage}`);
       if (contact.email) parts.push("Email: [OnFile]");
       if (contact.phone) parts.push("Phone: [OnFile]");
@@ -606,6 +583,8 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
     .map((f) => `Q: ${f.question}\nA: ${f.answer}`)
     .join("\n\n");
 
+  const { groundingPrompt } = await getWorkspaceKnowledgeGrounding(supabase, workspaceId, { customerFacing: true });
+
   const systemInstruction = `You are the official 24/7 AI Receptionist & Business Assistant representing "${businessName}".
 
 CRITICAL IDENTITY RULES:
@@ -629,7 +608,7 @@ ${botConfig.pricing_details ? `Additional Pricing Notes: ${botConfig.pricing_det
 
 FREQUENTLY ASKED QUESTIONS (FAQS):
 ${formattedFaqs || "No specific FAQs provided."}
-
+${groundingPrompt ? `\nCOMPANY KNOWLEDGE:\n${groundingPrompt}\n` : ""}
 LEAD CONTEXT:
 ${knownLeadInfo || "No customer contact details captured yet."}
 

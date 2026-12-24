@@ -102,7 +102,7 @@ describe("Marketing and Campaign Broadcast Engine", () => {
 
     const result = await generateMarketingCopy({
       supabase: mockSupabase as any,
-      userId: "test-user",
+      workspaceId: "test-workspace",
       objective: "Announce holiday pricing discount",
       channel: "whatsapp",
       tone: "Direct & High Value",

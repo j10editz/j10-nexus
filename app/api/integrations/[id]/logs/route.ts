@@ -11,12 +11,10 @@ import type {
 import {
   createIntegrationApiClient,
   getAuthenticatedIntegrationUser,
+  loadMemberIntegration,
   integrationApiErrorResponse,
 } from "../../../../../lib/integrations/api";
 
-import {
-  getIntegrationConnectionById,
-} from "../../../../../lib/integrations/database";
 
 import {
   listIntegrationOperationLogs,
@@ -108,11 +106,7 @@ export async function GET(
     }
 
     const connection =
-      await getIntegrationConnectionById(
-        supabase,
-        user.id,
-        id,
-      );
+      await loadMemberIntegration(supabase, id, "viewer");
 
     if (!connection) {
       return NextResponse.json(

@@ -24,6 +24,7 @@ import {
 import {
   createIntegrationApiClient,
   getAuthenticatedIntegrationUser,
+  loadMemberIntegration,
   integrationApiErrorResponse,
   parseRequestObject,
   writeIntegrationActivity,
@@ -33,9 +34,6 @@ import {
   getIntegrationCredentials,
 } from "@/lib/integrations/credentials";
 
-import {
-  getIntegrationConnectionById,
-} from "@/lib/integrations/database";
 
 import {
   createProviderSubscriptionRecord,
@@ -419,7 +417,7 @@ async function createCredentialReader(
   supabase:
     SupabaseClient,
 
-  userId:
+  workspaceId:
     string,
 
   integrationId:
@@ -441,7 +439,7 @@ async function createCredentialReader(
   const envelope =
     await getIntegrationCredentials(
       supabase,
-      userId,
+      workspaceId,
       integrationId,
     );
 
@@ -530,11 +528,7 @@ export async function GET(
     }
 
     const connection =
-      await getIntegrationConnectionById(
-        supabase,
-        user.id,
-        id,
-      );
+      await loadMemberIntegration(supabase, id, "viewer");
 
     if (!connection) {
       throw new ProviderSubscriptionApiError(
@@ -613,11 +607,7 @@ export async function POST(
     }
 
     const connection =
-      await getIntegrationConnectionById(
-        supabase,
-        user.id,
-        id,
-      );
+      await loadMemberIntegration(supabase, id, "admin");
 
     if (!connection) {
       throw new ProviderSubscriptionApiError(
@@ -668,7 +658,7 @@ export async function POST(
     const credentials =
       await createCredentialReader(
         supabase,
-        user.id,
+        connection.workspaceId,
         connection.id,
         mode ===
           "live",
@@ -843,6 +833,7 @@ export async function POST(
     await writeIntegrationActivity(
       supabase,
       {
+        workspaceId: connection.workspaceId,
         userId:
           user.id,
 
@@ -941,11 +932,7 @@ export async function DELETE(
     }
 
     const connection =
-      await getIntegrationConnectionById(
-        supabase,
-        user.id,
-        id,
-      );
+      await loadMemberIntegration(supabase, id, "admin");
 
     if (!connection) {
       throw new ProviderSubscriptionApiError(
@@ -1021,7 +1008,7 @@ export async function DELETE(
     const credentials =
       await createCredentialReader(
         supabase,
-        user.id,
+        connection.workspaceId,
         connection.id,
         true,
       );
@@ -1089,6 +1076,7 @@ export async function DELETE(
     await writeIntegrationActivity(
       supabase,
       {
+        workspaceId: connection.workspaceId,
         userId:
           user.id,
 

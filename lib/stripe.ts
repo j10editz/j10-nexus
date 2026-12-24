@@ -42,7 +42,8 @@ export async function createStripePaymentLink({
     try {
       const lineItemName = `${cleanTitle}${sku ? ` (${sku})` : ""}`;
       const params = new URLSearchParams({
-        "payment_method_types[0]": "card",
+        // Managed Payments only covers digital goods with a tax code, not business services.
+        "managed_payments[enabled]": "false",
         "line_items[0][price_data][currency]": currency.toLowerCase(),
         "line_items[0][price_data][unit_amount]": String(Math.round(amount * 100)),
         "line_items[0][price_data][product_data][name]": lineItemName,

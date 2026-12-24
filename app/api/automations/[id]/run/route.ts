@@ -1,6 +1,7 @@
 ﻿import {
   resolveAutomationRequestActor,
 } from "@/lib/automation/bridge-auth";
+import { getJ10AIMode } from "@/lib/ai/runtime";
 import {
   NextRequest,
   NextResponse,
@@ -221,11 +222,7 @@ type RunTaskResponse = {
   };
 };
 
-function getExecutionMode() {
-  return process.env.J10_AI_MODE === "live"
-    ? "live"
-    : "development";
-}
+const getExecutionMode = getJ10AIMode;
 
 function safeCost(
   value:

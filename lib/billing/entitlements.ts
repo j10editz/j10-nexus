@@ -361,13 +361,13 @@ export async function assertWorkspaceAiEmployeeLimit(
 
   // Count currently active AI agents in this workspace
   const { count, error } = await supabase
-    .from("workforce_agents")
+    .from("employees")
     .select("id", { count: "exact", head: true })
     .eq("workspace_id", workspaceId)
-    .eq("status", "active");
+    .eq("status", "Running");
 
   if (error) {
-    // If workforce_agents table is empty or inaccessible, fallback to safe check
+    // If the employees table is inaccessible, fallback to safe check
     return;
   }
 

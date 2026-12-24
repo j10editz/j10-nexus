@@ -136,7 +136,7 @@ export async function getWhatsAppMessageThread(
   // 2. Outbound messages from action executions
   const outboundQuery = supabase
     .from("integration_action_executions")
-    .select("id,input,status,executed_at,created_at")
+    .select("id,result_metadata,status,completed_at,created_at")
     .eq("integration_id", integrationId);
 
   const { data: outboundRows } = await (workspaceId
@@ -147,14 +147,14 @@ export async function getWhatsAppMessageThread(
     .limit(100);
 
   for (const row of outboundRows ?? []) {
-    const input = record(row.input);
+    const input = record(row.result_metadata);
     const to = text(input?.to);
     if (!to) continue;
     const cleanTo = to.replace(/[\s()+.-]/g, "");
     if (cleanTo !== cleanSender) continue;
 
     const body = text(input?.message) ?? "[Outbound message]";
-    const timestamp = row.executed_at || row.created_at || new Date().toISOString();
+    const timestamp = row.completed_at || row.created_at || new Date().toISOString();
 
     messages.push({
       id: row.id,
@@ -164,7 +164,7 @@ export async function getWhatsAppMessageThread(
       body,
       messageType: "text",
       timestamp,
-      status: row.status === "completed" ? "delivered" : row.status === "failed" ? "failed" : "sent",
+      status: row.status === "succeeded" ? "sent" : "failed",
     });
   }
 

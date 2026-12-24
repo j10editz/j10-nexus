@@ -107,7 +107,7 @@ export async function processInboundWhatsAppRevenueLoop(
   // 2. Resolve or create Inbox Thread
   const { data: existingThreads } = await supabase
     .from("inbox_threads")
-    .select("id, status, metadata, deal_stage")
+    .select("id, status, metadata")
     .eq("workspace_id", input.workspaceId)
     .eq("contact_id", contact.id)
     .limit(1);
@@ -124,7 +124,7 @@ export async function processInboundWhatsAppRevenueLoop(
         status: "active",
         unread_count: 1,
         metadata: {
-          assignedSpecialist: "Sarah Chen (AI Sales Executive)",
+          assignedSpecialist: "Unassigned",
           lastMessageSnippet: input.message.slice(0, 160),
           dealStage: contact.deal_stage || "lead",
         },
@@ -295,7 +295,7 @@ export async function processInboundWhatsAppRevenueLoop(
         provider: "whatsapp",
         content: replyContent,
         delivery_status: "delivered",
-        message_type: "proposal",
+        message_type: "text",
         metadata: {
           proposalId: proposal.id,
           proposalNumber: proposal.proposal_number,

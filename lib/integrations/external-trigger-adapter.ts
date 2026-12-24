@@ -425,7 +425,7 @@ export function adaptIntegrationWebhookEvent(
     dedupeKey: event.replayKey,
     capabilityId: adapted.capabilityId,
     providerEventType: adapted.providerEventType,
-    workspaceId: event.userId,
+    workspaceId: event.workspaceId,
     occurredAt: event.occurredAt,
     receivedAt: event.receivedAt,
     source: {

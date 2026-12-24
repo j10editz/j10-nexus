@@ -427,6 +427,7 @@ export async function POST(
     await writeIntegrationActivity(
       supabase,
       {
+        workspaceId: context.workspace.id,
         userId:
           context.user.id,
 
@@ -563,6 +564,7 @@ export async function DELETE(
     await writeIntegrationActivity(
       supabase,
       {
+        workspaceId: context.workspace.id,
         userId:
           context.user.id,
 

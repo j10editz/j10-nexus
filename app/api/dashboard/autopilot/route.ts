@@ -20,13 +20,12 @@ export async function GET() {
     const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { data: ledgerRows } = await supabase
       .from("payment_ledger")
-      .select("amount_cents, status, created_at")
+      .select("amount, status, created_at")
       .eq("workspace_id", workspaceId)
-      .eq("status", "confirmed")
+      .eq("status", "succeeded")
       .gte("created_at", since24h);
 
-    const revenue24hCents = (ledgerRows || []).reduce((sum, row) => sum + (Number(row.amount_cents) || 0), 0);
-    const revenue24h = revenue24hCents / 100;
+    const revenue24h = (ledgerRows || []).reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
 
     // 2. Fetch real CRM active pipeline
     const { data: contacts } = await supabase

@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
-import { isAuthorizedWorker } from "@/lib/workers/auth";
+import { isAuthorizedWorkerRequest } from "@/lib/workers/auth";
 import { sweepDeadLetterQueueOnce } from "@/lib/integrations/dlq-sweeper";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 /**
  * Validates worker invocation against CRON_SECRET / DLQ_WORKER_SECRET / WHATSAPP_WORKER_SECRET using constant-time comparison.
  */
-function verifyWorkerAuth(request: Request): boolean {
-  return isAuthorizedWorker(
+function verifyWorkerAuth(request: Request): Promise<boolean> {
+  return isAuthorizedWorkerRequest(
     request,
     process.env.CRON_SECRET,
     process.env.DLQ_WORKER_SECRET,
@@ -20,7 +21,7 @@ function verifyWorkerAuth(request: Request): boolean {
 
 export async function POST(request: Request) {
   try {
-    if (!verifyWorkerAuth(request)) {
+    if (!(await verifyWorkerAuth(request))) {
       return NextResponse.json(
         { error: "Unauthorized: Invalid or missing worker authentication token" },
         { status: 401 }

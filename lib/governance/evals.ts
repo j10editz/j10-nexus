@@ -5,6 +5,8 @@
  */
 
 import { createServerSupabaseClient } from "@/lib/auth";
+import { getJ10AIMode } from "@/lib/ai/runtime";
+import { savedVersionId } from "./versions";
 import type { AgentEvaluation, EvalTestCase } from "@/types/governance";
 
 export const DEFAULT_BENCHMARKS: Record<string, EvalTestCase[]> = {
@@ -77,14 +79,17 @@ export async function runBenchmarkEvaluation(
 
   const caseResults = [];
 
-  const { data: versionRow } = await supabase
-    .from("ai_agent_versions")
-    .select("*")
-    .eq("workspace_id", workspaceId)
-    .eq("id", versionId)
-    .maybeSingle();
+  const savedId = savedVersionId(versionId);
+  const { data: versionRow } = savedId
+    ? await supabase
+        .from("ai_agent_versions")
+        .select("*")
+        .eq("workspace_id", workspaceId)
+        .eq("id", savedId)
+        .maybeSingle()
+    : { data: null };
 
-  const isLive = process.env.J10_AI_MODE === "live";
+  const isLive = getJ10AIMode() === "live";
 
   for (const tc of testCases) {
     const startTime = Date.now();
@@ -105,8 +110,8 @@ export async function runBenchmarkEvaluation(
         });
         output = res.text || (res as any).output || "";
       } catch {
-        output = executeOfflineEvaluationFixture(tc.input, agentId);
-        isOfflineFixture = true;
+        // A provider failure is a failed case, not a sample answer.
+        output = "";
       }
     } else {
       // Explicitly labeled offline test fixture
@@ -181,7 +186,7 @@ export async function runBenchmarkEvaluation(
     .insert({
       workspace_id: workspaceId,
       agent_id: agentId,
-      version_id: versionId,
+      version_id: savedId,
       benchmark_name: benchmarkName,
       test_cases_count: testCasesCount,
       passed_count: passedCount,

@@ -165,6 +165,12 @@ vi.mock("@/lib/integrations/api", () => ({
   parseRequestObject: (obj: any) => obj,
   writeIntegrationActivity: async () => null,
   integrationApiErrorResponse: () => null,
+  loadMemberIntegration: async () => ({
+    id: "conn-1",
+    workspaceId: mockConnectionWorkspaceId,
+    providerId: "twilio",
+    environment: "production",
+  }),
 }));
 
 let mockConnectionWorkspaceId = "ws-prod-gov-test";

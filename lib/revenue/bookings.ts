@@ -1,5 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { randomUUID } from "node:crypto";
 
 export type BookingType =
   | "executive_walkthrough"
@@ -67,7 +66,7 @@ export async function createWorkspaceBooking(
   input: CreateBookingInput
 ): Promise<BookingRecord> {
   const duration = input.durationMinutes || 30;
-  const meetingUrl = input.meetingUrl?.trim() || `https://meet.j10nexus.com/exec-${randomUUID().slice(0, 8)}`;
+  const meetingUrl = input.meetingUrl?.trim() || null;
   const bookingType: BookingType = input.bookingType || "executive_walkthrough";
 
   const { data: booking, error } = await supabase

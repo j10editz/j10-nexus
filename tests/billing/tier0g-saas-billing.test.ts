@@ -112,7 +112,7 @@ describe("Tier 0G: SaaS Billing & Subscription Architecture", () => {
               }),
             };
           }
-          if (table === "workforce_agents") {
+          if (table === "employees") {
             return {
               select: () => ({
                 eq: () => ({

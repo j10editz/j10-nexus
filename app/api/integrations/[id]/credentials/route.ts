@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import {
   createIntegrationApiClient,
   getAuthenticatedIntegrationUser,
+  loadMemberIntegration,
   IntegrationApiValidationError,
   integrationApiErrorResponse,
   parseRequestObject,
@@ -11,7 +12,6 @@ import {
 } from "../../../../../lib/integrations/api";
 
 import {
-  getIntegrationConnectionById,
   updateIntegrationConnectionStatus,
 } from "../../../../../lib/integrations/database";
 
@@ -99,11 +99,7 @@ export async function GET(
     }
 
     const connection =
-      await getIntegrationConnectionById(
-        supabase,
-        user.id,
-        id,
-      );
+      await loadMemberIntegration(supabase, id, "viewer");
 
     if (!connection) {
       return NextResponse.json(
@@ -219,11 +215,7 @@ export async function POST(
       );
 
     const connection =
-      await getIntegrationConnectionById(
-        supabase,
-        user.id,
-        id,
-      );
+      await loadMemberIntegration(supabase, id, "admin");
 
     if (!connection) {
       return NextResponse.json(
@@ -241,7 +233,7 @@ export async function POST(
     const storedCredentials =
       await getIntegrationCredentials(
         supabase,
-        user.id,
+        connection.workspaceId,
         connection.id,
       );
 
@@ -253,7 +245,7 @@ export async function POST(
 
     await storeIntegrationCredentials(
       supabase,
-      user.id,
+      { workspaceId: connection.workspaceId, actorUserId: user.id },
       {
         connectionId:
           connection.id,
@@ -271,6 +263,7 @@ export async function POST(
     await writeIntegrationActivity(
       supabase,
       {
+        workspaceId: connection.workspaceId,
         userId: user.id,
 
         action:
@@ -349,11 +342,7 @@ export async function DELETE(
     }
 
     let connection =
-      await getIntegrationConnectionById(
-        supabase,
-        user.id,
-        id,
-      );
+      await loadMemberIntegration(supabase, id, "admin");
 
     if (!connection) {
       return NextResponse.json(
@@ -377,7 +366,7 @@ export async function DELETE(
       connection =
         await updateIntegrationConnectionStatus(
           supabase,
-          user.id,
+          { workspaceId: connection.workspaceId, actorUserId: user.id },
           connection.id,
           {
             status: "disconnected",
@@ -399,7 +388,7 @@ export async function DELETE(
     const removed =
       await deleteIntegrationCredentials(
         supabase,
-        user.id,
+        connection.workspaceId,
         connection.id,
       );
 
@@ -411,6 +400,7 @@ export async function DELETE(
     await writeIntegrationActivity(
       supabase,
       {
+        workspaceId: connection.workspaceId,
         userId: user.id,
 
         action:

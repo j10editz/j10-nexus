@@ -998,6 +998,7 @@ export async function executeIntegrationAutomationAction(args: {
     await writeIntegrationActivity(
       supabase,
       {
+        workspaceId: connection.workspaceId,
         userId:
           automation.user_id,
 

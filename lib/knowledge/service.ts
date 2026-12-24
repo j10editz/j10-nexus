@@ -25,6 +25,7 @@ export function estimateTokenCount(text: string): number {
 export async function getWorkspaceKnowledgeGrounding(
   supabase: SupabaseClient,
   workspaceId: string,
+  { customerFacing = false }: { customerFacing?: boolean } = {},
 ): Promise<{ groundingPrompt: string; sources: KnowledgeGroundingSource[] }> {
   try {
     const { data, error } = await supabase
@@ -39,12 +40,13 @@ export async function getWorkspaceKnowledgeGrounding(
       return { groundingPrompt: "", sources: [] };
     }
 
-    const docs = data as Array<{
+    // Internal procedures are for the team, never for customers.
+    const docs = (data as Array<{
       id: string;
       title: string;
       category: KnowledgeCategory;
       content: string;
-    }>;
+    }>).filter((doc) => !customerFacing || doc.category !== "internal_sop");
 
     const sections: Record<string, string[]> = {};
     const sources: KnowledgeGroundingSource[] = [];
@@ -76,7 +78,7 @@ export async function getWorkspaceKnowledgeGrounding(
 
 export async function simulateKnowledgeGrounding(
   supabase: SupabaseClient,
-  userId: string,
+  workspaceId: string,
   question: string,
 ): Promise<GroundingSimulationResult> {
   const startedAt = performance.now();
@@ -84,7 +86,7 @@ export async function simulateKnowledgeGrounding(
 
   const { groundingPrompt, sources } = await getWorkspaceKnowledgeGrounding(
     supabase,
-    userId,
+    workspaceId,
   );
 
   const matchedSources = sources.filter((s) => {

@@ -101,7 +101,7 @@ export async function onboardAgencyClientWorkspace(
   let templateResult: ApplyTemplateResult | undefined;
   if (input.templateSlug) {
     try {
-      templateResult = await applyWorkspaceTemplate(supabase, workspace.id, input.templateSlug);
+      templateResult = await applyWorkspaceTemplate(supabase, workspace.id, input.templateSlug, input.actorUserId);
     } catch (tmplErr) {
       console.warn(`Template application failed non-blockingly for client ${workspace.id}:`, tmplErr);
     }
@@ -112,16 +112,20 @@ export async function onboardAgencyClientWorkspace(
   const tokenHash = createHash("sha256").update(rawToken).digest("hex");
   const normalizedEmail = input.clientContactEmail.trim().toLowerCase();
 
-  await supabase
+  const { error: invitationError } = await supabase
     .from("workspace_invitations")
     .insert({
       workspace_id: workspace.id,
       email_normalized: normalizedEmail,
       token_hash: tokenHash,
       role: "admin",
-      status: "pending",
+      invited_by: input.actorUserId,
       expires_at: new Date(Date.now() + 14 * 86400000).toISOString(),
     });
+
+  if (invitationError) {
+    throw new Error(`Client workspace was created, but the invitation failed: ${invitationError.message}`);
+  }
 
   const invitationUrl = `${origin}/onboarding?invitation=${rawToken}`;
 

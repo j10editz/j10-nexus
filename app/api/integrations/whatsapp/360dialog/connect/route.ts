@@ -194,7 +194,8 @@ export async function POST(request: Request) {
     });
 
     await writeIntegrationActivity(adminSupabase, {
-      userId: context.user.id,
+      workspaceId: context.workspace.id,
+        userId: context.user.id,
       action: "whatsapp_360dialog_connected",
       entityId: connection.id,
       title: "360dialog connected",

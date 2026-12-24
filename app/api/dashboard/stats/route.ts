@@ -45,7 +45,6 @@ export async function GET() {
     }
 
     // AUTOMATIONS / WORKFLOWS
-    let workflowList: Array<{ id: string; status: string; runs_count?: number }> = [];
     const {
       data: automationsData,
       error: automationsError,
@@ -55,20 +54,20 @@ export async function GET() {
         `
         id,
         status,
-        runs_count
+        total_executions
         `
       )
       .eq("workspace_id", context.workspace.id);
 
-    if (!automationsError && automationsData) {
-      workflowList = automationsData;
-    } else {
-      const { data: wfData } = await supabase
-        .from("workflows")
-        .select("id, status, runs_count")
-        .eq("workspace_id", context.workspace.id);
-      workflowList = wfData ?? [];
+    if (automationsError) {
+      console.error("Dashboard workflow stats error:", automationsError);
+      return NextResponse.json(
+        { error: "Could not load dashboard statistics." },
+        { status: 500 }
+      );
     }
+
+    const workflowList = automationsData ?? [];
 
     const employeeList =
       employees ?? [];
@@ -120,19 +119,19 @@ export async function GET() {
     const runningWorkflows =
       workflowList.filter(
         (workflow) =>
-          workflow.status === "Running"
+          workflow.status === "active"
       ).length;
 
     const pausedWorkflows =
       workflowList.filter(
         (workflow) =>
-          workflow.status === "Paused"
+          workflow.status === "paused"
       ).length;
 
     const draftWorkflows =
       workflowList.filter(
         (workflow) =>
-          workflow.status === "Draft"
+          workflow.status === "draft"
       ).length;
 
     const errorWorkflows =
@@ -146,7 +145,7 @@ export async function GET() {
         (total, workflow) =>
           total +
           Number(
-            workflow.runs_count ?? 0
+            workflow.total_executions ?? 0
           ),
         0
       );

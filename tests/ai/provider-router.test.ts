@@ -19,19 +19,19 @@ describe("J10 AI Multi-Provider Architecture", () => {
     expect(result.text).toBeTruthy();
   });
 
-  it("routes complex strategic tasks to Gemini 2.5 Pro and fast tasks to Gemini 2.5 Flash", () => {
+  it("routes every task to a Gemini model that is still available", () => {
     const complex = selectGeminiModel({
       task: "sales_decision",
       input: "Analyze lead value and pipeline stage.",
     });
-    expect(complex.model).toBe("gemini-2.5-pro");
+    expect(complex.model).toBe("gemini-3.8-flash");
     expect(complex.workload).toBe("complex");
 
     const fast = selectGeminiModel({
       task: "customer_support",
       input: "What are your business hours?",
     });
-    expect(fast.model).toBe("gemini-2.5-flash");
+    expect(fast.model).toBe("gemini-3.8-flash");
     expect(fast.workload).toBe("fast");
   });
 

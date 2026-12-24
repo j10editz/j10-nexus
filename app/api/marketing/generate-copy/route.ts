@@ -1,22 +1,14 @@
 import { NextResponse } from "next/server";
-import {
-  createIntegrationApiClient,
-  getAuthenticatedIntegrationUser,
-} from "@/lib/integrations/api";
+import { createServerSupabaseClient } from "@/lib/auth";
+import { requireApiWorkspaceContext } from "@/lib/workspaces/server";
 import { generateMarketingCopy } from "@/lib/marketing/service";
 import type { AudienceSegment, CampaignChannel } from "@/types/marketing";
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createIntegrationApiClient();
-    const user = await getAuthenticatedIntegrationUser(supabase);
-
-    if (!user) {
-      return NextResponse.json(
-        { success: false, error: "Unauthorized." },
-        { status: 401 }
-      );
-    }
+    const auth = await requireApiWorkspaceContext("agent");
+    if (auth.error) return auth.error;
+    const supabase = createServerSupabaseClient();
 
     const body = await request.json();
     const objective = typeof body.objective === "string" ? body.objective.trim() : "";
@@ -41,7 +33,7 @@ export async function POST(request: Request) {
 
     const result = await generateMarketingCopy({
       supabase,
-      userId: user.id,
+      workspaceId: auth.context.workspace.id,
       objective,
       channel,
       tone,
