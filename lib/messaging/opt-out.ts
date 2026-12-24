@@ -11,7 +11,10 @@ export function optOutRequest(text: string, channel?: "sms"): "stop" | "start" |
   return START.test(message) ? "start" : null;
 }
 
-/** Remembers the customer's choice on the conversation. Throws so a failed save is retried. */
+/**
+ * Remembers the customer's choice on the conversation. Opting back in also wakes a
+ * paused bot, so START is never met with silence. Throws so a failed save is retried.
+ */
 export async function setThreadOptOut(
   supabase: SupabaseClient,
   workspaceId: string,
@@ -27,7 +30,14 @@ export async function setThreadOptOut(
   if (error) throw new Error("J10 could not read this conversation to save the opt-out choice.");
   const { error: saveError } = await supabase
     .from("inbox_threads")
-    .update({ metadata: { ...(thread?.metadata || {}), optedOut, optOutChangedAt: new Date().toISOString() } })
+    .update({
+      metadata: {
+        ...(thread?.metadata || {}),
+        optedOut,
+        optOutChangedAt: new Date().toISOString(),
+        ...(optedOut ? {} : { aiBotEnabled: true, humanHandoff: false }),
+      },
+    })
     .eq("id", threadId)
     .eq("workspace_id", workspaceId);
   if (saveError) throw new Error("J10 could not save the opt-out choice.");
