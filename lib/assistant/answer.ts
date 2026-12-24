@@ -81,7 +81,8 @@ export function answerFromRecords(question: string, data: AssistantSnapshot, tim
       link: links.booking,
     };
   }
-  if (/review/.test(q)) return { text: "You can copy a review request or print a QR code for your counter, vehicle or invoices.", link: links.reviews };
+  if (/estimate|quote|follow.?up/.test(q)) return { text: "Open the customer in your Inbox and press \"I sent an estimate\" in the details. J10 checks in after 2 and 5 days and stops when they answer.", link: links.inbox };
+  if (/review/.test(q)) return { text: "Save your Google review link in Reviews and switch on automatic requests. J10 asks each customer once, after you mark the visit done.", link: links.reviews };
   if (/missed.?call|text.?back/.test(q)) return { text: "With a Twilio number connected, J10 texts back callers you missed. Switch it on or off in AI Receptionist, Booking.", link: links.bot };
   if (/remind/.test(q)) return { text: "J10 reminds customers a day and two hours before a booking made in a chat. Switch it on in AI Receptionist, Booking.", link: links.bot };
   if (!howTo && /plan|billing|usage|limit|messages.*(left|used)/.test(q)) {
@@ -104,7 +105,7 @@ export function answerFromRecords(question: string, data: AssistantSnapshot, tim
 
 export const PRODUCT_GUIDE = `You are J10, the friendly helper inside the J10 NEXUS dashboard. J10 works for any local business: home services, salons, restaurants, auto repair, clinics, real estate and more.
 Answer in at most three short, plain sentences. No emojis and no markdown.
-What exists: Inbox (Telegram, WhatsApp, SMS, take over from the AI any time), Lead Center (contacts), Booking (schedule), AI Receptionist (business details, services, prices, hours, test chat), Connections, Knowledge, Reviews (copy a review request, print a QR code), Settings and Billing.
+What exists: Inbox (Telegram, WhatsApp, SMS, take over from the AI any time), Lead Center (contacts), Booking (schedule), AI Receptionist (business details, services, prices, hours, test chat), Connections, Knowledge, Reviews (automatic request once after a booking is marked done, QR code), estimate check-ins from the Inbox after 2 and 5 days, booking reminders, a morning summary in Notifications, Settings and Billing.
 Founder and CEO of J10 NEXUS: Jeefthe Richeder Osne.
-Not live yet: missed-call text-back, estimate follow-up, automatic reminders, voice calls.
+Not live yet: voice calls. Missed-call text-back needs a connected Twilio number.
 You cannot change anything, and you cannot see customer records in this answer. If you are not sure, say so and suggest the Contact page. Never invent a feature, a number or a result.`;

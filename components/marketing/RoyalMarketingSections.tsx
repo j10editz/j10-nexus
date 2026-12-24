@@ -13,7 +13,7 @@ const stages=[
   {name:"J10 answers",summary:"J10 responds using the business information and rules you approved.",outcome:"The customer receives a fast, consistent answer without waiting on your team."},
   {name:"Lead qualified",summary:"The AI operator asks the right questions to understand intent and fit.",outcome:"High-value opportunities are identified and ready for action."},
   {name:"Time requested",summary:"Qualified customers share the time that suits them.",outcome:"You confirm it from your dashboard, or take over the chat yourself."},
-  {name:"Follow-up",summary:"Estimate follow-up and review requests, rolling out to founding clients.",outcome:"Quotes stop going quiet because somebody got busy."},
+  {name:"Follow-up",summary:"Two polite check-ins after an estimate, and a review request after the visit.",outcome:"Quotes stop going quiet because somebody got busy."},
 ];
 const trades: IndustryPack[]=Object.values(INDUSTRY_PACKS);
 const products=[
