@@ -1,0 +1,13 @@
+.root{position:relative}
+.trigger,.menu>button{display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 10px;border-radius:12px;text-align:left;color:#f7f4fb;transition:background .16s}
+.trigger{background:#ffffff0a}.trigger:hover,.trigger[aria-expanded=true]{background:#ffffff14}.trigger svg{color:#8f879e}
+.root i,.trigger i{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:#2d2145;font-size:13px;font-style:normal;font-weight:650;color:#e9c573}
+.root strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600}
+.trigger .loading{width:60%;height:12px;border-radius:6px;background:#ffffff17}
+.menu{position:absolute;inset:calc(100% + 6px) 0 auto;z-index:60;max-height:60dvh;overflow-y:auto;padding:6px;border:1px solid #ffffff1f;border-radius:16px;background:#15101f;box-shadow:0 20px 60px #000c;animation:drop .16s cubic-bezier(.2,.8,.3,1)}
+.menu>button:hover{background:#ffffff12}.menu strong{font-weight:500}.menu svg{color:#e9c573}.menu p{padding:9px 10px;font-size:12.5px;line-height:1.5;color:#8f879e}
+.menu .add{font-size:14px;color:#cfc6dd}
+.root button:focus-visible{outline:2px solid #d9b85f;outline-offset:1px}
+.toast{position:fixed;bottom:24px;left:50%;z-index:90;translate:-50% 0;padding:12px 18px;border:1px solid #ffffff1f;border-radius:14px;background:#1c1529;font-size:14px;color:#fff;box-shadow:0 16px 50px #000a;animation:drop .2s}
+@keyframes drop{from{opacity:0;transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.root *,.toast{animation:none!important}}

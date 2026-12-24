@@ -265,6 +265,15 @@ async function loadActiveEndpoint(
     );
   }
 
+  if (integration.status === "disconnected") {
+    throw new IntegrationWebhookError(
+      "The business disconnected this channel.",
+      "WEBHOOK_ENDPOINT_DISABLED",
+      410,
+      true,
+    );
+  }
+
   if (integration.workspace_id !== endpoint.workspaceId) {
     throw new IntegrationWebhookError(
       "Tenant mismatch between webhook endpoint and integration.",

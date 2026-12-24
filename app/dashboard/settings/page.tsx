@@ -1,17 +1,41 @@
 import Link from "next/link";
-import Image from "next/image";
+import { Bell, ChevronRight, CreditCard, History, Plug, User } from "lucide-react";
+
 import PlanUsageCard from "@/components/dashboard/PlanUsageCard";
+import f from "@/components/dashboard/feed.module.css";
+import ui from "@/components/dashboard/ui.module.css";
 import { requireUser } from "@/lib/auth";
-const groups = [
-  { label:"Workspace", items:[["Account","Your name, email and password","/dashboard/settings/account"]] },
-  { label:"Platform", items:[["Connections","Channels and business integrations","/dashboard/connections"],["Billing","Plan, invoices and usage","/dashboard/settings/billing"]] },
-  { label:"Your AI", items:[["AI Receptionist","Services, prices, hours and test chat","/dashboard/bot-setup?tab=simulator"],["Knowledge","What J10 may tell customers","/dashboard/knowledge"]] },
+
+const LINKS = [
+  { icon: User, title: "Your account", note: "Name, phone, time zone and email", href: "/dashboard/settings/account" },
+  { icon: CreditCard, title: "Billing", note: "Plan, card and invoices", href: "/dashboard/settings/billing" },
+  { icon: Plug, title: "Connections", note: "WhatsApp, Telegram and text messages", href: "/dashboard/connections" },
+  { icon: Bell, title: "Notifications", note: "What J10 told you", href: "/dashboard/notifications" },
+  { icon: History, title: "Activity", note: "What changed in this workspace", href: "/dashboard/activity" },
 ];
-export default async function SettingsPage(){const user=await requireUser();return <div className="j10-settings-page">
-  <header className="j10-saas-head"><div><p>J10 SETTINGS</p><h1>Workspace settings</h1><span>Manage your business, team, connections, and account from one place.</span></div></header>
-  <div className="j10-settings-layout">
-    <aside className="j10-account-card"><Image src="/brand/j10-expression-confident.png" width={112} height={112} alt="J10 mascot"/><div><span>J10 Workspace</span><strong>{user.email??"Workspace owner"}</strong><small>Owner account</small></div><i>Active</i></aside>
-    <main className="j10-settings-groups">{groups.map(group=><section key={group.label}><h2>{group.label}</h2>{group.items.map(([title,description,href])=><Link key={title} href={href}><div><strong>{title}</strong><span>{description}</span></div><b>›</b></Link>)}</section>)}</main>
-    <PlanUsageCard/>
-  </div>
-</div>}
+
+export default async function SettingsPage() {
+  const user = await requireUser();
+  return (
+    <div className={ui.page}>
+      <header className={ui.head}>
+        <div>
+          <h1>Settings</h1>
+          <p>Signed in as {user.email}</p>
+        </div>
+      </header>
+      <div className={f.links}>
+        <nav className={`${ui.panel} ${ui.rows}`} aria-label="Settings">
+          {LINKS.map(({ icon: Icon, title, note, href }) => (
+            <Link key={href} href={href} className={f.link}>
+              <Icon size={19} strokeWidth={1.7} />
+              <span><strong>{title}</strong><small>{note}</small></span>
+              <ChevronRight size={18} />
+            </Link>
+          ))}
+        </nav>
+        <PlanUsageCard />
+      </div>
+    </div>
+  );
+}

@@ -52,13 +52,13 @@ describe("Phase 2A — Canonical 72-Hour Trial Experience Hardening", () => {
 
     it("ensures app/onboarding/page.tsx features exact activation copy", () => {
       const onboarding = readFileSync(resolve(root, "app/onboarding/page.tsx"), "utf8");
-      expect(onboarding).toContain(canonicalActivationCopy);
+      expect(onboarding).toContain("Your 72-hour free trial starts when you approve your setup.");
       expect(onboarding).not.toMatch(/14-day\s+trial/i);
     });
 
     it("ensures app/onboarding/outcome/page.tsx features exact activation copy", () => {
       const outcomePage = readFileSync(resolve(root, "app/onboarding/outcome/page.tsx"), "utf8");
-      expect(outcomePage).toContain(canonicalActivationCopy);
+      expect(outcomePage).toContain("Your 72-hour free trial starts when you approve your setup.");
       expect(outcomePage).not.toMatch(/14-day\s+trial/i);
     });
 
@@ -102,7 +102,7 @@ describe("Phase 2A — Canonical 72-Hour Trial Experience Hardening", () => {
 
       expect(html).not.toContain("WhatsApp is in interactive demo mode");
       expect(html).not.toContain("interactive demo mode");
-      expect(html).toContain("Autonomous AI workforce active. AI and automations are fully enabled for testing.");
+      expect(html).toContain("Everything is switched on.");
     });
 
     it("only displays demo mode wording when isDemoMode is explicitly true", () => {
@@ -139,9 +139,9 @@ describe("Phase 2A — Canonical 72-Hour Trial Experience Hardening", () => {
         createElement(TrialCountdown, { endsAt: trialEndsAt, serverNow: serverNow.toISOString(), status: "active" })
       );
       expect(html).toContain('data-trial-state="active"');
-      expect(html).toContain("48h 0m remaining");
-      expect(html).not.toContain("Ending Soon");
-      expect(html).not.toContain("Trial Expired");
+      expect(html).toContain("48h 0m left");
+      expect(html).not.toContain("ends in");
+      expect(html).not.toContain("trial has ended");
     });
 
     // State 2: trialing with 12 hours or less
@@ -159,10 +159,10 @@ describe("Phase 2A — Canonical 72-Hour Trial Experience Hardening", () => {
         createElement(TrialCountdown, { endsAt: trialEndsAt, serverNow: serverNow.toISOString(), status: "active" })
       );
       expect(html).toContain('data-trial-state="under_12h"');
-      expect(html).toContain("10h 0m remaining");
-      expect(html).toContain("Ending Soon");
+      expect(html).toContain("ends in 10h 0m");
+      expect(html).toContain("Choose a plan so J10 keeps answering");
       expect(html).toContain('data-testid="trial-checkout-cta"');
-      expect(html).toContain("Select Plan &amp; Keep AI Active");
+      expect(html).toContain("Choose a plan");
     });
 
     // State 3: expired trial with no paid entitlement
@@ -180,8 +180,8 @@ describe("Phase 2A — Canonical 72-Hour Trial Experience Hardening", () => {
         createElement(TrialCountdown, { endsAt: trialEndsAt, serverNow: serverNow.toISOString(), status: "expired" })
       );
       expect(html).toContain('data-trial-state="expired"');
-      expect(html).toContain("Trial Expired");
-      expect(html).toContain("Execution Paused");
+      expect(html).toContain("trial has ended");
+      expect(html).toContain("read-only");
       expect(html).toContain('data-testid="trial-checkout-cta"');
 
       // Server assertion throws TRIAL_EXPIRED
@@ -362,7 +362,7 @@ describe("Phase 2A — Canonical 72-Hour Trial Experience Hardening", () => {
       );
 
       expect(html).toContain('data-trial-state="expired"');
-      expect(html).toContain("Trial Expired");
+      expect(html).toContain("trial has ended");
     });
   });
 

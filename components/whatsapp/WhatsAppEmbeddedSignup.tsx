@@ -1,8 +1,9 @@
 "use client";
 
 import Script from "next/script";
-import { CheckCircle2, Loader2, MessageSquareText, AlertCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+
+import ui from "@/components/dashboard/ui.module.css";
 
 export type SignupSession = { wabaId: string; phoneNumberId: string };
 export type FacebookLoginResponse = { authResponse?: { code?: string }; status?: string };
@@ -198,14 +199,12 @@ export interface WhatsAppEmbeddedSignupProps {
   onConnected?: () => void;
   onSuccess?: () => void;
   onCancel?: () => void;
-  standalone?: boolean;
 }
 
 export function WhatsAppEmbeddedSignup({
   onConnected,
   onSuccess,
   onCancel,
-  standalone = false,
 }: WhatsAppEmbeddedSignupProps) {
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -251,7 +250,7 @@ export function WhatsAppEmbeddedSignup({
         body.account?.displayPhoneNumber || body.phone?.displayPhoneNumber;
       setMessage(
         displayPhone
-          ? `${displayPhone} is connected and ready for AI automation.`
+          ? `${displayPhone} is connected.`
           : "WhatsApp Business Account is connected."
       );
       onConnected?.();
@@ -316,7 +315,7 @@ export function WhatsAppEmbeddedSignup({
       } else if (payload.event === "CANCEL") {
         setWorking(false);
         setIsError(false);
-        setMessage("WhatsApp onboarding was cancelled by the user.");
+        setMessage("You closed the Meta window. Nothing changed.");
         onCancel?.();
       }
     };
@@ -395,65 +394,12 @@ export function WhatsAppEmbeddedSignup({
   };
 
   return (
-    <div
-      className={
-        standalone
-          ? "rounded-2xl border border-emerald-500/20 bg-[#111216] p-6"
-          : "p-1"
-      }
-    >
-      <Script
-        src="https://connect.facebook.net/en_US/sdk.js"
-        strategy="afterInteractive"
-      />
-
-      <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-400">
-            OFFICIAL META EMBEDDED SIGNUP
-          </p>
-          <h2 className="mt-1.5 text-base font-semibold text-white">
-            Connect WhatsApp Business
-          </h2>
-          <p className="mt-1 max-w-xl text-xs leading-5 text-slate-400">
-            Authenticate directly through Meta to connect your WhatsApp Business Account.
-            Your phone number remains active while J10 NEXUS powers 24/7 AI Receptionist automations.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => void connect()}
-          disabled={working}
-          className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-semibold text-black transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40 shadow-lg shadow-emerald-500/20"
-        >
-          {working ? (
-            <Loader2 size={15} className="animate-spin" />
-          ) : (
-            <MessageSquareText size={15} />
-          )}
-          {working ? "Connecting to Meta..." : "Launch WhatsApp Signup"}
-        </button>
+    <div>
+      <Script src="https://connect.facebook.net/en_US/sdk.js" strategy="afterInteractive" />
+      {message && <p role={isError ? "alert" : "status"} className={success ? ui.good : isError ? ui.error : ui.note}>{message}</p>}
+      <div className={ui.sheetFoot}>
+        <button type="button" className="j10-gold-button" onClick={() => void connect()} disabled={working}>{working ? "Waiting for Meta…" : "Continue with Meta"}</button>
       </div>
-
-      {message && (
-        <div
-          className={`mt-4 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs ${
-            success
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-              : isError
-              ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
-              : "border-amber-500/30 bg-amber-500/10 text-amber-300"
-          }`}
-        >
-          {success ? (
-            <CheckCircle2 size={15} className="shrink-0 text-emerald-400" />
-          ) : (
-            <AlertCircle size={15} className="shrink-0" />
-          )}
-          <span>{message}</span>
-        </div>
-      )}
     </div>
   );
 }

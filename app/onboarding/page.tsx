@@ -2,22 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
-import {
-  Building2,
-  Check,
-  ChevronRight,
-  Key,
-  LogOut,
-  Mail,
-  ShieldCheck,
-  Sparkles,
-  Zap,
-} from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import LegalConsent, { hasLegalConsent } from "@/components/legal/LegalConsent";
 import SupportContact from "@/components/legal/SupportContact";
 import { legalConsentRecord } from "@/lib/legal";
+import J10Buddy from "@/components/brand/J10Buddy";
+import ui from "@/components/dashboard/ui.module.css";
+import s from "./onboarding.module.css";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -25,8 +16,7 @@ export default function OnboardingPage() {
   const [userEmail, setUserEmail] = useState("");
   const [loading, setLoading] = useState(true);
 
-  // Tab state: "create" | "invite" | "contact"
-  const [activeTab, setActiveTab] = useState<"create" | "invite" | "contact">("create");
+  const [activeTab, setActiveTab] = useState<"create" | "invite">("create");
 
   // Create Workspace Form
   const [workspaceName, setWorkspaceName] = useState("");
@@ -108,14 +98,15 @@ export default function OnboardingPage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to provision workspace.");
+        throw new Error(data.error || "Your business could not be created. Try again.");
       }
 
       // A workspace alone never starts a trial. The owner must complete and
       // approve outcome onboarding before the database activates one.
+      window.sessionStorage.setItem("j10_business_name", brandName.trim() || workspaceName.trim());
       router.push("/onboarding/outcome");
     } catch (err: any) {
-      setCreateError(err.message || "An unexpected error occurred during workspace creation.");
+      setCreateError(err.message || "Your business could not be created. Try again.");
     } finally {
       setCreating(false);
     }
@@ -145,12 +136,12 @@ export default function OnboardingPage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to accept workspace invitation.");
+        throw new Error(data.error || "This invitation did not work. Ask for a new link.");
       }
 
       router.push("/dashboard");
     } catch (err: any) {
-      setInviteError(err.message || "Invalid or expired invitation token.");
+      setInviteError(err.message || "This invitation did not work. Ask for a new link.");
     } finally {
       setAccepting(false);
     }
@@ -161,240 +152,43 @@ export default function OnboardingPage() {
     router.push("/login");
   }
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#07090f] text-slate-400">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#ad71ff] border-t-transparent" />
-          <p className="text-xs uppercase tracking-widest font-mono text-slate-500">
-            Verifying Identity &amp; Memberships...
-          </p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <main className={s.page} aria-busy="true"><J10Buddy mood="think" size={96} /></main>;
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center bg-[#03030a] px-4 py-12 text-slate-200 overflow-hidden font-sans">
+    <main className={s.page}>
+      <div className={s.card}>
+        <J10Buddy mood="wave" size={104} />
+        <h1>{activeTab === "create" ? "What is your business called?" : "Join your team"}</h1>
+        <p>{activeTab === "create" ? "You can change this later." : "Paste the link the owner sent you."}</p>
 
-      {/* Ambient background lighting */}
-      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden select-none">
-        <div className="absolute top-[10%] left-1/2 -translate-x-1/2 h-[400px] w-[800px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(105,42,221,0.2),transparent_70%)] blur-3xl" />
-        <div className="absolute bottom-[10%] right-[10%] h-[300px] w-[500px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(239,199,107,0.08),transparent_70%)] blur-3xl" />
+        <form onSubmit={activeTab === "create" ? handleCreateWorkspace : handleAcceptInvitation}>
+          {activeTab === "create" ? (
+            <>
+              <label className={ui.field}>Business name<input required autoFocus autoComplete="organization" value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} placeholder="Glow Studio" /></label>
+              <label className={ui.field}>Name customers see <small>if it is different</small><input value={brandName} onChange={(event) => setBrandName(event.target.value)} /></label>
+            </>
+          ) : (
+            <label className={ui.field}>Invitation link<input required autoFocus autoComplete="off" value={inviteToken} onChange={(event) => setInviteToken(event.target.value)} /><small>It only works with the email it was sent to: {userEmail}</small></label>
+          )}
+
+          {needsConsent && <LegalConsent value={consent} onChange={setConsent} disabled={creating || accepting} />}
+          {activeTab === "create" && trialIntent && <p className={ui.good}>Your 72-hour free trial starts when you approve your setup.</p>}
+          {(activeTab === "create" ? createError : inviteError) && <p className={ui.error} role="alert">{activeTab === "create" ? createError : inviteError}</p>}
+
+          <button type="submit" className="j10-gold-button" disabled={creating || accepting || blocked || !(activeTab === "create" ? workspaceName : inviteToken).trim()}>
+            {creating || accepting ? "One moment…" : activeTab === "create" ? "Continue" : "Join"}
+          </button>
+        </form>
+
+        <button type="button" className={s.other} onClick={() => setActiveTab(activeTab === "create" ? "invite" : "create")}>
+          {activeTab === "create" ? "I was invited to a business" : "I want to add my own business"}
+        </button>
       </div>
-
-      <div className="relative z-10 w-full max-w-xl rounded-[24px] border border-[#8a65c6]/30 bg-[#0e0b1a]/95 p-6 sm:p-8 shadow-[0_25px_60px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
-
-        {/* Top Header */}
-        <div className="flex items-center justify-between border-b border-white/[0.08] pb-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#a676ff]/60 bg-[linear-gradient(115deg,#4111bb,#7d41f6)] p-2 shadow-[0_0_18px_rgba(100,49,187,0.35)]">
-              <Image
-                src="/brand/j10-logo.png"
-                alt="J10 Monogram"
-                width={24}
-                height={24}
-                className="h-full w-full object-contain"
-                priority
-              />
-            </div>
-            <div>
-              <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                J10 NEXUS Workspace Setup
-              </h1>
-              <p className="text-xs text-slate-400">
-                Authenticated as <span className="text-[#efc76b] font-mono">{userEmail}</span>
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition px-2.5 py-1.5 rounded-lg border border-white/[0.08] hover:bg-white/[0.04]"
-          >
-            <LogOut size={13} />
-            <span>Sign Out</span>
-          </button>
-        </div>
-
-        {/* Status Notice */}
-        <div className="mt-5 rounded-xl border border-[#efc76b]/25 bg-[#efc76b]/[0.06] p-3.5 text-xs text-[#ded8e7] leading-relaxed">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[#efc76b] animate-pulse shrink-0" />
-            <p className="font-semibold text-white">No Active Workspace Found</p>
-          </div>
-          <p className="mt-1 text-slate-300 text-[11.5px]">
-            Your user account is ready. Create a new client workspace below to start operating J10, or join an existing organization with an invitation token.
-          </p>
-        </div>
-
-        {/* Option Tabs */}
-        <div className="mt-5 grid grid-cols-3 gap-2 border-b border-white/[0.08] pb-4">
-          <button
-            type="button"
-            onClick={() => setActiveTab("create")}
-            className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition ${
-              activeTab === "create"
-                ? "border border-[#aa7aff] bg-[#5922e8] text-white shadow-[0_0_16px_rgba(114,62,229,0.4)]"
-                : "border border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-white"
-            }`}
-          >
-            <Building2 size={14} />
-            <span>New Workspace</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("invite")}
-            className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition ${
-              activeTab === "invite"
-                ? "border border-[#aa7aff] bg-[#5922e8] text-white shadow-[0_0_16px_rgba(114,62,229,0.4)]"
-                : "border border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-white"
-            }`}
-          >
-            <Key size={14} />
-            <span>Join via Token</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("contact")}
-            className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition ${
-              activeTab === "contact"
-                ? "border border-[#aa7aff] bg-[#5922e8] text-white shadow-[0_0_16px_rgba(114,62,229,0.4)]"
-                : "border border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-white"
-            }`}
-          >
-            <Mail size={14} />
-            <span>Administrator</span>
-          </button>
-        </div>
-
-        {needsConsent && activeTab !== "contact" && (
-          <div className="mt-5">
-            <LegalConsent value={consent} onChange={setConsent} disabled={creating || accepting} />
-          </div>
-        )}
-
-        {/* Tab 1: Create Client Workspace */}
-        {activeTab === "create" && (
-          <form onSubmit={handleCreateWorkspace} className="mt-5 space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-300">
-                Workspace Name <span className="text-[#efc76b]">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={workspaceName}
-                onChange={(e) => setWorkspaceName(e.target.value)}
-                placeholder="e.g. Apex Home Services"
-                className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#07090f] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:border-[#ad71ff] focus:outline-none transition"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-300">
-                Brand Display Name (Optional)
-              </label>
-              <input
-                type="text"
-                value={brandName}
-                onChange={(e) => setBrandName(e.target.value)}
-                placeholder="e.g. Apex Services"
-                className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#07090f] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:border-[#ad71ff] focus:outline-none transition"
-              />
-            </div>
-
-            {trialIntent && (
-              <div className="flex items-center gap-2 rounded-lg bg-emerald-400/[0.08] border border-emerald-400/20 px-3 py-2 text-[11px] text-emerald-300">
-                <ShieldCheck size={14} className="shrink-0" />
-                <span>Your 72-hour free trial starts after you complete and approve Outcome Onboarding.</span>
-              </div>
-            )}
-
-            {createError && (
-              <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
-                {createError}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={creating || blocked || !workspaceName.trim()}
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] py-3 text-xs font-bold text-white shadow-[0_0_24px_rgba(100,49,187,0.35)] hover:brightness-110 disabled:opacity-50 transition"
-            >
-              {creating ? "Provisioning Workspace..." : "Provision Client Workspace"}
-              <ChevronRight size={14} />
-            </button>
-          </form>
-        )}
-
-        {/* Tab 2: Accept Invitation */}
-        {activeTab === "invite" && (
-          <form onSubmit={handleAcceptInvitation} className="mt-5 space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-300">
-                Invitation Token or Link <span className="text-[#efc76b]">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={inviteToken}
-                onChange={(e) => setInviteToken(e.target.value)}
-                placeholder="Paste token or invitation link..."
-                className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#07090f] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:border-[#ad71ff] focus:outline-none font-mono transition"
-              />
-            </div>
-
-            <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-[11px] text-slate-400 leading-relaxed">
-              Invitation acceptance requires that your authenticated email address matches the recipient address designated by the workspace owner.
-            </div>
-
-            {inviteError && (
-              <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
-                {inviteError}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={accepting || blocked || !inviteToken.trim()}
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] py-3 text-xs font-bold text-white shadow-[0_0_24px_rgba(100,49,187,0.35)] hover:brightness-110 disabled:opacity-50 transition"
-            >
-              {accepting ? "Verifying & Joining..." : "Accept Workspace Invitation"}
-              <ChevronRight size={14} />
-            </button>
-          </form>
-        )}
-
-        {/* Tab 3: Contact Administrator */}
-        {activeTab === "contact" && (
-          <div className="mt-5 space-y-4 text-xs text-slate-400">
-            <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 space-y-3">
-              <p className="font-semibold text-white">Need an invite from your organization?</p>
-              <p className="leading-relaxed">
-                If your company already operates on J10 NEXUS, request an invitation link from your workspace Owner or Admin. Once sent, you can paste the token here or click the invitation link.
-              </p>
-              <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-slate-400">
-                <span>Platform Support</span>
-                <SupportContact subject="Workspace access request" />
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.03] py-2.5 text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/[0.08] transition"
-            >
-              <LogOut size={14} />
-              <span>Sign Out to Switch Accounts</span>
-            </button>
-          </div>
-        )}
-
-      </div>
-    </div>
+      <footer className={s.foot}>
+        <span>Signed in as {userEmail}</span>
+        <button type="button" onClick={handleSignOut}>Sign out</button>
+        <span>Need help? <SupportContact subject="Workspace access request" /></span>
+      </footer>
+    </main>
   );
 }

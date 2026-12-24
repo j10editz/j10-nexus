@@ -438,11 +438,17 @@ export async function POST(request: Request) {
     // 8. Resolve Integration Identity server-side (never trust client/webhook JSON)
     const { data: integ } = await supabase
       .from("integrations")
-      .select("id")
+      .select("id, status")
       .eq("workspace_id", resolvedWorkspaceId)
       .eq("provider", "telegram")
       .limit(1)
       .maybeSingle();
+
+    // The business disconnected Telegram: its older chats must stop too.
+    if (!isBusinessMessage && integ?.status === "disconnected") {
+      if (chatId && !isGroup) await replyFromSharedBot(chatId, "This business is no longer on Telegram. Please contact them another way.");
+      return NextResponse.json({ ok: true });
+    }
 
     const integrationId = integ?.id || null;
     // Must match SHARED_BOT_THREADS, or the next message in this chat is not recognised.

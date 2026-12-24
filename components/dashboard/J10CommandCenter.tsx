@@ -1,45 +1,50 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Check, ChevronRight } from "lucide-react";
 
 import J10Buddy from "@/components/brand/J10Buddy";
-import { OPEN_ASSISTANT } from "@/components/dashboard/J10Companion";
+import CountUp from "@/components/dashboard/CountUp";
 import J10ThinkingState from "@/components/dashboard/J10ThinkingState";
-import type { RevenueCommandDashboardData } from "@/types/revenue-dashboard";
+import type { AppointmentItem, RevenueCommandDashboardData } from "@/types/revenue-dashboard";
+import ui from "./ui.module.css";
+import s from "./command-center.module.css";
 
 type SetupStep = { id: string; label: string; done: boolean; href: string };
 
-type Props = {
-  userName: string;
-  initialWorkspaceName?: string;
-};
+const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
-const money = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
+/** Shown in the owner's own time zone, not the server's. */
+function appointmentTime(appointment: AppointmentItem) {
+  const date = new Date(appointment.dateISO);
+  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const today = date.toDateString() === new Date().toDateString();
+  return { day: today ? "Today" : date.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }), time };
+}
 
-export default function J10CommandCenter({ userName, initialWorkspaceName }: Props) {
+function greeting() {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+}
+
+export default function J10CommandCenter({ userName }: { userName: string; initialWorkspaceName?: string }) {
   const [data, setData] = useState<RevenueCommandDashboardData | null>(null);
-  const [error, setError] = useState("");
+  const [failed, setFailed] = useState(false);
   const [steps, setSteps] = useState<SetupStep[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/dashboard/revenue-command", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error("Live workspace is unavailable");
         const payload = await response.json();
-        if (!payload.success || !payload.data) throw new Error("Live workspace is unavailable");
+        if (!response.ok || !payload.success || !payload.data) throw new Error("unavailable");
         setData(payload.data);
       })
       .catch((reason) => {
-        if (reason?.name !== "AbortError") setError(reason?.message || "Live workspace is unavailable");
+        if (reason?.name !== "AbortError") setFailed(true);
       });
-    // Setup progress is extra: the command center works without it.
+    // Setup progress is extra: the page works without it.
     fetch("/api/assistant", { cache: "no-store", signal: controller.signal })
       .then(async (response) => response.ok && setSteps((await response.json()).steps ?? []))
       .catch(() => {});
@@ -48,137 +53,102 @@ export default function J10CommandCenter({ userName, initialWorkspaceName }: Pro
 
   if (!data) {
     return (
-      <div className="j10-command-page">
-        {error ? <div className="j10-command-notice">{error}.</div> : <J10ThinkingState label="J10 is reading your workspace" />}
+      <div className={ui.page}>
+        {failed ? <p className={ui.error}>Your numbers did not load. Refresh the page to try again.</p> : <J10ThinkingState label="Getting your day ready" />}
       </div>
     );
   }
 
-  const firstName = userName.trim().split(" ")[0] || "there";
-  const appointments = [...data.appointments.today, ...data.appointments.upcoming].slice(0, 3);
-  const actions = data.recommendedActions.slice(0, 4);
+  const firstName = userName.trim().split(" ")[0];
+  const unfinished = steps.filter((step) => !step.done);
+  const appointments = [...data.appointments.today, ...data.appointments.upcoming].slice(0, 4);
+  // Setup steps already sit at the top of the page.
+  const actions = data.recommendedActions.filter((action) => !unfinished.length || action.category !== "setup").slice(0, 4);
   const deals = data.revenueAttribution.recentWonDeals.slice(0, 3);
-
-  const metrics = [
-    { label: "New leads", value: data.snapshot.newLeads.value, note: "this month", href: "/dashboard/crm" },
-    { label: "Unanswered", value: data.recentActivity.filter((item) => item.isUnread).length, note: "need attention", href: "/dashboard/inbox" },
-    { label: "Booked", value: data.snapshot.appointmentsBooked.value, note: "appointments", href: "/dashboard/booking" },
-    { label: "Revenue", value: data.snapshot.revenueWon.value, note: "won deals", href: "/dashboard/crm?status=Won" },
-  ];
+  const unread = data.recentActivity.filter((item) => item.isUnread).length;
+  const revenue = Number(String(data.snapshot.revenueWon.value).replace(/[^\d.]/g, "")) || 0;
 
   return (
-    <div className="j10-command-page">
-      <section className="j10-command-heading">
+    <div className={ui.page}>
+      <header className={s.head}>
         <div>
-          <p className="j10-command-eyebrow">Command Center</p>
-          <h1>Good {new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}, {firstName}.</h1>
-          <p>Here is what needs your attention today.</p>
+          <h1>{greeting()}{firstName ? `, ${firstName}` : ""}</h1>
+          <p>{actions.length ? "Here is what needs you today." : "Nothing needs you right now."}</p>
         </div>
-        <div className="j10-command-controls">
-          <J10Buddy mood={steps.some((step) => !step.done) ? "ask" : "wave"} size={96} />
-        </div>
-      </section>
+        <J10Buddy mood={unfinished.length ? "ask" : "wave"} size={84} />
+      </header>
 
-      {steps.some((step) => !step.done) && (
-        <section className="j10-setup" aria-label="Setup progress">
+      {unfinished.length > 0 && (
+        <section className={s.setup} aria-label="Setup">
           <div>
-            <strong>{steps.filter((step) => step.done).length} of {steps.length} ready</strong>
-            <span>Finish these and J10 can answer customers.</span>
+            <strong>{unfinished.length === 1 ? "One step left" : `${unfinished.length} steps left`}</strong>
+            <span>Then J10 can answer your customers.</span>
+            <i aria-hidden="true"><b style={{ width: `${((steps.length - unfinished.length) / steps.length) * 100}%` }} /></i>
           </div>
           <ol>
             {steps.map((step) => (
               <li key={step.id} data-done={step.done || undefined}>
-                <Link href={step.href}><i aria-hidden="true">{step.done ? "✓" : ""}</i>{step.label}{step.done && <span className="sr-only"> (done)</span>}</Link>
+                <Link href={step.href}>
+                  <em aria-hidden="true">{step.done && <Check size={13} strokeWidth={3} />}</em>
+                  {step.label}{step.done && <span className="sr-only"> (done)</span>}
+                </Link>
               </li>
             ))}
           </ol>
         </section>
       )}
 
-      <section className="j10-metric-grid" aria-label="Business snapshot">
-        {metrics.map((metric, index) => (
-          <Link href={metric.href} className="j10-metric-card" key={metric.label}>
-            <div className="j10-metric-marker">{String(index + 1).padStart(2, "0")}</div>
-            <div className="j10-metric-copy">
-              <span>{metric.label}</span>
-              <strong>{String(metric.value)}</strong>
-              <small>{metric.note}</small>
-            </div>
-          </Link>
-        ))}
+      <section className={ui.stats} aria-label="Your business">
+        <Link href="/dashboard/inbox"><span>Unread</span><strong><CountUp value={unread} /></strong><small>conversations</small></Link>
+        <Link href="/dashboard/crm"><span>New customers</span><strong><CountUp value={Number(data.snapshot.newLeads.value) || 0} /></strong><small>this month</small></Link>
+        <Link href="/dashboard/booking"><span>Booked</span><strong><CountUp value={Number(data.snapshot.appointmentsBooked.value) || 0} /></strong><small>coming up</small></Link>
+        <Link href="/dashboard/crm?status=Won"><span>Paid</span><strong><CountUp value={revenue} format={(value) => money.format(value)} /></strong><small>confirmed payments</small></Link>
       </section>
 
-      <section className="j10-flow-card" aria-label="Lead journey">
-        <div className="j10-card-title">
-          <div><span>Lead journey</span><small>From first contact to won job</small></div>
-          <Link href="/dashboard/crm">Open Lead Center</Link>
-        </div>
-        <div className="j10-flow-row">
-          {data.funnel.stages.filter((_, index) => [0, 2, 3, 5].includes(index)).map((stage, index) => (
-            <div className="j10-flow-step" key={stage.id}>
-              <b>{index + 1}</b>
-              <div><strong>{stage.count}</strong><span>{stage.label}</span></div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="j10-command-columns">
-        <article className="j10-command-card j10-attention-card">
-          <div className="j10-card-title">
-            <div><span>Needs your attention</span><small>{actions.length} items</small></div>
-            <Link href="/dashboard/activity">View all</Link>
-          </div>
-          <div className="j10-list">
+      <div className={s.columns}>
+        <section className={ui.panel}>
+          <div className={ui.panelHead}><h2>Needs you</h2></div>
+          <div className={ui.rows}>
             {actions.map((action) => (
-              <Link href={action.actionHref} key={action.id} className="j10-list-row">
-                <i className={action.priority} />
+              <Link href={action.actionHref} key={action.id} className={s.row}>
                 <div><strong>{action.title}</strong><span>{action.reason}</span></div>
-                <em>{action.priority}</em>
+                <ChevronRight size={17} aria-hidden="true" />
               </Link>
             ))}
+            {!actions.length && <p className={s.none}>You are all caught up.</p>}
           </div>
-        </article>
+        </section>
 
-        <div className="j10-side-stack">
-          <article className="j10-command-card">
-            <div className="j10-card-title">
-              <div><span>Today</span><small>Upcoming work</small></div>
-              <Link href="/dashboard/booking">Calendar</Link>
-            </div>
-            <div className="j10-list compact">
-              {appointments.map((appointment) => (
-                <div className="j10-list-row" key={appointment.id}>
-                  <time>{appointment.timeFormatted}</time>
+        <section className={ui.panel}>
+          <div className={ui.panelHead}><h2>Coming up</h2><Link href="/dashboard/booking">Calendar</Link></div>
+          <div className={ui.rows}>
+            {appointments.map((appointment) => {
+              const { day, time } = appointmentTime(appointment);
+              return (
+                <Link href="/dashboard/booking" key={appointment.id} className={s.row}>
                   <div><strong>{appointment.clientName}</strong><span>{appointment.serviceRequested}</span></div>
-                </div>
-              ))}
-            </div>
-          </article>
+                  <time dateTime={appointment.dateISO}><b>{time}</b>{day}</time>
+                </Link>
+              );
+            })}
+            {!appointments.length && <p className={s.none}>No bookings yet.</p>}
+          </div>
+        </section>
 
-          <article className="j10-command-card">
-            <div className="j10-card-title">
-              <div><span>Money moving</span><small>{data.revenueAttribution.openPipelineValue ? `${money.format(data.revenueAttribution.openPipelineValue)} pipeline` : "Recently won"}</small></div>
-              <Link href="/dashboard/crm?status=Won">Won jobs</Link>
-            </div>
-            <div className="j10-list compact">
+        {deals.length > 0 && (
+          <section className={ui.panel}>
+            <div className={ui.panelHead}><h2>Recent payments</h2></div>
+            <div className={ui.rows}>
               {deals.map((deal) => (
-                <div className="j10-list-row" key={deal.id}>
+                <div key={deal.id} className={s.row}>
                   <div><strong>{deal.clientName}</strong><span>{deal.serviceName}</span></div>
-                  <b>{money.format(deal.amount)}</b>
+                  <time><b>{money.format(deal.amount)}</b>{deal.wonDate}</time>
                 </div>
               ))}
             </div>
-          </article>
-        </div>
-      </section>
-
-      <button className="j10-command-bar" onClick={() => window.dispatchEvent(new Event(OPEN_ASSISTANT))}>
-        <span className="j10-command-bar-logo"><Image src="/brand/j10-logo.png" alt="" width={25} height={25} /></span>
-        <span><b>Ask J10</b><small>Ask about messages, bookings, leads or setup</small></span>
-        <i aria-hidden="true">→</i>
-      </button>
-      <p className="j10-workspace-label">{data.workspaceName || initialWorkspaceName}</p>
+          </section>
+        )}
+      </div>
     </div>
   );
 }

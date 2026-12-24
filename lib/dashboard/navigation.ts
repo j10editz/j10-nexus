@@ -3,26 +3,16 @@ export type DashboardNavigationStatus =
   | "building";
 
 export type DashboardIconName =
-  | "activity"
-  | "analytics"
-  | "automation"
-  | "bot"
-  | "brain"
-  | "briefcase"
-  | "commerce"
-  | "dashboard"
-  | "finance"
-  | "globe"
+  | "book"
+  | "calendar"
+  | "home"
   | "marketing"
+  | "mascot"
   | "message"
-  | "monogram"
-  | "palette"
   | "plug"
+  | "review"
   | "settings"
-  | "sparkles"
-  | "store"
-  | "users"
-  | "workflow";
+  | "users";
 
 export type DashboardNavigationItem = {
   id: string;
@@ -31,7 +21,6 @@ export type DashboardNavigationItem = {
   icon: DashboardIconName;
   status: DashboardNavigationStatus;
   href?: string;
-  featured?: boolean;
 };
 
 export type DashboardNavigationSection = {
@@ -42,58 +31,27 @@ export type DashboardNavigationSection = {
 /** Modules cut from the launch keep their pages and code. They are only left out of this list. */
 export const dashboardNavigationSections: DashboardNavigationSection[] = [
   {
-    title: "PRIMARY PRODUCTS",
+    title: "Every day",
     items: [
-      {
-        id: "overview",
-        label: "Command Center",
-        description: "Revenue command center & operations overview.",
-        icon: "monogram",
-        status: "ready",
-        href: "/dashboard",
-        featured: true,
-      },
-      {
-        id: "inbox",
-        label: "J10 Inbox",
-        description: "Customer conversations requiring attention.",
-        icon: "message",
-        status: "ready",
-        href: "/dashboard/inbox",
-      },
-      {
-        id: "crm",
-        label: "Lead Center",
-        description: "Customer context, pipeline, and follow-up.",
-        icon: "users",
-        status: "ready",
-        href: "/dashboard/crm",
-      },
-      {
-        id: "booking",
-        label: "J10 Booking",
-        description: "Your schedule: add, finish, and cancel jobs.",
-        icon: "activity",
-        status: "ready",
-        href: "/dashboard/booking",
-      },
-      {
-        id: "ai-receptionist",
-        label: "AI Receptionist",
-        description: "Message replies, qualification, and handoff.",
-        icon: "bot",
-        status: "ready",
-        href: "/dashboard/bot-setup?tab=simulator",
-      },
+      { id: "overview", label: "Command Center", description: "What needs you today.", icon: "home", status: "ready", href: "/dashboard" },
+      { id: "inbox", label: "Inbox", description: "Every customer conversation.", icon: "message", status: "ready", href: "/dashboard/inbox" },
+      { id: "crm", label: "Lead Center", description: "Your customers and where each one stands.", icon: "users", status: "ready", href: "/dashboard/crm" },
+      { id: "booking", label: "Booking", description: "Your schedule: add, finish, and cancel bookings.", icon: "calendar", status: "ready", href: "/dashboard/booking" },
     ],
   },
   {
-    title: "SUPPORTING",
+    title: "Grow",
     items: [
-      { id: "connections", label: "Connections", description: "Connect messaging, email, calendars, and payments.", icon: "plug", status: "ready", href: "/dashboard/connections" },
-      { id: "knowledge", label: "Knowledge", description: "Services, prices, policies, and business answers.", icon: "brain", status: "ready", href: "/dashboard/knowledge" },
-      { id: "campaigns", label: "Campaigns", description: "Reactivation, offers, broadcasts, and follow-up.", icon: "marketing", status: "ready", href: "/dashboard/marketing" },
-      { id: "reviews", label: "Reviews", description: "Ask customers for a Google review.", icon: "sparkles", status: "ready", href: "/dashboard/reviews" },
+      { id: "campaigns", label: "Campaigns", description: "Send an offer or news to many customers.", icon: "marketing", status: "ready", href: "/dashboard/marketing" },
+      { id: "reviews", label: "Reviews", description: "Ask customers for a Google review.", icon: "review", status: "ready", href: "/dashboard/reviews" },
+    ],
+  },
+  {
+    title: "Set up",
+    items: [
+      { id: "ai-receptionist", label: "AI Receptionist", description: "How J10 answers your customers.", icon: "mascot", status: "ready", href: "/dashboard/bot-setup?tab=simulator" },
+      { id: "knowledge", label: "Knowledge", description: "The facts J10 may use: services, prices, policies.", icon: "book", status: "ready", href: "/dashboard/knowledge" },
+      { id: "connections", label: "Connections", description: "Connect your messages, email, calendar, and payments.", icon: "plug", status: "ready", href: "/dashboard/connections" },
     ],
   },
 ];
@@ -101,7 +59,7 @@ export const dashboardNavigationSections: DashboardNavigationSection[] = [
 export const dashboardSettingsItem: DashboardNavigationItem = {
   id: "settings",
   label: "Settings",
-  description: "Manage the J10 workspace, integrations, and runtime tools.",
+  description: "Your account, plan, and team.",
   icon: "settings",
   status: "ready",
   href: "/dashboard/settings",

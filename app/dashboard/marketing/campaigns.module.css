@@ -1,0 +1,13 @@
+.list{margin-top:26px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 210px 120px 18px;align-items:center;gap:20px;width:100%;padding:16px 20px;text-align:left}.row:hover{background:#ffffff08}.row:first-child{border-radius:18px 18px 0 0}.row:last-child{border-radius:0 0 18px 18px}.row:only-child{border-radius:18px}.row>svg{color:#7f778d;transition:transform .2s}.row:hover>svg{transform:translateX(3px);color:#e9c573}
+.text{min-width:0}.text :is(strong,span){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.text strong{font-size:15px;font-weight:600}.text span{margin-top:2px;font-size:13.5px;color:#a9a1b8}
+.meta{font-size:13.5px;color:#a9a1b8}.state small{display:block;margin:1px 0 0 13px;font-size:12.5px;color:#7f778d}
+.message{margin-top:16px}
+.tools{display:flex;gap:4px;margin:8px 0 0 -8px}.tools button{display:flex;align-items:center;gap:7px;height:38px;padding:0 10px;border-radius:10px;font-size:13.5px;font-weight:550;color:#cfc6dd}.tools button:hover,.tools button[aria-expanded=true]{background:#ffffff12;color:#fff}
+.helper{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;margin-top:8px;padding:14px;border-radius:16px;background:#ffffff0a}.helper>button[type=submit]{min-height:47px}
+.option{grid-column:1/-1;padding:13px 15px;border-radius:12px;background:#ffffff0f;font-size:14px;line-height:1.55;text-align:left;white-space:pre-line}.option:hover{background:#ffffff1c}.option b{display:block;margin-top:7px;font-size:13px;font-weight:600;color:#e9c573}
+.preview{margin-top:14px;padding:12px 15px;border-radius:16px 16px 16px 4px;background:#2a1d4a;font-size:14.5px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}.preview span{display:block;margin-bottom:3px;font-size:12.5px;color:#a9a1b8}
+.rules{margin-top:14px;font-size:13px;line-height:1.5;color:#8f879e}
+.remove{margin-right:auto;padding:10px 0}
+@media(max-width:899px){.row{grid-template-columns:minmax(0,1fr) auto;gap:14px;padding:15px 16px}.meta,.row>svg{display:none}}
+@media(max-width:640px){.remove{flex:none!important;padding-right:8px}}

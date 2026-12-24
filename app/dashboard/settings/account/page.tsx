@@ -1,402 +1,137 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  CheckCircle2,
-  Mail,
-  Shield,
-  User,
-  AlertCircle,
-  Clock,
-  Briefcase,
-  Phone,
-  Globe,
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+
+import ui from "@/components/dashboard/ui.module.css";
+import s from "./account.module.css";
+
+const PLATFORM_ROLES: Record<string, string> = { platform_founder: "Founder of J10 NEXUS", platform_admin: "J10 NEXUS administrator" };
+
+const reason = (error: unknown) => (error instanceof Error && error.message ? error.message : "That did not save. Try again.");
 
 export default function AccountSettingsPage() {
-  const [loading, setLoading] = useState(true);
-  const [savingProfile, setSavingProfile] = useState(false);
-  const [profileNotice, setProfileNotice] = useState("");
-  const [profileError, setProfileError] = useState("");
-
-  const [displayName, setDisplayName] = useState("");
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const [profile, setProfile] = useState({ display_name: "", job_title: "", phone: "", timezone: "UTC" });
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [jobTitle, setJobTitle] = useState("");
-  const [phone, setPhone] = useState("");
-  const [timezone, setTimezone] = useState("UTC");
-  const [currentEmail, setCurrentEmail] = useState("");
+  const [email, setEmail] = useState("");
   const [platformRole, setPlatformRole] = useState<string | null>(null);
   const [workspaceRole, setWorkspaceRole] = useState<string | null>(null);
   const [workspaceName, setWorkspaceName] = useState<string | null>(null);
-
-  // Email update state
   const [newEmail, setNewEmail] = useState("");
-  const [updatingEmail, setUpdatingEmail] = useState(false);
-  const [emailNotice, setEmailNotice] = useState("");
-  const [emailError, setEmailError] = useState("");
+  const [saving, setSaving] = useState<"profile" | "email" | null>(null);
+  const [message, setMessage] = useState<{ form: "profile" | "email"; ok: boolean; text: string } | null>(null);
 
-  useEffect(() => {
-    async function loadAccountData() {
-      try {
-        const res = await fetch("/api/account/profile", { cache: "no-store" });
-        if (!res.ok) throw new Error("Failed to load profile");
-        const data = await res.json();
-        if (data.success) {
-          setDisplayName(data.profile?.display_name || "");
-          setAvatarUrl(data.profile?.avatar_url || null);
-          setJobTitle(data.profile?.job_title || "");
-          setPhone(data.profile?.phone || "");
-          setTimezone(data.profile?.timezone || "UTC");
-          setCurrentEmail(data.user?.email || "");
-          setPlatformRole(data.platformRole);
-          setWorkspaceRole(data.activeWorkspaceRole);
-          setWorkspaceName(data.activeWorkspaceName);
-        }
-      } catch (err: any) {
-        setProfileError(err.message || "Failed to load account data");
-      } finally {
-        setLoading(false);
-      }
+  const load = useCallback(async () => {
+    try {
+      const response = await fetch("/api/account/profile", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error();
+      setProfile({
+        display_name: data.profile?.display_name || "",
+        job_title: data.profile?.job_title || "",
+        phone: data.profile?.phone || "",
+        timezone: data.profile?.timezone || "UTC",
+      });
+      setAvatarUrl(data.profile?.avatar_url || null);
+      setEmail(data.user?.email || "");
+      setPlatformRole(data.platformRole);
+      setWorkspaceRole(data.activeWorkspaceRole);
+      setWorkspaceName(data.activeWorkspaceName);
+      setState("ready");
+    } catch {
+      setState("failed");
     }
-
-    void loadAccountData();
   }, []);
 
-  async function handleSaveProfile(e: React.FormEvent) {
-    e.preventDefault();
-    setSavingProfile(true);
-    setProfileNotice("");
-    setProfileError("");
+  useEffect(() => {
+    void load();
+  }, [load]);
 
+  const zones = useMemo(() => {
+    const known = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+    return [...new Set(["UTC", profile.timezone, ...known])];
+  }, [profile.timezone]);
+
+  async function send(form: "profile" | "email", url: string, method: string, body: unknown, done: string) {
+    setSaving(form);
+    setMessage(null);
     try {
-      const res = await fetch("/api/account/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          display_name: displayName,
-          job_title: jobTitle,
-          phone,
-          timezone,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to save profile");
-      }
-
-      setProfileNotice("Profile updated successfully.");
-      setTimeout(() => setProfileNotice(""), 4000);
-    } catch (err: any) {
-      setProfileError(err.message || "An error occurred while saving profile.");
+      const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error);
+      setMessage({ form, ok: true, text: done });
+      return true;
+    } catch (error) {
+      setMessage({ form, ok: false, text: reason(error) });
+      return false;
     } finally {
-      setSavingProfile(false);
+      setSaving(null);
     }
   }
 
-  async function handleRequestEmailChange(e: React.FormEvent) {
-    e.preventDefault();
-    setUpdatingEmail(true);
-    setEmailNotice("");
-    setEmailError("");
-
-    try {
-      const res = await fetch("/api/account/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: newEmail }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to initiate email change");
-      }
-
-      setEmailNotice(
-        data.message ||
-          "Confirmation link sent. Please verify the link sent to your new email address to complete the change."
-      );
-      setNewEmail("");
-    } catch (err: any) {
-      setEmailError(err.message || "Failed to initiate email change.");
-    } finally {
-      setUpdatingEmail(false);
-    }
+  function saveProfile(event: FormEvent) {
+    event.preventDefault();
+    void send("profile", "/api/account/profile", "PATCH", profile, "Saved.");
   }
 
-  if (loading) {
-    return (
-      <div className="flex h-96 items-center justify-center text-white/50 text-sm">
-        Loading account details...
-      </div>
-    );
+  async function changeEmail(event: FormEvent) {
+    event.preventDefault();
+    if (await send("email", "/api/account/email", "POST", { email: newEmail }, `We sent an email to ${email} and to ${newEmail}. Confirm in both to finish the change.`)) setNewEmail("");
   }
+
+  const field = (key: keyof typeof profile) => ({ value: profile[key], onChange: (event: { target: { value: string } }) => setProfile((current) => ({ ...current, [key]: event.target.value })) });
+  const note = (form: "profile" | "email") => message?.form === form && <p className={message.ok ? ui.good : ui.error} role={message.ok ? "status" : "alert"}>{message.text}</p>;
+  const role = workspaceRole ? workspaceRole.charAt(0).toUpperCase() + workspaceRole.slice(1) : "No Role";
 
   return (
-    <div className="j10-account-page mx-auto max-w-5xl px-4 py-6 sm:px-6">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-white">Account &amp; Security</h1>
-        <p className="mt-1 text-sm text-white/50">
-          Manage your personal profile, credentials, and platform authorization status.
-        </p>
-      </div>
-
-      <div className="grid gap-6">
-        {/* Platform Authorization Status Card */}
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0E0F12] p-6 shadow-xl">
-          <div className="flex items-center gap-3">
-            <Shield className="h-6 w-6 text-violet-400" />
-            <div>
-              <h2 className="text-base font-semibold text-white">Authorization &amp; Platform Role</h2>
-              <p className="text-xs text-white/50">
-                Separation of platform governance and customer workspace ownership
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
-              <span className="text-[11px] font-medium uppercase tracking-wider text-white/40">
-                Platform Authority
-              </span>
-              <div className="mt-2 flex items-center gap-2">
-                {platformRole === "platform_founder" ? (
-                  <span className="inline-flex items-center rounded-md border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-xs font-semibold text-violet-300">
-                    Platform Founder
-                  </span>
-                ) : platformRole === "platform_admin" ? (
-                  <span className="inline-flex items-center rounded-md border border-blue-500/30 bg-blue-500/10 px-2.5 py-1 text-xs font-semibold text-blue-300">
-                    Platform Administrator
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center rounded-md border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-white/70">
-                    Standard Member
-                  </span>
-                )}
-              </div>
-              <p className="mt-2 text-[11px] text-white/40">
-                {platformRole === "platform_founder"
-                  ? "Permanent J10 NEXUS platform founder credentials."
-                  : "Platform roles are managed exclusively by server administrators."}
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
-              <span className="text-[11px] font-medium uppercase tracking-wider text-white/40">
-                Active Workspace
-              </span>
-              <p className="mt-2 text-sm font-semibold text-white truncate">
-                {workspaceName || "No active workspace"}
-              </p>
-              <p className="mt-2 text-[11px] text-white/40">
-                Active tenant environment
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
-              <span className="text-[11px] font-medium uppercase tracking-wider text-white/40">
-                Workspace Role
-              </span>
-              <div className="mt-2">
-                <span className={`inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-semibold capitalize ${
-                  workspaceRole === "owner"
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                    : workspaceRole
-                    ? "border-white/[0.08] bg-white/[0.04] text-white"
-                    : "border-white/[0.06] bg-white/[0.02] text-white/40"
-                }`}>
-                  {workspaceRole ? (workspaceRole.charAt(0).toUpperCase() + workspaceRole.slice(1)) : "No Role"}
-                </span>
-              </div>
-              <p className="mt-2 text-[11px] text-white/40">
-                {workspaceName ? "Tenant permissions scoped to active workspace" : "No active tenant membership"}
-              </p>
-            </div>
-          </div>
+    <div className={`${ui.page} ${s.page}`}>
+      <header className={ui.head}>
+        <div>
+          <h1>Your account</h1>
+          <p>These details are about you, not your business.</p>
         </div>
+      </header>
 
-        {/* User Profile Form */}
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0E0F12] p-6 shadow-xl">
-          <div className="flex items-center gap-3">
-            <User className="h-6 w-6 text-blue-400" />
+      {state === "loading" ? (
+        <div className={s.gap} aria-hidden="true">{[0, 1, 2].map((row) => <div key={row} className={ui.skeleton} />)}</div>
+      ) : state === "failed" ? (
+        <div className={`${ui.panel} ${ui.empty} ${s.gap}`}>
+          <h2>Your account did not load</h2>
+          <p>Check your internet and try again.</p>
+          <button type="button" className={ui.plain} onClick={() => void load()}>Try again</button>
+        </div>
+      ) : (
+        <>
+          <section className={`${ui.panel} ${s.who}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- photo from the sign-in provider */}
+            {avatarUrl ? <img src={avatarUrl} alt="" width={52} height={52} referrerPolicy="no-referrer" /> : <span className={ui.avatar}>{(profile.display_name || email || "?").charAt(0).toUpperCase()}</span>}
             <div>
-              <h2 className="text-base font-semibold text-white">Profile Details</h2>
-              <p className="text-xs text-white/50">
-                Customizable identity details displayed across workspaces
-              </p>
+              <strong>{profile.display_name || email}</strong>
+              <p>{workspaceName ? `${role} of ${workspaceName}` : "No active workspace"}{platformRole && PLATFORM_ROLES[platformRole] ? `. ${PLATFORM_ROLES[platformRole]}.` : ""}</p>
             </div>
-          </div>
+          </section>
 
-          <div className="mt-5 flex items-center gap-4 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
-            {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt={`${displayName || "User"} avatar`}
-                width={48}
-                height={48}
-                referrerPolicy="no-referrer"
-                className="h-12 w-12 rounded-full object-cover shrink-0 ring-1 ring-white/10"
-              />
-            ) : (
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/[0.04] text-white/50">
-                <User size={24} />
-              </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-white truncate">{displayName || "User"}</p>
-              <p className="text-xs text-white/40 truncate">{currentEmail}</p>
-              <p className="text-[11px] text-white/30 mt-0.5">
-                {avatarUrl ? "Authenticated profile avatar active" : "Default generic avatar active"}
-              </p>
+          <form className={`${ui.panel} ${s.card}`} onSubmit={saveProfile}>
+            <h2>Details</h2>
+            <div className={ui.form}>
+              <label>Name<input autoComplete="name" {...field("display_name")} /></label>
+              <label>Job title<input autoComplete="organization-title" placeholder="Owner" {...field("job_title")} /></label>
+              <label>Phone<input type="tel" autoComplete="tel" placeholder="+15551234567" {...field("phone")} /></label>
+              <label>Time zone<select {...field("timezone")}>{zones.map((zone) => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}</select></label>
             </div>
-          </div>
-
-          {profileNotice && (
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-400">
-              <CheckCircle2 size={16} />
-              {profileNotice}
-            </div>
-          )}
-
-          {profileError && (
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs font-medium text-red-400">
-              <AlertCircle size={16} />
-              {profileError}
-            </div>
-          )}
-
-          <form onSubmit={handleSaveProfile} className="mt-6 space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-medium text-white/70">
-                  Display Name
-                </label>
-                <input
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Your Name"
-                  className="mt-1.5 w-full rounded-xl border border-white/[0.09] bg-white/[0.03] px-3.5 py-2 text-sm text-white placeholder-white/30 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-white/70">
-                  Job Title
-                </label>
-                <input
-                  type="text"
-                  value={jobTitle}
-                  onChange={(e) => setJobTitle(e.target.value)}
-                  placeholder="e.g. CEO, Product Manager, Agent"
-                  className="mt-1.5 w-full rounded-xl border border-white/[0.09] bg-white/[0.03] px-3.5 py-2 text-sm text-white placeholder-white/30 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-white/70">
-                  Phone Number
-                </label>
-                <input
-                  type="text"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+1 (555) 000-0000"
-                  className="mt-1.5 w-full rounded-xl border border-white/[0.09] bg-white/[0.03] px-3.5 py-2 text-sm text-white placeholder-white/30 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-white/70">
-                  Timezone
-                </label>
-                <input
-                  type="text"
-                  value={timezone}
-                  onChange={(e) => setTimezone(e.target.value)}
-                  placeholder="UTC, America/New_York, etc."
-                  className="mt-1.5 w-full rounded-xl border border-white/[0.09] bg-white/[0.03] px-3.5 py-2 text-sm text-white placeholder-white/30 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <button
-                type="submit"
-                disabled={savingProfile}
-                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-500 disabled:opacity-50"
-              >
-                {savingProfile ? "Saving..." : "Save Profile"}
-              </button>
-            </div>
+            {note("profile")}
+            <div className={ui.sheetFoot}><button type="submit" className="j10-gold-button" disabled={saving !== null}>{saving === "profile" ? "Saving…" : "Save"}</button></div>
           </form>
-        </div>
 
-        {/* Email Address & Safe Email Change */}
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0E0F12] p-6 shadow-xl">
-          <div className="flex items-center gap-3">
-            <Mail className="h-6 w-6 text-emerald-400" />
-            <div>
-              <h2 className="text-base font-semibold text-white">Authentication Email</h2>
-              <p className="text-xs text-white/50">
-                Changing your email preserves all workspace access and ownership via immutable user UUID
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-5 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-white/40">
-              Current Authenticated Address
-            </span>
-            <p className="mt-1.5 text-sm font-semibold text-white">
-              {currentEmail}
-            </p>
-          </div>
-
-          {emailNotice && (
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-400">
-              <CheckCircle2 size={16} />
-              {emailNotice}
-            </div>
-          )}
-
-          {emailError && (
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs font-medium text-red-400">
-              <AlertCircle size={16} />
-              {emailError}
-            </div>
-          )}
-
-          <form onSubmit={handleRequestEmailChange} className="mt-6 space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-white/70">
-                New Email Address
-              </label>
-              <input
-                type="email"
-                required
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="new.email@example.com"
-                className="mt-1.5 w-full rounded-xl border border-white/[0.09] bg-white/[0.03] px-3.5 py-2 text-sm text-white placeholder-white/30 focus:border-emerald-500 focus:outline-none"
-              />
-              <p className="mt-1.5 text-[11px] text-white/40">
-                A verification link will be sent to confirm this update. Your workspace ownership and permissions remain unchanged.
-              </p>
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={updatingEmail || !newEmail}
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
-              >
-                {updatingEmail ? "Initiating..." : "Request Email Change"}
-              </button>
-            </div>
+          <form className={`${ui.panel} ${s.card}`} onSubmit={(event) => void changeEmail(event)}>
+            <h2>Email</h2>
+            <p>You sign in with {email}.</p>
+            <label className={ui.field}>New email<input type="email" required autoComplete="email" value={newEmail} onChange={(event) => setNewEmail(event.target.value)} /></label>
+            {note("email")}
+            <div className={ui.sheetFoot}><button type="submit" className={ui.plain} disabled={saving !== null || !newEmail}>{saving === "email" ? "Sending…" : "Change email"}</button></div>
           </form>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }

@@ -14,17 +14,17 @@ import { stripEmojis } from "@/lib/website/service";
 export { stripEmojis };
 
 export const CHANNEL_LABELS: Record<CampaignChannel, string> = {
-  whatsapp: "WhatsApp Broadcast",
-  email: "Email Campaign",
-  sms: "Direct SMS",
-  social: "Social Post",
+  whatsapp: "WhatsApp",
+  email: "Email",
+  sms: "Text message",
+  social: "Social post",
 };
 
 export const SEGMENT_LABELS: Record<AudienceSegment, string> = {
-  all: "All CRM Contacts",
-  leads: "New Leads",
-  prospects: "Qualified Prospects",
-  customers: "Active Customers",
+  all: "Everyone",
+  leads: "Leads",
+  prospects: "Prospects",
+  customers: "Customers",
 };
 
 export async function getCRMAudienceCounts(
@@ -148,7 +148,7 @@ export async function generateMarketingCopy({
   workspaceId,
   objective,
   channel,
-  tone = "High Conversion & Professional",
+  tone = "Friendly and clear",
   targetAudience = "leads",
 }: {
   supabase: SupabaseClient;
@@ -160,32 +160,29 @@ export async function generateMarketingCopy({
 }): Promise<GenerateCopyResult> {
   const startedAt = performance.now();
 
-  const { groundingPrompt } = await getWorkspaceKnowledgeGrounding(supabase, workspaceId);
+  const { groundingPrompt } = await getWorkspaceKnowledgeGrounding(supabase, workspaceId, { customerFacing: true });
 
-  const instructions = `You are the J10 NEXUS Elite Direct-Response Copywriting Specialist.
-Generate exactly 3 distinct, high-converting marketing copy variations for the following campaign.
-Channel: ${CHANNEL_LABELS[channel] || channel}
-Target Audience: ${SEGMENT_LABELS[targetAudience] || targetAudience}
-Tone of Voice: ${tone}
+  const short = channel === "whatsapp" || channel === "sms";
+  const instructions = `You write short messages that a small business sends to its own customers.
+Write exactly 3 different versions of the message the owner asks for.
+Sent by: ${CHANNEL_LABELS[channel]}
+Read by: ${targetAudience === "customers" ? "people who already bought from the business" : targetAudience === "all" ? "everyone the business knows" : "people who asked but have not bought yet"}
+Tone: ${tone}
 
-CRITICAL DIRECTIVE: DO NOT USE ANY EMOJIS. Maintain a sleek, modern, professional, high-converting B2B tone. Zero emojis.
+Rules:
+- Sound like the owner talking to one person. Plain words, no hype, no emojis.
+- ${short ? "Under 300 characters." : "Under 120 words."}
+- Start with "Hi {{name}}," exactly like that. It becomes the customer's first name.
+- End with one easy next step, such as replying to the message.
+- Use only facts from the owner's request or the list below. Never invent a price, discount, date, or deadline.
+- Never mention J10 or that this was written by software.
 
-=== VERIFIED BUSINESS KNOWLEDGE (USE FACTUAL OFFERS/PRICES ONLY) ===
-${groundingPrompt || "No company documents provided. Frame copy around premium AI Operating System capabilities."}
-===================================================================
+Facts about the business:
+${groundingPrompt || "None written down yet. Stay with what the owner's request says."}
 
-REQUIREMENTS:
-1. Provide exactly 3 distinct variations with:
-   - VARIATION 1: Direct Value & ROI focus
-   - VARIATION 2: Urgency & Scarcity / High Priority focus
-   - VARIATION 3: Storytelling & Problem-Solving focus
-2. Tailor length to ${channel === "whatsapp" || channel === "sms" ? "concise mobile format (under 400 characters)" : "detailed engaging copy"}.
-3. Include clear Hook, Message Body, and Call To Action for each.
-4. NO EMOJIS ANYWHERE in any variation.
+Put "--- VARIATION [N]: [TITLE] ---" on its own line before each version. After it, write only the message itself, with no labels.`;
 
-Format each variation clearly separated by "--- VARIATION [N]: [TITLE] ---".`;
-
-  const inputPrompt = `Campaign Objective: ${objective}\n\nPlease generate the 3 high-converting variations now with zero emojis.`;
+  const inputPrompt = `The owner wants to say: ${objective}`;
 
   const aiResult = await runJ10AI({
     task: "content_generation",
@@ -200,34 +197,26 @@ Format each variation clearly separated by "--- VARIATION [N]: [TITLE] ---".`;
 
   // Parse variations
   const text = aiResult.text;
-  const rawSections = text.split(/---\s*VARIATION\s*\d+:?\s*/i).filter(Boolean);
-
   const variations: CopyVariation[] = [];
 
-  if (rawSections.length >= 2) {
-    rawSections.forEach((section, idx) => {
-      const lines = section.trim().split("\n");
-      const title = stripEmojis(lines[0]?.replace(/^[-:]+\s*/, "").replace(/---$/, "").trim() || `Variation ${idx + 1}`);
-      const bodyText = stripEmojis(lines.slice(1).join("\n").trim());
-      variations.push({
-        id: `var-${idx + 1}`,
-        title,
-        hook: stripEmojis(lines[1]?.trim() || "Attention modern businesses,"),
-        body: bodyText,
-        callToAction: stripEmojis("Reply directly to this message or visit our site to get started."),
-        fullCopy: stripEmojis(section.trim()),
-      });
-    });
-  } else {
-    // Single chunk fallback
+  for (const section of text.split(/---\s*VARIATION\s*\d+:?\s*/i).slice(1)) {
+    const [heading, ...lines] = section.trim().split("\n");
+    // Only the message goes to customers, never the heading above it.
+    const message = stripEmojis(lines.join("\n").trim());
+    if (!message) continue;
     variations.push({
-      id: "var-1",
-      title: "Direct Value Pitch",
-      hook: "Accelerate your operations with J10 NEXUS,",
-      body: stripEmojis(text),
-      callToAction: "Connect today to get started.",
-      fullCopy: stripEmojis(text),
+      id: `var-${variations.length + 1}`,
+      title: stripEmojis(heading.replace(/-+\s*$/, "").trim()) || `Version ${variations.length + 1}`,
+      hook: message.split("\n")[0],
+      body: message,
+      callToAction: "",
+      fullCopy: message,
     });
+  }
+
+  if (!variations.length && text.trim()) {
+    const message = stripEmojis(text.trim());
+    variations.push({ id: "var-1", title: "Version 1", hook: message.split("\n")[0], body: message, callToAction: "", fullCopy: message });
   }
 
   return {

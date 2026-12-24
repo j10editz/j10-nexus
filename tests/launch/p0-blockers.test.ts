@@ -160,7 +160,8 @@ describe("Launch Phase 2: P0 Blockers Certification Suite", () => {
 
       // Must not construct fake cs_test link using Math.random
       expect(inboxPageContent).not.toMatch(/cs_test_\$\{Math\.random/);
-      expect(inboxPageContent).toContain("if (!response.ok || !data.checkoutUrl)");
+      // Payment links are not made in the inbox until each business has its own payouts.
+      expect(inboxPageContent).not.toContain("/api/commerce/checkout");
     });
 
     it("createStripePaymentLink throws in production when STRIPE_SECRET_KEY is missing", async () => {

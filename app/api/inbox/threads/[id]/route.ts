@@ -92,7 +92,7 @@ export async function GET(
       threadId: m.thread_id,
       direction: m.direction,
       sender: m.direction === "inbound" ? contact.phone || contact.email || "customer" : "agent",
-      senderName: m.metadata?.senderName || (m.direction === "inbound" ? contact.name || "Customer" : "Executive Agent"),
+      senderName: m.metadata?.senderName || (m.direction === "inbound" ? contact.name || "Customer" : "Your team"),
       body: m.content,
       timestamp: m.created_at,
       status: m.delivery_status || "delivered",

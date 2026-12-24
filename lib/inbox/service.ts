@@ -12,43 +12,43 @@ export const CHANNEL_METADATA: Record<
   { label: string; badgeClass: string }
 > = {
   whatsapp: {
-    label: "WhatsApp Business",
+    label: "WhatsApp",
     badgeClass: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
   },
   website: {
-    label: "Website Lead Form",
+    label: "Website form",
     badgeClass: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
   },
   crm: {
-    label: "CRM Direct Desk",
+    label: "Added by hand",
     badgeClass: "bg-violet-500/10 text-violet-400 border-violet-500/20",
   },
   email: {
-    label: "Email Inbound",
+    label: "Email",
     badgeClass: "bg-blue-500/10 text-blue-400 border-blue-500/20",
   },
   sms: {
-    label: "SMS Priority",
+    label: "Text message",
     badgeClass: "bg-amber-500/10 text-amber-400 border-amber-500/20",
   },
   webchat: {
-    label: "Live Web Chat",
+    label: "Website chat",
     badgeClass: "bg-teal-500/10 text-teal-400 border-teal-500/20",
   },
   instagram: {
-    label: "Instagram Direct",
+    label: "Instagram",
     badgeClass: "bg-fuchsia-500/10 text-fuchsia-400 border-fuchsia-500/20",
   },
   messenger: {
-    label: "Facebook Messenger",
+    label: "Messenger",
     badgeClass: "bg-indigo-500/10 text-indigo-400 border-indigo-500/20",
   },
   whatsapp_group: {
-    label: "WhatsApp Group",
+    label: "WhatsApp group",
     badgeClass: "bg-emerald-600/10 text-emerald-300 border-emerald-600/20",
   },
   telegram: {
-    label: "Telegram Bot",
+    label: "Telegram",
     badgeClass: "bg-sky-500/10 text-sky-400 border-sky-500/20",
   },
 };
@@ -58,23 +58,23 @@ export const STAGE_METADATA: Record<
   { label: string; badgeClass: string }
 > = {
   lead: {
-    label: "Lead",
+    label: "New",
     badgeClass: "bg-zinc-800 text-zinc-300 border-zinc-700",
   },
   qualified: {
-    label: "Qualified",
+    label: "Interested",
     badgeClass: "bg-blue-500/10 text-blue-400 border-blue-500/20",
   },
   proposal: {
-    label: "Proposal",
+    label: "Quote sent",
     badgeClass: "bg-amber-500/10 text-amber-400 border-amber-500/20",
   },
   won: {
-    label: "Closed Won",
+    label: "Won",
     badgeClass: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
   },
   churned: {
-    label: "Lost / Churned",
+    label: "Lost",
     badgeClass: "bg-rose-500/10 text-rose-400 border-rose-500/20",
   },
 };

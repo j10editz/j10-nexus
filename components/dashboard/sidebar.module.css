@@ -1,0 +1,18 @@
+.shade{position:fixed;inset:0;z-index:40;background:#000a;animation:fade .2s}
+.bar{position:fixed;inset:0 auto 0 0;z-index:50;display:flex;flex-direction:column;width:260px;padding:0 12px;border-right:1px solid #ffffff12;background:#08060e;transition:transform .28s cubic-bezier(.2,.8,.3,1)}
+.brand{display:flex;align-items:center;justify-content:space-between;height:72px;padding:0 8px}.brand a{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700;letter-spacing:-.02em;color:#fff}.brand button{display:none;padding:8px;color:#a9a1b8}
+.nav{flex:1;min-height:0;overflow-y:auto;padding:18px 0 12px;scrollbar-width:none}.nav>div+div{margin-top:22px}
+.nav h2{margin:0 0 5px;padding:0 10px;font-size:12px;font-weight:500;color:#7f778d}
+.item{position:relative;display:flex;align-items:center;gap:11px;height:38px;padding:0 10px;border-radius:10px;font-size:14px;color:#b3abc1;transition:background .16s,color .16s}
+.item>:first-child{width:20px!important;transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
+.item:hover{background:#ffffff0a;color:#fff}.item:hover>:first-child{transform:scale(1.1)}.item:active{background:#ffffff17}
+.item[aria-current]{background:#ffffff12;font-weight:600;color:#fff}
+.item[aria-current]:before{content:'';position:absolute;left:-12px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:#d9b85f;animation:grow .28s cubic-bezier(.2,.8,.3,1)}
+.item[aria-current] svg{color:#e9c573}
+.face{margin:0 -1px}
+.item:focus-visible{outline:2px solid #d9b85f;outline-offset:-2px}
+.foot{padding:10px 0 14px;border-top:1px solid #ffffff12}
+@keyframes grow{from{transform:scaleY(0)}}
+@keyframes fade{from{opacity:0}}
+@media(max-width:1023px){.bar{width:284px;transform:translateX(-100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.3,1),visibility 0s .28s}.bar[data-open]{transform:none;visibility:visible;transition-delay:0s}.brand button{display:block}.item{height:44px;font-size:15px}}
+@media(prefers-reduced-motion:reduce){.bar,.item,.item:before,.item>:first-child{transition:none!important;animation:none!important}}

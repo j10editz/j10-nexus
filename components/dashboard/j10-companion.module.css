@@ -27,4 +27,6 @@
 @keyframes road{from{background-position:150% 0}to{background-position:0 0}}
 @keyframes dot{0%,70%,100%{opacity:.3}35%{opacity:1}}
 @media(max-width:1023px){.task{left:0}}
+/* On a phone he waits in the top bar instead of covering the page. */
+@media(max-width:640px){.launcher{display:none}.nudge{margin-bottom:0}}
 @media(prefers-reduced-motion:reduce){.task,.task *,.task:after,.panel,.panel *,.nudge{animation:none!important}}
