@@ -1,3 +1,4 @@
+import { geminiText } from "@/lib/ai/gemini-text";
 import "server-only";
 
 import type {
@@ -127,8 +128,7 @@ async function executeGeminiAction(
         });
       }
 
-      const candidate = data.candidates?.[0];
-      const text = candidate?.content?.parts?.[0]?.text || "";
+      const text = geminiText(data);
 
       return {
         success: true,
@@ -187,7 +187,7 @@ async function executeGeminiAction(
         rateLimit: null,
         metadata: {
           mode: "live",
-          analysis: data.candidates?.[0]?.content?.parts?.[0]?.text || "",
+          analysis: geminiText(data),
           rawResponse: data,
         },
       };

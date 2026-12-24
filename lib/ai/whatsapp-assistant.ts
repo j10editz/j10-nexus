@@ -1,3 +1,4 @@
+import { geminiText } from "@/lib/ai/gemini-text";
 import "server-only";
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -91,8 +92,8 @@ async function callGeminiAPI(
             res.on("end", () => {
               try {
                 const json = JSON.parse(responseData);
-                if (res.statusCode === 200 && json.candidates?.[0]?.content?.parts?.[0]?.text) {
-                  resolve(json.candidates[0].content.parts[0].text.trim());
+                if (res.statusCode === 200 && geminiText(json)) {
+                  resolve(geminiText(json));
                 } else {
                   reject(new Error(json.error?.message || `HTTP ${res.statusCode}`));
                 }
@@ -289,13 +290,13 @@ CRITICAL IDENTITY RULES:
 
 BUSINESS PROFILE:
 - Business Name: ${businessName}
-- Overview: ${botConfig.description || "Premium business services and solutions."}
-- Business Hours: ${botConfig.business_hours || "Monday - Friday 9:00 AM - 6:00 PM"}
+- Overview: ${botConfig.description || "Not provided. Say you do not have this information and offer a team member."}
+- Business Hours: ${botConfig.business_hours || "Not provided. Say you do not have this information and offer a team member."}
 - Booking Link: ${botConfig.booking_link || "Available upon request"}
 - Escalation: ${botConfig.escalation_instructions}
 
 SERVICES & PRICING:
-${formattedServices || "Custom services available on request."}
+${formattedServices || "Not provided. Say you do not have this information and offer a team member."}
 ${botConfig.pricing_details ? `Additional Pricing Notes: ${botConfig.pricing_details}` : ""}
 
 FREQUENTLY ASKED QUESTIONS (FAQS):
