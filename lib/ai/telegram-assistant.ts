@@ -441,21 +441,19 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
   const optOut = optOutRequest(messageText);
   if (optOut === "stop" && threadMeta.optedOut !== true) {
     const confirmation = optOutConfirmation(businessName);
-    const paused = threadMeta.aiBotEnabled === false || threadMeta.humanHandoff === true;
     // Send before saving: automated sends are blocked once the customer has opted out.
-    const sent = paused
-      ? { deliveryStatus: "failed" as const, suppressed: "customer_opted_out" }
-      : await sendTelegramOutbound(supabase, workspaceId, threadId, chatId, confirmation, token, businessName, businessConnectionId);
+    const sent = await sendTelegramOutbound(supabase, workspaceId, threadId, chatId, confirmation, token, businessName, businessConnectionId, true);
     await setThreadOptOut(supabase, workspaceId, threadId, true);
     return { replyText: confirmation, ...sent, suppressed: "customer_opted_out" };
   }
-  if (optOut === "start" && threadMeta.optedOut === true) {
+  const paused = threadMeta.aiBotEnabled === false || threadMeta.humanHandoff === true;
+  if (optOut === "start" && (threadMeta.optedOut === true || paused)) {
     await setThreadOptOut(supabase, workspaceId, threadId, false);
   } else if (threadMeta.optedOut === true) {
     return { replyText: "", deliveryStatus: "failed", error: "customer_opted_out", suppressed: "customer_opted_out" };
   }
 
-  if (threadMeta.aiBotEnabled === false || threadMeta.humanHandoff === true) {
+  if (paused && optOut !== "start") {
     console.log(`[AI Dispatch] Thread ${threadId} has AI disabled or human handoff active. Skipping AI reply.`);
     return {
       replyText: "",
@@ -472,7 +470,7 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
   }
 
   // Check human handoff commands (/human, /agent) - BOTH always activate human handoff and stop AI
-  // Only an authorized dashboard operator can resume AI through a dedicated control
+  // The team resumes it from the inbox, or the customer by sending /start
   if (
     lower === "/human" ||
     lower === "/agent" ||
@@ -486,7 +484,7 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
   ) {
     const alerted = await alertWorkspaceOwners(supabase, handoffAlert(workspaceId, threadId, "Telegram"));
     // Send before pausing: the send is blocked once the chat is paused.
-    const handoffNotice = `🤝 <b>Human Specialist Requested</b>\n\nAutomated replies are paused for this conversation. ${alerted ? `Our team at <b>${businessName}</b> has been alerted and will reply here.` : `Your request is saved for our team at <b>${businessName}</b>, who will reply here.`}\n\n${botConfig.escalation_instructions || "Would you prefer a callback or email in the meantime?"}`;
+    const handoffNotice = `🤝 <b>Human Specialist Requested</b>\n\nAutomated replies are paused for this conversation. ${alerted ? `Our team at <b>${businessName}</b> has been alerted and will reply here.` : `Your request is saved for our team at <b>${businessName}</b>, who will reply here.`}\n\n${botConfig.escalation_instructions || "Would you prefer a callback or email in the meantime?"}\n\nSend /start to use the automated assistant again.`;
     const handoffSend = await sendTelegramOutbound(supabase, workspaceId, threadId, chatId, handoffNotice, token, businessName, businessConnectionId);
     const { data: latest } = await supabase
       .from("inbox_threads")
@@ -755,7 +753,8 @@ async function sendTelegramOutbound(
   replyText: string,
   explicitToken?: string,
   businessName?: string,
-  businessConnectionId?: string
+  businessConnectionId?: string,
+  evenIfPaused = false
 ): Promise<Omit<TelegramAIResponseResult, "replyText">> {
   const { html: formattedHtml, plain: plainText } = formatTelegramHtml(replyText);
 
@@ -767,7 +766,8 @@ async function sendTelegramOutbound(
     .maybeSingle();
 
   const freshMeta = (latestThread?.metadata || {}) as Record<string, any>;
-  if (freshMeta.aiBotEnabled === false || freshMeta.humanHandoff === true || freshMeta.optedOut === true) {
+  const pausedNow = freshMeta.aiBotEnabled === false || freshMeta.humanHandoff === true;
+  if ((pausedNow && !evenIfPaused) || freshMeta.optedOut === true) {
     console.warn(`[AI Guard] Aborting outbound reply for thread ${threadId}: opted out, or a person is handling it.`);
     return { deliveryStatus: "failed", error: "human_handoff_active", suppressed: "human_handoff_active" };
   }

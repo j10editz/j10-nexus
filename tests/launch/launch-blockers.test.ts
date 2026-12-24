@@ -202,6 +202,21 @@ describe("Telegram replies", () => {
     expect(db.tables.inbox_threads[0].metadata.optedOut).toBe(false);
     expect(network).toHaveBeenCalledTimes(2);
   });
+
+  it("wakes a paused chat on /start and still confirms /stop there", async () => {
+    const paused = { aiBotEnabled: false, humanHandoff: true };
+    const db = database({ inbox_threads: [thread(paused)], workspace_subscriptions: [paid] });
+    expect((await ask(db, "/services")).suppressed).toBe("ai_disabled_or_human_handoff");
+    expect(network).not.toHaveBeenCalled();
+    expect((await ask(db, "/start")).deliveryStatus).toBe("sent");
+    expect((await ask(db, "/services")).deliveryStatus).toBe("sent");
+
+    network.mockClear();
+    const stopping = database({ inbox_threads: [thread(paused)] });
+    await ask(stopping, "/stop");
+    expect(network).toHaveBeenCalledTimes(1);
+    expect(stopping.tables.inbox_threads[0].metadata.optedOut).toBe(true);
+  });
 });
 
 describe("STOP words", () => {

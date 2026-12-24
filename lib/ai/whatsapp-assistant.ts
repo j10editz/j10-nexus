@@ -169,14 +169,15 @@ export async function generateAndSendWhatsAppAIResponse(
     });
     return { replyText: confirmation, ...sent, skippedReason: "customer_opted_out" };
   }
-  if (optOut === "start" && threadMeta.optedOut === true) {
+  const paused = threadMeta.aiBotEnabled === false || threadMeta.humanHandoff === true;
+  if (optOut === "start" && (threadMeta.optedOut === true || paused)) {
     await setThreadOptOut(supabase, workspaceId, threadId, false);
-    threadMeta.optedOut = false;
+    Object.assign(threadMeta, { optedOut: false, aiBotEnabled: true, humanHandoff: false });
   } else if (threadMeta.optedOut === true) {
     return { replyText: "", deliveryStatus: "failed", skippedReason: "customer_opted_out" };
   }
 
-  if (threadMeta.aiBotEnabled === false || threadMeta.humanHandoff === true) {
+  if (paused && optOut !== "start") {
     return {
       replyText: "",
       deliveryStatus: "failed",
@@ -223,8 +224,8 @@ export async function generateAndSendWhatsAppAIResponse(
 
     const alerted = await alertWorkspaceOwners(supabase, handoffAlert(workspaceId, threadId, "WhatsApp"));
     const handoffNotice = alerted
-      ? `Our team at ${businessName} has been alerted and will reply to you here.`
-      : `Your request is saved for our team at ${businessName}, who will reply to you here.`;
+      ? `Our team at ${businessName} has been alerted and will reply to you here. Send START to use the automated assistant again.`
+      : `Your request is saved for our team at ${businessName}, who will reply to you here. Send START to use the automated assistant again.`;
     const sendResult = await sendWhatsAppOutbound({
       supabase,
       workspaceId,
