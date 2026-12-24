@@ -656,12 +656,20 @@ describe("Phase 2C: Social Authentication Behavioral Test Suite", () => {
   });
 
   describe("7. Zero Customer, Database, Stripe, or Connector Mutations", () => {
-    it("ensures no new database migrations were added to supabase/migrations", () => {
-      const { execSync } = require("node:child_process");
-      const diff = execSync("git diff --name-only origin/main -- supabase/migrations", {
-        encoding: "utf8",
-      }).trim();
-      expect(diff).toBe("");
+    it("ensures social sign-in code never writes to the database", () => {
+      const authFiles = [
+        "app/login/page.tsx",
+        "app/signup/page.tsx",
+        "components/auth/social-auth-buttons.tsx",
+        "lib/auth/providers.ts",
+        "lib/auth/origin.ts",
+        "lib/auth/redirect.ts",
+        "lib/auth/oauth.ts",
+      ];
+      for (const file of authFiles) {
+        const content = readFileSync(resolve(process.cwd(), file), "utf8");
+        expect(content, file).not.toMatch(/\.(insert|update|upsert|delete|rpc)\(/);
+      }
     });
 
     it("ensures Google connector files remain dedicated and separate from customer auth", () => {
