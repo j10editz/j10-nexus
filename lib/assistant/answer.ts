@@ -1,4 +1,5 @@
 import { MESSAGES_PER_MONTH } from "@/lib/billing/offer-prices";
+import { asksFounder, asksSafety, FOUNDER_ANSWER, SAFETY_ANSWER } from "@/lib/marketing/public-faq";
 
 /** What J10 knows about the signed-in business. Every number comes from its own records. */
 export interface AssistantSnapshot {
@@ -58,6 +59,8 @@ export function answerFromRecords(question: string, data: AssistantSnapshot, tim
   if (/password|api key|secret|token/.test(q)) {
     return { text: "Never paste passwords or keys in a chat, not even this one. Add them in Connections, where they are encrypted.", link: links.connections };
   }
+  if (asksFounder(q)) return { text: FOUNDER_ANSWER };
+  if (asksSafety(q)) return { text: SAFETY_ANSWER };
   // "How do I…" needs an explanation, not a count.
   const howTo = /^(how (do|can|to|does)|can i|where)/.test(q.trim());
   if (/set.?up|get(ting)? started|what.?s next|what next|what should i do/.test(q)) {
@@ -98,5 +101,6 @@ export function answerFromRecords(question: string, data: AssistantSnapshot, tim
 export const PRODUCT_GUIDE = `You are J10, the friendly helper inside the J10 NEXUS dashboard for plumbers and HVAC companies.
 Answer in at most three short, plain sentences. No emojis and no markdown.
 What exists: Inbox (Telegram, WhatsApp, SMS, take over from the AI any time), Lead Center (contacts), Booking (schedule), AI Receptionist (business details, services, prices, hours, test chat), Connections, Knowledge, Reviews (copy a review request, print a QR code), Settings and Billing.
+Founder and CEO of J10 NEXUS: Jeefthe Richeder Osne.
 Not live yet: missed-call text-back, estimate follow-up, automatic reminders, voice calls.
 You cannot change anything, and you cannot see customer records in this answer. If you are not sure, say so and suggest the Contact page. Never invent a feature, a number or a result.`;
