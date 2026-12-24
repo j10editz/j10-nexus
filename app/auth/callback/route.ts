@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { getSafeRedirectUrl } from "@/lib/auth/redirect";
 import { OAUTH_INTENT_COOKIE_NAME } from "@/lib/auth/oauth";
+import { classifyCallbackError, type CallbackReason } from "@/lib/auth/callback-reason";
 import {
   RECOVERY_COOKIE_NAME,
   RECOVERY_MAX_AGE_SECONDS,
@@ -24,6 +25,11 @@ import {
  * - Open redirects strictly blocked.
  * - Never uses service-role keys in public endpoints.
  */
+function loginError(request: NextRequest, reason: CallbackReason) {
+  console.error("[Auth callback] Sign-in failed:", reason);
+  return NextResponse.redirect(new URL(`/login?error=auth_callback_failed&reason=${reason}`, request.url));
+}
+
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
@@ -48,7 +54,7 @@ export async function GET(request: NextRequest) {
     if (isRecovery) {
       return NextResponse.redirect(new URL("/reset-password?error=expired", request.url));
     }
-    return NextResponse.redirect(new URL("/login?error=auth_callback_failed", request.url));
+    return loginError(request, classifyCallbackError(oauthError, requestUrl.searchParams.get("error_code"), oauthErrorDescription));
   }
 
   // 2. Validate authorization code presence
@@ -56,7 +62,7 @@ export async function GET(request: NextRequest) {
     if (isRecovery) {
       return NextResponse.redirect(new URL("/reset-password?error=expired", request.url));
     }
-    return NextResponse.redirect(new URL("/login?error=auth_callback_failed", request.url));
+    return loginError(request, "unknown");
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -68,7 +74,7 @@ export async function GET(request: NextRequest) {
     if (isRecovery) {
       return NextResponse.redirect(new URL("/reset-password?error=expired", request.url));
     }
-    return NextResponse.redirect(new URL("/login?error=auth_callback_failed", request.url));
+    return loginError(request, "unknown");
   }
 
   const cookiesToSetOnRedirect: Array<{
@@ -102,7 +108,7 @@ export async function GET(request: NextRequest) {
     if (isRecovery) {
       return NextResponse.redirect(new URL("/reset-password?error=expired", request.url));
     }
-    return NextResponse.redirect(new URL("/login?error=auth_callback_failed", request.url));
+    return loginError(request, "session");
   }
 
   // 3. Successful exchange: Redirect to verified destination with sensitive parameters stripped
