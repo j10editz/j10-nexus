@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, Plus, UserX, X } from "lucide-react";
 import J10Buddy from "@/components/brand/J10Buddy";
 import s from "./booking.module.css";
 
-type Status = "scheduled" | "completed" | "canceled" | "rescheduled" | "no_show";
+type Status = "pending" | "scheduled" | "completed" | "canceled" | "rescheduled" | "no_show";
 type Booking = {
   id: string;
   title: string;
@@ -13,10 +14,11 @@ type Booking = {
   duration_minutes: number;
   status: Status;
   notes: string | null;
+  thread_id: string | null;
   contact?: { name: string | null; phone: string | null } | null;
 };
 
-const labels: Record<Status, string> = { scheduled: "Scheduled", completed: "Done", canceled: "Canceled", rescheduled: "Moved", no_show: "No-show" };
+const labels: Record<Status, string> = { pending: "Waiting for you", scheduled: "Scheduled", completed: "Done", canceled: "Canceled", rescheduled: "Moved", no_show: "No-show" };
 const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 function weekStart(date: Date) {
@@ -36,6 +38,10 @@ export default function BookingPage() {
   const [week, setWeek] = useState(() => weekStart(new Date()));
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [full, setFull] = useState(false);
+  const [canceling, setCanceling] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -56,6 +62,7 @@ export default function BookingPage() {
   const today = new Date();
   const on = (date: Date) => (bookings ?? []).filter((item) => new Date(item.scheduled_at).toDateString() === date.toDateString());
   const open = (bookings ?? []).filter((item) => item.status === "scheduled");
+  const pending = (bookings ?? []).filter((item) => item.status === "pending" && new Date(item.scheduled_at) > today);
   const inWeek = open.filter((item) => days.some((day) => day.toDateString() === new Date(item.scheduled_at).toDateString()));
   const overdue = open.filter((item) => new Date(item.scheduled_at).getTime() + item.duration_minutes * 60_000 < today.getTime());
 
@@ -65,6 +72,7 @@ export default function BookingPage() {
     const scheduledAt = new Date(`${form.get("date")}T${form.get("time")}`);
     setSaving(true);
     setError("");
+    setNotice("");
     try {
       const response = await fetch("/api/crm/bookings", {
         method: "POST",
@@ -74,9 +82,15 @@ export default function BookingPage() {
           scheduledAt: scheduledAt.toISOString(),
           durationMinutes: Number(form.get("duration")),
           notes: form.get("notes"),
+          force: full,
         }),
       });
+      if (response.status === 409) {
+        setFull(true);
+        return;
+      }
       if (!response.ok) throw new Error();
+      setFull(false);
       setWeek(weekStart(scheduledAt));
       setAdding(false);
       await load();
@@ -89,13 +103,21 @@ export default function BookingPage() {
 
   async function mark(id: string, status: Status) {
     setError("");
+    setNotice("");
+    setBusy(id);
     const response = await fetch("/api/crm/bookings", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status }),
     }).catch(() => null);
-    if (!response?.ok) setError("That change was not saved. Please try again.");
-    else await load();
+    const data = await response?.json().catch(() => null);
+    setBusy(null);
+    setCanceling(null);
+    if (!response?.ok) setError(data?.error || "That change was not saved. Please try again.");
+    else if (data.told === "sent") setNotice("Done. The customer was told in the chat.");
+    else if (data.told === "failed") setError("Saved, but J10 could not write to the customer. Call or message them yourself.");
+    else if (data.told === "no_chat" && status === "canceled") setNotice("Canceled. This booking has no chat, so tell the customer yourself.");
+    await load();
   }
 
   return (
@@ -103,22 +125,38 @@ export default function BookingPage() {
       <header className={s.head}>
         <div>
           <h1>Booking</h1>
-          <p>Your real schedule. Automatic customer reminders are coming next.</p>
+          <p>Everything booked by J10 and by you. <Link href="/dashboard/bot-setup">Set your hours and rules</Link></p>
         </div>
         <button type="button" className="j10-gold-button" onClick={() => setAdding(true)}><Plus size={17} /> New booking</button>
       </header>
 
       {error && <p className={s.error} role="alert">{error}</p>}
 
+      {notice && <p className={s.notice} role="status">{notice}</p>}
+
+      {pending.length > 0 && (
+        <section className={s.waiting}>
+          <h2>{pending.length === 1 ? "One booking waits for you" : `${pending.length} bookings wait for you`}</h2>
+          {pending.map((item) => (
+            <div key={item.id}>
+              <p><strong>{item.title}</strong><span>{new Date(item.scheduled_at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · {item.duration_minutes} min</span>{item.notes && <span>{item.notes}</span>}</p>
+              <button type="button" disabled={busy === item.id} onClick={() => void mark(item.id, "canceled")}>Decline</button>
+              <button type="button" className="j10-gold-button" disabled={busy === item.id} onClick={() => void mark(item.id, "scheduled")}>{busy === item.id ? "Saving…" : "Confirm"}</button>
+            </div>
+          ))}
+        </section>
+      )}
+
       {adding && (
-        <form className={s.form} onSubmit={add}>
+        <form className={s.form} onSubmit={add} onChange={() => setFull(false)}>
           <div className={s.formHead}><h2>New booking</h2><button type="button" onClick={() => setAdding(false)} aria-label="Close"><X size={18} /></button></div>
           <label className={s.wide}>Service and customer<input name="title" required maxLength={160} autoFocus placeholder="Consultation, Maria" /></label>
           <label>Date<input name="date" type="date" required defaultValue={localDate(today)} /></label>
           <label>Time<input name="time" type="time" required defaultValue="09:00" /></label>
           <label>Length<select name="duration" defaultValue="60"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="240">Half day</option><option value="480">Full day</option></select></label>
           <label className={s.wide}>Notes<textarea name="notes" rows={2} maxLength={1000} placeholder="Address, phone, access details" /></label>
-          <button className="j10-gold-button" disabled={saving}>{saving ? "Saving…" : "Save booking"}</button>
+          {full && <p className={`${s.wide} ${s.full}`} role="alert">Another booking already takes this time. Change the time, or book it anyway.</p>}
+          <button className="j10-gold-button" disabled={saving}>{saving ? "Saving…" : full ? "Book anyway" : "Save booking"}</button>
         </form>
       )}
 
@@ -154,11 +192,17 @@ export default function BookingPage() {
                   <strong>{item.title}</strong>
                   {item.contact?.name && <span>{item.contact.name}</span>}
                   {item.notes && <span>{item.notes}</span>}
-                  {item.status === "scheduled" ? (
+                  {item.status === "scheduled" && canceling === item.id ? (
+                    <div className={s.sure}>
+                      <small>{item.thread_id ? "Cancel it and tell the customer?" : "Cancel this booking?"}</small>
+                      <button type="button" onClick={() => setCanceling(null)}>Keep</button>
+                      <button type="button" disabled={busy === item.id} onClick={() => void mark(item.id, "canceled")}>Cancel it</button>
+                    </div>
+                  ) : item.status === "scheduled" ? (
                     <div>
                       <button type="button" onClick={() => void mark(item.id, "completed")} title="Mark done" aria-label={`Mark ${item.title} done`}><Check size={14} /></button>
                       <button type="button" onClick={() => void mark(item.id, "no_show")} title="No-show" aria-label={`Mark ${item.title} as a no-show`}><UserX size={14} /></button>
-                      <button type="button" onClick={() => void mark(item.id, "canceled")} title="Cancel" aria-label={`Cancel ${item.title}`}><X size={14} /></button>
+                      <button type="button" onClick={() => setCanceling(item.id)} title="Cancel" aria-label={`Cancel ${item.title}`}><X size={14} /></button>
                     </div>
                   ) : (
                     <em>{labels[item.status]}</em>

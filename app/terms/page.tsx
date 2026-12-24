@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LegalPage from "@/components/legal/LegalPage";
 import SupportContact from "@/components/legal/SupportContact";
-import { FOUNDING_SEATS, OFFERS } from "@/lib/billing/offer-prices";
+import { CONVERSATIONS_PER_MONTH, FOUNDING_SEATS, OFFERS, SMS_SEGMENTS_PER_MONTH } from "@/lib/billing/offer-prices";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
@@ -53,8 +53,11 @@ export default function TermsPage() {
                 the price and terms shown when they subscribed. Taxes may be added where the law requires it.
               </p>
               <p>
-                The plan includes 1,000 automated messages a month. We do not charge extra when you reach the limit: automated
-                replies pause until the next month, and new messages still arrive in your inbox.
+                The plan includes {CONVERSATIONS_PER_MONTH} AI conversations and {SMS_SEGMENTS_PER_MONTH} text segments a month. A
+                conversation is one customer on one day, however many automated replies it takes. A text segment is up to 160 plain
+                characters, or up to 70 with emoji or special letters, the way phone companies count it. We do not charge extra when
+                you reach a limit: automated messages pause until the next month, new messages still arrive in your inbox, and you can
+                still reply yourself.
               </p>
               <p>Fees from Twilio, Meta, 360dialog and other providers you connect are charged by them, not by us.</p>
             </>

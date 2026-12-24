@@ -1,6 +1,10 @@
 /** The one plan on sale. The first five clients get the founding price and keep it. */
 export const FOUNDING_SEATS = 5;
-export const MESSAGES_PER_MONTH = 1000;
+/** What the plan includes. A conversation is one customer on one day, however many replies it takes. */
+export const CONVERSATIONS_PER_MONTH = 200;
+export const SMS_SEGMENTS_PER_MONTH = 500;
+/** Not sold and not shown: a stop for a runaway bot, far above what the plan includes. */
+export const MESSAGES_PER_MONTH = 5000;
 
 export type OfferId = "founding" | "standard";
 

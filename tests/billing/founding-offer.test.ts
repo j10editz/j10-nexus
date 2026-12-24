@@ -98,7 +98,7 @@ describe("first invoice with a setup fee", () => {
     });
 
     expect(result.action).toBe("invoice_paid_provisioned");
-    expect(saved).toMatchObject({ plan_id: "growth", monthly_message_limit: 1000, status: "active" });
+    expect(saved).toMatchObject({ plan_id: "growth", monthly_message_limit: 5000, status: "active" });
     expect(saved.current_period_end).toBe(new Date(1_802_592_000_000).toISOString());
   });
 });

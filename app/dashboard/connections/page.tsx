@@ -13,8 +13,8 @@ import TelegramConnect from "./TelegramConnect";
 import s from "./connections.module.css";
 
 export interface Channel {
-  kind: "whatsapp" | "bot" | "business" | "twilio";
-  logo: "whatsapp" | "telegram" | "twilio";
+  kind: "whatsapp" | "bot" | "business" | "twilio" | "calendar";
+  logo: "whatsapp" | "telegram" | "twilio" | "googlecalendar";
   id?: string;
   name: string;
   /** on: J10 answers here. fix: connected, but the owner must do something. off: not connected. */
@@ -26,7 +26,7 @@ export interface Channel {
 }
 
 const STATE = { on: ["good", "Connected"], fix: ["warn", "Needs attention"], off: ["", "Not connected"] } as const;
-const LATER = [["instagram", "Instagram"], ["messenger", "Messenger"], ["googlecalendar", "Google Calendar"]];
+const LATER = [["instagram", "Instagram"], ["messenger", "Messenger"]];
 
 async function read(url: string) {
   const response = await fetch(url, { cache: "no-store" });
@@ -73,6 +73,13 @@ function twilioChannel(row: any): Channel {
   return { ...base, state: "off", detail: "Text back missed calls and answer texts, with a Twilio number." };
 }
 
+function calendarChannel(row: any): Channel {
+  const base = { kind: "calendar", logo: "googlecalendar", name: "Google Calendar", id: row?.id ?? undefined } as const;
+  if (row?.status === "connected") return { ...base, state: "on", detail: "J10 never books over your events, and adds each booking to your calendar." };
+  if (["degraded", "error", "revoked"].includes(row?.status)) return { ...base, state: "fix", detail: "Google ended the permission. Until you connect it again, new bookings wait for your approval." };
+  return { ...base, state: "off", detail: "Keeps J10 from booking over your own events." };
+}
+
 function businessChannel(row: any): Channel {
   return {
     kind: "business", logo: "telegram", name: "Telegram Business", id: row.business_connection_id,
@@ -91,6 +98,8 @@ export default function ConnectionsPage() {
   const [open, setOpen] = useState<Channel["kind"] | null>(null);
   const [leaving, setLeaving] = useState<Channel | null>(null);
 
+  const [calendarNote, setCalendarNote] = useState<{ text: string; bad?: boolean } | null>(null);
+
   const load = useCallback(async () => {
     try {
       const [all, business, whatsapp] = await Promise.all([
@@ -105,6 +114,7 @@ export default function ConnectionsPage() {
         whatsappChannel(whatsapp.data, row("whatsapp")),
         ...(business.connection ? [businessChannel(business.connection)] : []),
         botChannel(row("telegram")),
+        calendarChannel(row("google-calendar")),
       ]);
       setFailed(false);
     } catch {
@@ -115,6 +125,39 @@ export default function ConnectionsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Google sends the owner back here with the result.
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    if (query.get("provider") !== "google-calendar") return;
+    setCalendarNote(query.get("integration_oauth") === "success"
+      ? { text: "Google Calendar is connected. Turn on Take bookings in AI Receptionist, Booking." }
+      : { text: "Google Calendar was not connected. Try again, and allow both permissions Google asks for.", bad: true });
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
+  async function connectCalendar() {
+    setCalendarNote(null);
+    let id = channels?.find((channel) => channel.kind === "calendar")?.id;
+    try {
+      if (!id) {
+        const response = await fetch("/api/integrations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ providerId: "google-calendar", environment: "production" }) });
+        const data = await response.json();
+        if (!response.ok || !data.integration?.id) throw new Error(data.error);
+        id = data.integration.id;
+      }
+      const url = `/api/integrations/${id}/oauth/authorize?returnTo=${encodeURIComponent("/dashboard/connections")}`;
+      // Asked first, so a missing server setting shows a message here instead of a page of code.
+      const check = await fetch(url, { redirect: "manual" });
+      if (check.type !== "opaqueredirect") {
+        const data = await check.json().catch(() => ({}));
+        throw new Error(check.status === 404 ? "Only an owner or admin can connect the calendar." : data.error);
+      }
+      window.location.assign(url);
+    } catch (error) {
+      setCalendarNote({ text: (error instanceof Error && error.message) || "Google Calendar could not be opened. Try again.", bad: true });
+    }
+  }
 
   const close = useCallback(() => setOpen(null), []);
   const bot = channels?.find((channel) => channel.kind === "bot");
@@ -130,10 +173,12 @@ export default function ConnectionsPage() {
 
       {failed && channels && <p className={ui.error} role="alert">This list could not be refreshed. <button type="button" onClick={() => void load()}><u>Try again</u></button></p>}
 
+      {calendarNote && <p className={calendarNote.bad ? ui.error : ui.good} role={calendarNote.bad ? "alert" : "status"}>{calendarNote.text}</p>}
+
       <div className={s.list}>
         {channels ? (
           <div className={`${ui.panel} ${ui.rows}`}>
-            {channels.map((channel) => <Row key={channel.kind} channel={channel} onConnect={() => setOpen(channel.kind)} onDisconnect={() => setLeaving(channel)} />)}
+            {channels.map((channel) => <Row key={channel.kind} channel={channel} onConnect={() => (channel.kind === "calendar" ? void connectCalendar() : setOpen(channel.kind))} onDisconnect={() => setLeaving(channel)} />)}
           </div>
         ) : failed ? (
           <div className={`${ui.panel} ${ui.empty}`}>

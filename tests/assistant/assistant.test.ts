@@ -4,7 +4,7 @@ import { answerFromRecords, nextQuestion, setupSteps, type AssistantSnapshot } f
 import { answerPublicQuestion } from "../../lib/marketing/public-faq";
 import { normalizeReviewLink, reviewRequest } from "../../lib/marketing/review-request";
 
-const empty: AssistantSnapshot = { channels: [], hasServices: false, hasHours: false, waiting: 0, newLeads: 0, upcoming: [], messagesUsed: 0, messageLimit: 1000 };
+const empty: AssistantSnapshot = { channels: [], hasServices: false, hasHours: false, waiting: 0, newLeads: 0, upcoming: [], usage: null };
 const ready: AssistantSnapshot = { ...empty, channels: ["Telegram"], hasServices: true, hasHours: true };
 
 describe("dashboard assistant", () => {
@@ -18,14 +18,14 @@ describe("dashboard assistant", () => {
   it("answers with the business's own numbers", () => {
     expect(answerFromRecords("Any unread messages?", { ...ready, waiting: 1 })?.text).toBe("1 conversation has unread messages.");
     expect(answerFromRecords("New leads", { ...ready, newLeads: 4 })?.text).toBe("4 new contacts in the last 7 days.");
-    expect(answerFromRecords("How many messages have I used?", { ...ready, messagesUsed: 250 })?.text).toContain("250 of 1,000");
+    expect(answerFromRecords("How many messages have I used?", { ...ready, usage: { conversations: 25, smsSegments: 90 } })?.text).toContain("25 of 200 AI conversations and 90 of 500 text segments");
     const jobs = answerFromRecords("Upcoming jobs", { ...ready, upcoming: [{ title: "Water heater", at: "2026-12-28T20:00:00Z" }] }, "America/New_York");
     expect(jobs?.text).toContain("3:00 PM: Water heater");
   });
 
-  it("does not claim features that are not live", () => {
-    expect(answerFromRecords("Does missed call text back work?", ready)?.text).toContain("isn't live yet");
-    expect(answerFromRecords("Can you send a reminder?", ready)?.text).toContain("aren't live yet");
+  it("says what each service needs", () => {
+    expect(answerFromRecords("Does missed call text back work?", ready)?.text).toContain("With a Twilio number connected");
+    expect(answerFromRecords("Can you send a reminder?", ready)?.text).toContain("a day and two hours before");
   });
 
   it("knows its CEO and how data is protected", () => {

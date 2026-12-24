@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { callGeminiAPI } from "@/lib/ai/telegram-assistant";
 import { answerFromRecords, nextQuestion, PRODUCT_GUIDE, setupSteps, type AssistantSnapshot } from "@/lib/assistant/answer";
 import { createServerSupabaseClient } from "@/lib/auth";
+import { planUsage } from "@/lib/billing/plan-caps";
 import { requireApiWorkspaceContext } from "@/lib/workspaces/server";
 
 const CHANNELS: Record<string, string> = {
@@ -36,7 +37,7 @@ async function loadSnapshot(workspaceId: string): Promise<AssistantSnapshot> {
     supabase.from("contacts").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).gte("created_at", weekAgo),
     supabase.from("crm_bookings").select("title, scheduled_at").eq("workspace_id", workspaceId).eq("status", "scheduled")
       .gte("scheduled_at", new Date().toISOString()).order("scheduled_at").limit(3),
-    supabase.from("workspace_subscriptions").select("messages_used_this_period, monthly_message_limit").eq("workspace_id", workspaceId).maybeSingle(),
+    supabase.from("workspace_subscriptions").select("plan_id").eq("workspace_id", workspaceId).maybeSingle(),
   ]);
 
   const failed = [bot, integrations, unread, leads, bookings, subscription].find((result) => result.error);
@@ -50,8 +51,7 @@ async function loadSnapshot(workspaceId: string): Promise<AssistantSnapshot> {
     waiting: unread.count ?? 0,
     newLeads: leads.count ?? 0,
     upcoming: (bookings.data ?? []).map((row) => ({ title: row.title, at: row.scheduled_at })),
-    messagesUsed: subscription.data?.messages_used_this_period ?? 0,
-    messageLimit: subscription.data?.monthly_message_limit ?? 0,
+    usage: subscription.data?.plan_id === "growth" ? await planUsage(supabase, workspaceId) : null,
   };
 }
 

@@ -5,7 +5,9 @@ import { resolvePlanLimits } from "@/lib/billing/stripe-webhook";
 describe("Billing Subscription API & Tier Alignment", () => {
   it("sells exactly one plan and keeps the old ones private", () => {
     expect(PUBLIC_PLANS.map((plan) => plan.id)).toEqual(["growth"]);
-    expect(PUBLIC_PLANS[0]).toMatchObject({ price: 149, setupFee: 299, messageLimit: 1000 });
+    expect(PUBLIC_PLANS[0]).toMatchObject({ price: 149, setupFee: 299, messageLimit: 5000 });
+    // The site, the terms and the counter promise the same thing.
+    expect(PUBLIC_PLANS[0].features).toContain("200 AI conversations and 500 text segments a month");
     expect(PUBLIC_PLANS[0].annualPrice).toBeUndefined();
 
     // Existing subscriptions on old plans still resolve.

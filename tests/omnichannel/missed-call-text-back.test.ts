@@ -120,7 +120,7 @@ describe("AI text replies", () => {
   });
 
   it("stops answering after too many replies in an hour and alerts the owner", async () => {
-    mocks.outbound = 10;
+    mocks.outbound = 20;
     await reply("auto-reply");
     expect(mocks.generate).not.toHaveBeenCalled();
     expect(mocks.alert).toHaveBeenCalledOnce();

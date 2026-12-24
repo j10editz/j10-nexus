@@ -10,6 +10,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { billingAlert, getWorkspaceBotConfig, handoffAlert, NO_BOOKING_LINK, redactPii, unansweredAlert } from "@/lib/ai/telegram-assistant";
 import { optOutConfirmation, optOutRequest, setThreadOptOut } from "@/lib/messaging/opt-out";
 import { alertWorkspaceOwners } from "@/lib/notifications/owner-alerts";
+import { assertPlanCaps } from "@/lib/billing/plan-caps";
+import { bookingFor, bookingReply, redactCustomer, withoutBookings } from "@/lib/booking/desk";
 import { assertWorkspaceEntitlement, BillingRequiredError, recordVerifiedWorkspaceUsage } from "@/lib/billing/entitlements";
 import { WHATSAPP_RUNTIME_ADAPTER } from "@/lib/integrations/providers/whatsapp/adapter";
 import { WHATSAPP_ACTION_CAPABILITY_IDS } from "@/types/integration-whatsapp";
@@ -240,9 +242,10 @@ export async function generateAndSendWhatsAppAIResponse(
 
   // 4. Entitlement & Quota Verification
   try {
-    await assertWorkspaceEntitlement(supabase, workspaceId, {
+    const plan = await assertWorkspaceEntitlement(supabase, workspaceId, {
       requiredMessages: 1,
     });
+    await assertPlanCaps(supabase, plan, { workspaceId, threadId, sms: channel === "sms", conversation: true });
   } catch (billingErr) {
     // A database hiccup is not a billing problem, so let the job retry.
     if (!(billingErr instanceof BillingRequiredError)) throw billingErr;
@@ -255,18 +258,46 @@ export async function generateAndSendWhatsAppAIResponse(
     };
   }
 
+  /** Texts are counted when sent. */
+  const count = async (sendResult: Awaited<ReturnType<typeof sendReply>>) => {
+    if (channel !== "whatsapp" || sendResult.deliveryStatus !== "sent") return;
+    try {
+      await recordVerifiedWorkspaceUsage(supabase, {
+        workspaceId,
+        metricName: "whatsapp_outbound",
+        quantity: 1,
+        idempotencyKey: `usage_${sendResult.outboundWamid || inboundWamid}`,
+        metadata: {
+          wamid: sendResult.outboundWamid,
+          inboundWamid,
+          channel: "whatsapp",
+        },
+      });
+    } catch (usageErr) {
+      console.error("WhatsApp usage was not recorded:", usageErr instanceof Error ? usageErr.message : "unknown error");
+    }
+  };
+
+  // Booking runs on fixed rules, so it is free and customer details never reach an AI.
+  const booking = await bookingReply({ supabase, workspaceId, threadId, contactId: thread?.contact_id, config: botConfig, messageKey: inboundWamid }, inboundText);
+  if (booking) {
+    const sent = await sendReply({ supabase, workspaceId, integrationId, threadId, recipientPhone, text: booking, inboundWamid, booking: true });
+    await count(sent);
+    return { replyText: booking, ...sent };
+  }
+
   // 5. Fetch past conversation history (up to 10 messages)
   const history: Array<{ role: "user" | "model"; text: string }> = [];
   try {
     const { data: pastMsgs } = await supabase
       .from("inbox_messages")
-      .select("direction, content, message_type")
+      .select("direction, content, message_type, metadata")
       .eq("thread_id", threadId)
       .order("created_at", { ascending: false })
       .limit(10);
 
     if (pastMsgs && pastMsgs.length > 0) {
-      for (const m of pastMsgs.reverse()) {
+      for (const m of withoutBookings(pastMsgs.reverse())) {
         if (m.message_type !== "system" && m.content && m.content.trim()) {
           history.push({
             role: m.direction === "inbound" ? "user" : "model",
@@ -339,7 +370,7 @@ ${formattedFaqs || "No specific FAQs provided."}
 ${groundingPrompt ? `\nCOMPANY KNOWLEDGE:\n${groundingPrompt}\n` : ""}
 ${clockPrompt(botConfig.timezone)}
 
-${industryPrompt(botConfig.industry)}
+${industryPrompt(botConfig.industry, Boolean(bookingFor(botConfig)))}
 
 RESPONSE GUIDELINES:
 ${channel === "sms"
@@ -350,8 +381,12 @@ ${channel === "sms"
   let replyText = "";
   if (geminiKey) {
     try {
-      const sanitized = redactPii(inboundText);
-      const aiResponse = await callGeminiAPI(geminiKey, sanitized, systemInstruction, history);
+      const { data: contact } = thread?.contact_id
+        ? await supabase.from("contacts").select("name").eq("id", thread.contact_id).eq("workspace_id", workspaceId).maybeSingle()
+        : { data: null };
+      const safe = (text: string) => redactCustomer(text, contact?.name || senderName);
+      const safeHistory = history.map((item) => ({ ...item, text: safe(item.text) }));
+      const aiResponse = await callGeminiAPI(geminiKey, safe(inboundText), systemInstruction, safeHistory);
       if (aiResponse) {
         replyText = aiResponse;
       }
@@ -377,24 +412,8 @@ ${channel === "sms"
     inboundWamid,
   });
 
-  // 9. If send succeeded, atomically record verified usage in billing ledger (texts are counted when sent)
-  if (channel === "whatsapp" && sendResult.deliveryStatus === "sent") {
-    try {
-      await recordVerifiedWorkspaceUsage(supabase, {
-        workspaceId,
-        metricName: "whatsapp_outbound",
-        quantity: 1,
-        idempotencyKey: `usage_${sendResult.outboundWamid || inboundWamid}`,
-        metadata: {
-          wamid: sendResult.outboundWamid,
-          inboundWamid,
-          channel: "whatsapp",
-        },
-      });
-    } catch (usageErr) {
-      console.error("WhatsApp usage was not recorded:", usageErr instanceof Error ? usageErr.message : "unknown error");
-    }
-  }
+  // 9. Count the reply
+  await count(sendResult);
 
   return {
     replyText,
@@ -411,7 +430,7 @@ async function sendSmsOutbound(args: Parameters<typeof sendWhatsAppOutbound>[0])
     recipient: args.recipientPhone,
     body: args.text,
     senderName: "AI Receptionist",
-    metadata: { idempotencyKey: `reply_${args.inboundWamid}` },
+    metadata: { idempotencyKey: `reply_${args.inboundWamid}`, is_ai_generated: true, ...(args.booking ? { booking: true } : {}) },
   });
   return sent.success
     ? { deliveryStatus: "sent", outboundWamid: sent.externalMessageId || undefined }
@@ -430,6 +449,7 @@ async function sendWhatsAppOutbound(args: {
   recipientPhone: string;
   text: string;
   inboundWamid: string;
+  booking?: boolean;
 }): Promise<{ deliveryStatus: "sent" | "failed"; outboundWamid?: string; error?: string }> {
   const {
     supabase,
@@ -555,6 +575,7 @@ async function sendWhatsAppOutbound(args: {
         inbound_wamid: inboundWamid,
         recipient_phone: digits,
         is_ai_generated: true,
+        ...(args.booking ? { booking: true } : {}),
       },
     });
 

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type BookingType =
+  | "appointment"
   | "executive_walkthrough"
   | "discovery_call"
   | "technical_demo"
@@ -8,6 +9,7 @@ export type BookingType =
   | "onboarding";
 
 export type BookingStatus =
+  | "pending"
   | "scheduled"
   | "completed"
   | "canceled"

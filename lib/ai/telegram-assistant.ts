@@ -11,6 +11,8 @@ import { telegramMessageKey } from "@/lib/telegram/message-key";
 import { assertWorkspaceEntitlement, BillingRequiredError, recordVerifiedWorkspaceUsage } from "@/lib/billing/entitlements";
 import { optOutConfirmation, optOutRequest, setThreadOptOut } from "@/lib/messaging/opt-out";
 import { alertWorkspaceOwners } from "@/lib/notifications/owner-alerts";
+import { assertPlanCaps } from "@/lib/billing/plan-caps";
+import { bookingFor, bookingReply, redactCustomer, withoutBookings } from "@/lib/booking/desk";
 
 export interface TelegramAIMessageInput {
   supabase: SupabaseClient;
@@ -18,6 +20,8 @@ export interface TelegramAIMessageInput {
   threadId: string;
   chatId: string | number;
   messageText: string;
+  /** Stays the same when the message is tried again. */
+  messageKey?: string;
   senderName: string;
   token?: string;
   businessConnectionId?: string;
@@ -53,6 +57,10 @@ export interface BotConfiguration {
   industry?: string;
   /** Empty until the business picks one. */
   timezone?: string;
+  /** Opening hours and booking rules. Read with bookingSettings(). */
+  booking?: unknown;
+  /** On unless the owner switched it off. */
+  missed_call_text?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -402,7 +410,8 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
 
   // 3. Automated replies need an active plan with messages left
   try {
-    await assertWorkspaceEntitlement(supabase, workspaceId, { requiredMessages: 1 });
+    const plan = await assertWorkspaceEntitlement(supabase, workspaceId, { requiredMessages: 1 });
+    await assertPlanCaps(supabase, plan, { workspaceId, threadId, sms: false, conversation: true });
   } catch (billingErr) {
     if (!(billingErr instanceof BillingRequiredError)) throw billingErr;
     await alertWorkspaceOwners(supabase, billingAlert(workspaceId, billingErr.message));
@@ -432,18 +441,30 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
   // 4. Extract and Preserve Contact Details if provided in free text
   await extractAndPreserveLeadInfo(supabase, workspaceId, threadId, thread?.contact_id, messageText, senderName);
 
+  // Booking runs on fixed rules, so it is free and customer details never reach an AI.
+  const booking = await bookingReply(
+    { supabase, workspaceId, threadId, contactId: thread?.contact_id, config: botConfig, messageKey: input.messageKey ?? `${Date.now()}` },
+    plainMessage(messageText),
+  );
+  if (booking) {
+    if (input.onBeforeSend && (await input.onBeforeSend()) === false) return { replyText: booking, deliveryStatus: "failed", error: "aborted_by_presend_hook" };
+    const sendRes = await sendTelegramOutbound(supabase, workspaceId, threadId, chatId, booking, token, businessName, businessConnectionId, false, true);
+    await countTelegramReply(supabase, workspaceId, threadId, sendRes);
+    return { replyText: booking, ...sendRes };
+  }
+
   // 5. Fetch Recent Conversation Context (Max 10 messages for safety and cost control)
   const history: Array<{ role: "user" | "model"; text: string }> = [];
   try {
     const { data: pastMsgs } = await supabase
       .from("inbox_messages")
-      .select("direction, content, message_type")
+      .select("direction, content, message_type, metadata")
       .eq("thread_id", threadId)
       .order("created_at", { ascending: false })
       .limit(10);
 
     if (pastMsgs && pastMsgs.length > 0) {
-      for (const m of pastMsgs.reverse()) {
+      for (const m of withoutBookings(pastMsgs.reverse())) {
         if (m.message_type !== "system" && m.content && m.content.trim()) {
           history.push({
             role: m.direction === "inbound" ? "user" : "model",
@@ -458,6 +479,7 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
 
   // 6. Fetch Existing Lead Information with PII protection (do not send raw phone/email/cards to AI)
   let knownLeadInfo = "";
+  let contactName = senderName;
   if (thread?.contact_id) {
     const { data: contact } = await supabase
       .from("contacts")
@@ -467,6 +489,7 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
 
     if (contact) {
       const parts: string[] = [];
+      if (contact.name) contactName = contact.name;
       if (contact.name) parts.push("Name: [OnFile]");
       if (contact.deal_stage) parts.push(`Stage: ${contact.deal_stage}`);
       if (contact.email) parts.push("Email: [OnFile]");
@@ -538,7 +561,7 @@ ${knownLeadInfo || "No customer contact details captured yet."}
 
 ${clockPrompt(botConfig.timezone)}
 
-${industryPrompt(botConfig.industry)}
+${industryPrompt(botConfig.industry, Boolean(bookingFor(botConfig)))}
 
 RESPONSE GUIDELINES:
 - Keep Telegram responses concise (2 to 4 punchy sentences or clear bullet points).
@@ -550,8 +573,9 @@ RESPONSE GUIDELINES:
   // 9. Execute LLM Call with Grounding, PII Redaction, and 20s Timeout
   if (geminiKey) {
     try {
-      const sanitizedPrompt = redactPii(plainMessage(messageText));
-      const aiReply = await callGeminiAPI(geminiKey, sanitizedPrompt, systemInstruction, history);
+      const safe = (text: string) => redactCustomer(text, contactName);
+      const safeHistory = history.map((item) => ({ ...item, text: safe(item.text) }));
+      const aiReply = await callGeminiAPI(geminiKey, safe(plainMessage(messageText)), systemInstruction, safeHistory);
       if (aiReply) {
         replyText = aiReply;
       }
@@ -643,7 +667,8 @@ async function sendTelegramOutbound(
   explicitToken?: string,
   businessName?: string,
   businessConnectionId?: string,
-  evenIfPaused = false
+  evenIfPaused = false,
+  isBooking = false
 ): Promise<Omit<TelegramAIResponseResult, "replyText">> {
   const { html: formattedHtml, plain: plainText } = formatTelegramHtml(replyText);
 
@@ -766,6 +791,7 @@ async function sendTelegramOutbound(
       metadata: {
         senderName: `${businessName || "AI"} (24/7 Assistant)`,
         isAiGenerated: true,
+        ...(isBooking ? { booking: true } : {}),
         telegram_chat_id: String(chatId),
         telegram_message_id: externalMessageId,
         ambiguous_delivery: isAmbiguous,

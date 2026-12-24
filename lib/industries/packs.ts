@@ -4,6 +4,10 @@ export interface IndustryPack {
   services: string[];
   /** What the bot asks before it hands a request to the team. */
   ask: string;
+  /** The one question asked before a time is booked. */
+  detail?: Record<"en" | "es", string> & { /** The first message may already answer it. */ known?: RegExp };
+  /** Danger comes before booking. Matched in English and Spanish without accents. */
+  danger?: { when: RegExp } & Record<"en" | "es", string>;
   /** Limits that matter in this industry. */
   rules: string[];
   /** Told to the owner when they pick this type. */
@@ -25,6 +29,12 @@ export const INDUSTRY_PACKS = {
     label: "Plumbing & HVAC",
     services: ["Service call", "Drain cleaning", "Leak repair", "Water heater", "Heating repair", "AC repair", "Maintenance visit"],
     ask: "what is wrong, whether it is urgent, the service address, and their preferred day and time",
+    detail: { en: "What is the service address, and what is going on?", es: "¿Cuál es la dirección y qué está pasando?" },
+    danger: {
+      when: /\b(smell|smells|smelling|leak|leaking|hissing)\b.{0,20}\bgas\b(?! water heater)|\bgas\b(?! water heater).{0,20}\b(leak|leaking|smell|odor)\b|\bcarbon monoxide\b|\bco (alarm|detector)\b|\b(huele|olor|fuga|escape)\b.{0,12}\bgas\b|\bmonoxido\b/,
+      en: "If you smell gas or a carbon monoxide alarm is sounding, leave now and do not touch any switch or appliance. From outside, call 911 or your gas company. Then write to us and we will help.",
+      es: "Si huele a gas o suena una alarma de monóxido, salga ahora y no toque interruptores ni aparatos. Desde afuera, llame al 911 o a la compañía de gas. Después escríbanos y le ayudamos.",
+    },
     rules: [
       "If they smell gas or a carbon monoxide alarm is sounding, that comes before everything else: tell them to leave now without touching switches or appliances, then call 911 or the gas company from outside. Do not ask for booking details.",
       "Never explain how to do gas, electrical or refrigerant repairs.",
@@ -42,6 +52,7 @@ export const INDUSTRY_PACKS = {
     label: "Restaurant",
     services: ["Dine-in", "Takeout", "Catering", "Private events"],
     ask: "party size, day and time, and a name for a reservation; or the date, headcount and budget for catering",
+    detail: { en: "How many people?", es: "¿Para cuántas personas?", known: /\b(for|of|para) (\d+|two|three|four|five|six|seven|eight|nine|ten|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\b/ },
     rules: [
       "Never say any food or drink is safe for an allergy, even if the business information suggests it. Ask them to confirm allergies with the staff directly.",
       "A table or an order is a request until the team confirms it.",
@@ -52,6 +63,7 @@ export const INDUSTRY_PACKS = {
     label: "Auto repair",
     services: ["Diagnostic", "Oil change", "Brakes", "Tires", "Battery", "Inspection"],
     ask: "year, make and model, what the car is doing, whether it still drives, and their preferred drop-off day",
+    detail: { en: "What year, make and model is the car, and what is it doing?", es: "¿Qué año, marca y modelo es el auto, y qué le pasa?" },
     rules: [
       "If the brakes or steering are failing, or there is smoke or a fuel smell, tell them not to drive it and offer a team member.",
       "Never diagnose a fault or quote a repair that is not in the price list. The shop confirms after looking at the car.",
@@ -62,6 +74,12 @@ export const INDUSTRY_PACKS = {
     label: "Clinic & dental",
     services: ["New patient visit", "Check-up", "Cleaning", "Consultation", "Follow-up visit"],
     ask: "whether they are a new or returning patient, the type of visit, and their preferred day and time",
+    detail: { en: "Are you a new or returning patient? Please don't send health details here.", es: "¿Es paciente nuevo o ya ha venido? Por favor, no envíe datos de salud por aquí." },
+    danger: {
+      when: /\b(chest pain|can'?t breathe|cannot breathe|trouble breathing|overdose|unconscious|heavy bleeding|bleeding (a lot|badly)|suicid\w*|heart attack|stroke|dolor de pecho|no puedo respirar|sangrando mucho|sobredosis|infarto)\b/,
+      en: "This may be an emergency. Please call 911 or go to the nearest emergency room now.",
+      es: "Esto puede ser una emergencia. Llame al 911 o vaya a la sala de emergencias más cercana ahora.",
+    },
     rules: [
       "You only handle scheduling and general office questions. Never give medical or dental advice, a diagnosis or medication guidance.",
       "Never ask for symptoms, medical history, date of birth or insurance numbers. If they share any, do not repeat them; say the office will discuss it by phone or in person.",
@@ -74,6 +92,7 @@ export const INDUSTRY_PACKS = {
     label: "Real estate",
     services: ["Buyer consultation", "Seller consultation", "Home valuation", "Property showing", "Rental inquiry"],
     ask: "whether they are buying, selling or renting, the area or listing, budget, timeline, and a good time to talk",
+    detail: { en: "Which property or area is it about?", es: "¿De qué propiedad o zona se trata?" },
     rules: [
       "Follow fair housing law: never describe or recommend an area by who lives there, including race, color, religion, sex, national origin, families with children or disability, and never rate its safety or schools. Offer facts about the property and a team member.",
       "Never state a home's value, or give legal, tax or mortgage advice.",
@@ -92,12 +111,14 @@ export function industryId(value: unknown): IndustryId {
 }
 
 /** The part of the bot's instructions that depends on the type of business. */
-export function industryPrompt(value: unknown): string {
+export function industryPrompt(value: unknown, booking = false): string {
   const pack: IndustryPack = INDUSTRY_PACKS[industryId(value)];
   return [
     `HOW TO HANDLE REQUESTS (${pack.label}):`,
     `- Before handing a request to the team, find out ${pack.ask}. Ask one or two things at a time and never repeat what they already told you.`,
-    "- You cannot confirm an appointment, order or reservation yourself. Say the team will confirm it.",
+    booking
+      ? "- A separate booking system takes appointments in this chat. When they want one, tell them to write BOOK, or their service with a day and time. To move or cancel one, they write CHANGE. You cannot see the schedule: never say a time is free, booked, moved or canceled."
+      : "- You cannot confirm an appointment, order or reservation yourself. Say the team will confirm it.",
     ...pack.rules.map((rule) => `- ${rule}`),
   ].join("\n");
 }
