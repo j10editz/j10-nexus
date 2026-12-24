@@ -2,6 +2,7 @@ import {
   NextRequest,
   NextResponse,
 } from "next/server";
+import { reportProblem } from "@/lib/health/problem-alert";
 
 import { createServerSupabaseClient } from "@/lib/auth";
 import {
@@ -959,6 +960,7 @@ export async function POST(
       results,
     });
   } catch (error) {
+    await reportProblem("Scheduler", error);
     console.error(
       "J10 scheduler fatal error:",
       error

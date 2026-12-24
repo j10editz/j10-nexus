@@ -169,8 +169,8 @@ describe("Telegram replies", () => {
 
   it("stops without an active plan and alerts the owner once", async () => {
     const db = database({ inbox_threads: [thread()], workspace_memberships: [owner] });
-    expect((await ask(db, "/services")).suppressed).toBe("billing_or_quota_exceeded");
-    await ask(db, "/services");
+    expect((await ask(db, "/privacy")).suppressed).toBe("billing_or_quota_exceeded");
+    await ask(db, "/privacy");
     expect(network).not.toHaveBeenCalled();
     expect(db.tables.notifications).toHaveLength(1);
     expect(db.tables.notifications[0]).toMatchObject({ user_id: "owner-1", type: "billing" });
@@ -178,16 +178,16 @@ describe("Telegram replies", () => {
 
   it("counts each delivered reply", async () => {
     const db = database({ inbox_threads: [thread()], workspace_subscriptions: [paid] });
-    expect((await ask(db, "/services")).deliveryStatus).toBe("sent");
+    expect((await ask(db, "/privacy")).deliveryStatus).toBe("sent");
     expect(db.rpcCalls.map((call) => call.name)).toEqual(["record_verified_workspace_usage"]);
   });
 
   it("says the team was alerted only when it was", async () => {
     const withOwner = database({ inbox_threads: [thread()], workspace_memberships: [owner] });
-    expect((await ask(withOwner, "/human")).replyText).toContain("has been alerted");
+    expect((await ask(withOwner, "Can I talk to a real person?")).replyText).toContain("has been alerted");
     expect(withOwner.tables.notifications).toHaveLength(1);
     const withoutOwner = database({ inbox_threads: [thread()] });
-    expect((await ask(withoutOwner, "/human")).replyText).not.toContain("has been alerted");
+    expect((await ask(withoutOwner, "Can I talk to a real person?")).replyText).not.toContain("has been alerted");
   });
 
   it("obeys STOP until START, even without a plan", async () => {
@@ -196,7 +196,7 @@ describe("Telegram replies", () => {
     expect(network).toHaveBeenCalledTimes(1);
     expect(db.tables.inbox_threads[0].metadata.optedOut).toBe(true);
 
-    expect((await ask(db, "/services")).suppressed).toBe("customer_opted_out");
+    expect((await ask(db, "/privacy")).suppressed).toBe("customer_opted_out");
     expect(network).toHaveBeenCalledTimes(1);
 
     await ask(db, "/start");
@@ -207,10 +207,10 @@ describe("Telegram replies", () => {
   it("wakes a paused chat on /start and still confirms /stop there", async () => {
     const paused = { aiBotEnabled: false, humanHandoff: true };
     const db = database({ inbox_threads: [thread(paused)], workspace_subscriptions: [paid] });
-    expect((await ask(db, "/services")).suppressed).toBe("ai_disabled_or_human_handoff");
+    expect((await ask(db, "/privacy")).suppressed).toBe("ai_disabled_or_human_handoff");
     expect(network).not.toHaveBeenCalled();
     expect((await ask(db, "/start")).deliveryStatus).toBe("sent");
-    expect((await ask(db, "/services")).deliveryStatus).toBe("sent");
+    expect((await ask(db, "/privacy")).deliveryStatus).toBe("sent");
 
     network.mockClear();
     const stopping = database({ inbox_threads: [thread(paused)] });

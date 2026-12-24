@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getActiveWorkspaceContext } from "@/lib/workspaces/server";
 import { createServerSupabaseClient } from "@/lib/auth";
 import { getWorkspaceBotConfig } from "@/lib/ai/telegram-assistant";
+import { validTimeZone } from "@/lib/ai/clock";
 import { industryId } from "@/lib/industries/packs";
 
 export async function GET() {
@@ -65,6 +66,7 @@ export async function POST(req: Request) {
       ai_enabled: body.ai_enabled !== false,
       privacy_policy_url: body.privacy_policy_url?.trim() || "",
       ...(body.industry === undefined ? {} : { industry: industryId(body.industry) }),
+      ...(body.timezone === undefined ? {} : { timezone: validTimeZone(body.timezone) ?? "" }),
       updated_at: new Date().toISOString(),
     };
 

@@ -22,6 +22,7 @@ type BotConfigForm = {
   services: ServiceItem[];
   pricing_details: string;
   business_hours: string;
+  timezone: string;
   faqs: FaqItem[];
   booking_link: string;
   tone: string;
@@ -78,11 +79,12 @@ function Receptionist() {
         services: Array.isArray(saved.services) ? saved.services : [],
         pricing_details: saved.pricing_details || "",
         business_hours: saved.business_hours || "",
+        timezone: saved.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
         faqs: Array.isArray(saved.faqs) ? saved.faqs : [],
         booking_link: saved.booking_link || "",
         tone: saved.tone || "professional",
         supported_languages: saved.supported_languages || ["English"],
-        escalation_instructions: saved.escalation_instructions || "Forward to live specialist team",
+        escalation_instructions: saved.escalation_instructions || "",
         welcome_message: saved.welcome_message || "",
         ai_enabled: saved.ai_enabled !== false,
         privacy_policy_url: saved.privacy_policy_url || "",
@@ -209,6 +211,7 @@ function Receptionist() {
                 {pack.notice && <p className={`${ui.wide} ${s.warn}`}>{pack.notice}</p>}
                 <label className={ui.wide}>What you do<textarea rows={3} value={form.description} onChange={(event) => set({ description: event.target.value })} placeholder="One or two sentences, the way you say it to a customer." /></label>
                 <label>Hours<input value={form.business_hours} onChange={(event) => set({ business_hours: event.target.value })} placeholder="Mon to Fri, 9 to 6" /></label>
+                <label>Time zone<select value={form.timezone} onChange={(event) => set({ timezone: event.target.value })}>{[...new Set([form.timezone, ...Intl.supportedValuesOf("timeZone")])].map((zone) => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}</select></label>
                 <label>How J10 sounds<select value={form.tone} onChange={(event) => set({ tone: event.target.value })}>{TONES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
                 <fieldset className={ui.wide}>
                   <legend>Languages</legend>

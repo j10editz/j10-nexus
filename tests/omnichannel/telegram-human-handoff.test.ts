@@ -56,19 +56,19 @@ describe("asking for a person on Telegram", () => {
 
   it("tells the customer, then pauses the AI", async () => {
     const tables = { workspaces: { name: "Acme" }, inbox_threads: { id: "thread-a", metadata: { receiving_bot_id: "official" } } };
-    const result = await ask(tables, "/human");
+    const result = await ask(tables, "I want to talk to a person");
     expect(result.deliveryStatus).toBe("sent");
-    expect(String(telegram.mock.calls[0][1]?.body)).toContain("Human Specialist");
+    expect(String(telegram.mock.calls[0][1]?.body)).toContain("Send START to use the automated assistant again");
     expect(tables.inbox_threads.metadata).toMatchObject({ humanHandoff: true, aiBotEnabled: false, receiving_bot_id: "official" });
 
     telegram.mockClear();
-    await ask(tables, "/services");
+    await ask(tables, "/privacy");
     expect(telegram).not.toHaveBeenCalled();
   });
 
-  it("keeps the bot link when a customer books", async () => {
+  it("keeps the bot link on a fixed reply", async () => {
     const tables = { workspaces: { name: "Acme" }, inbox_threads: { id: "thread-a", metadata: { receiving_bot_id: "bot-1" } }, workspace_subscriptions: PAID };
-    await ask(tables, "/book");
-    expect(tables.inbox_threads.metadata).toMatchObject({ receiving_bot_id: "bot-1", appointmentRequestPending: true });
+    await ask(tables, "/start");
+    expect(tables.inbox_threads.metadata).toMatchObject({ receiving_bot_id: "bot-1" });
   });
 });

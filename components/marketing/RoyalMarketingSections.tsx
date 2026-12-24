@@ -2,18 +2,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft,ArrowRight,CalendarCheck,Check,ChevronDown,Cpu,CreditCard,Inbox,LayoutDashboard,LockKeyhole,MessageSquareText,ShieldCheck,Target,UserRoundCheck,Workflow } from "lucide-react";
+import { ArrowLeft,ArrowRight,BookOpen,CalendarCheck,Check,ChevronDown,Cpu,Inbox,LayoutDashboard,LockKeyhole,MessageSquareText,ShieldCheck,Target,UserRoundCheck,Workflow } from "lucide-react";
 import MascotPortal from "./MascotPortal";
 import PlanCard from "./PlanCard";
 import s from "./royal-marketing.module.css";
 import { INDUSTRY_PACKS, type IndustryPack } from "@/lib/industries/packs";
 
 const stages=[
-  {name:"Lead captured",summary:"A new inquiry arrives from your website, ad, message or form.",outcome:"The opportunity is saved instantly, with its source and contact details."},
+  {name:"Lead captured",summary:"A new inquiry arrives by text, WhatsApp or Telegram.",outcome:"The opportunity is saved instantly, with its source and contact details."},
   {name:"J10 answers",summary:"J10 responds using the business information and rules you approved.",outcome:"The customer receives a fast, consistent answer without waiting on your team."},
   {name:"Lead qualified",summary:"The AI operator asks the right questions to understand intent and fit.",outcome:"High-value opportunities are identified and ready for action."},
   {name:"Time requested",summary:"Qualified customers share the time that suits them.",outcome:"You confirm it from your dashboard, or take over the chat yourself."},
-  {name:"Payment link sent",summary:"Send a secure Stripe payment link in the same conversation.",outcome:"The payment status stays next to the customer."},
   {name:"Follow-up",summary:"Estimate follow-up and review requests, rolling out to founding clients.",outcome:"Quotes stop going quiet because somebody got busy."},
 ];
 const trades: IndustryPack[]=Object.values(INDUSTRY_PACKS);
@@ -22,8 +21,8 @@ const products=[
   {title:"Unified Inbox",detail:"Telegram, WhatsApp and SMS in one place, with instant takeover.",icon:Inbox},
   {title:"AI Receptionist",detail:"Answers from your services, prices and rules. Nothing invented.",icon:Cpu},
   {title:"Lead Center",detail:"Every customer and conversation, saved with contact details.",icon:Target},
-  {title:"Booking",detail:"Requested jobs and confirmed times on one simple schedule.",icon:CalendarCheck},
-  {title:"Payment links",detail:"Send a secure Stripe link and see when it is paid.",icon:CreditCard},
+  {title:"Booking",detail:"Your appointments on one simple schedule. You confirm every time.",icon:CalendarCheck},
+  {title:"Knowledge",detail:"The facts J10 may use: your services, prices and policies.",icon:BookOpen},
 ];
 const trustItems=[
   {title:"Protected credentials",copy:"Connection secrets are encrypted and never exposed in the client interface.",icon:LockKeyhole},

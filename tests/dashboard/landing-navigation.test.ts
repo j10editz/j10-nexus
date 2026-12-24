@@ -13,7 +13,7 @@ describe("landing page navigation", () => {
 
   it("centers the public story on the approved launch capabilities", async () => {
     const source = await readFile("components/marketing/RoyalHero.tsx", "utf8");
-    for (const capability of ["AI Receptionist", "Lead\\nQualification", "Appointment\\nBooking", "Unified\\nInbox", "CRM", "Payment\\nLinks"]) {
+    for (const capability of ["AI Receptionist", "Lead\\nQualification", "Appointment\\nBooking", "Unified\\nInbox", "CRM", "Missed-call\\nText-back"]) {
       expect(source).toContain(capability);
     }
   });

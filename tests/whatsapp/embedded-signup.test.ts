@@ -633,6 +633,14 @@ describe("WhatsApp Embedded Signup Flow - CTO Security Hardened", () => {
       expect(updateCount).toBeGreaterThan(0);
     });
 
+    it("never calls a number connected while Meta is not delivering its messages", async () => {
+      const { getWhatsAppConnectionStatus } = await import("@/lib/whatsapp/embedded-signup");
+      const row = { id: "int-1", status: "connected", public_configuration: { webhook_subscribed: false } };
+      const chain: Record<string, unknown> = { select: () => chain, eq: () => chain, order: () => chain, limit: () => chain, maybeSingle: async () => ({ data: row, error: null }) };
+      const status = await getWhatsAppConnectionStatus({ from: () => chain } as never, "ws-1");
+      expect(status).toMatchObject({ connected: false, status: "action_required", qualityRating: null, verificationStatus: null });
+    });
+
     it("getWhatsAppConnectionStatus returns action_required and connected=false when webhook failed", async () => {
       const { getWhatsAppConnectionStatus } = await import("@/lib/whatsapp/embedded-signup");
       const mockSupabase = {

@@ -1,4 +1,5 @@
 import { NextResponse, after } from "next/server";
+import { reportProblem } from "@/lib/health/problem-alert";
 import { resolveTwilioOwner } from "@/lib/integrations/providers/twilio/webhook";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
 import { dispatchTwilioInboundMessage } from "@/lib/omnichannel/dispatcher";
@@ -60,6 +61,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, accepted: true, messageSid, threadId: result.threadId });
   } catch (err) {
     console.error("[Twilio Inbound SMS Webhook] Error:", err);
+    await reportProblem("Text message webhook", err);
     return reject("Internal error processing Twilio SMS.", 500);
   }
 }

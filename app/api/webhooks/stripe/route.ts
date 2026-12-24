@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reportProblem } from "@/lib/health/problem-alert";
 import { createHash } from "node:crypto";
 import {
   processStripeWebhookEvent,
@@ -77,6 +78,7 @@ export async function POST(request: Request) {
     const sanitizedMessage =
       error instanceof Error ? error.message : "Stripe webhook internal processing error.";
     console.error("Stripe webhook processing error:", sanitizedMessage);
+    await reportProblem("Stripe webhook", sanitizedMessage);
 
     return NextResponse.json(
       { error: "Stripe webhook internal processing error." },

@@ -1,4 +1,5 @@
 import { NextResponse, after } from "next/server";
+import { reportProblem } from "@/lib/health/problem-alert";
 import { resolveTwilioOwner } from "@/lib/integrations/providers/twilio/webhook";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
 import { textBackMissedCall } from "@/lib/sms/receptionist";
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     console.error("[Twilio Voice Webhook] Error:", error instanceof Error ? error.message : "unknown error");
+    after(() => reportProblem("Missed-call webhook", error));
     return say("Sorry, we can't take your call right now. Please try again later.");
   }
 }

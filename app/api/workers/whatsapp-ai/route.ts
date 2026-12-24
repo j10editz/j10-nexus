@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reportProblem } from "@/lib/health/problem-alert";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
 import { isAuthorizedWorkerRequest } from "@/lib/workers/auth";
 import { processWhatsAppAiJobsOnce } from "@/lib/whatsapp/ai-worker";
@@ -35,6 +36,7 @@ async function handleWorkerExecution(request: Request) {
     return NextResponse.json({ ok: true, result });
   } catch (err) {
     console.error("[WhatsApp AI Worker Route] Execution error:", err);
+    await reportProblem("WhatsApp reply worker", err);
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : String(err) },
       { status: 500 }

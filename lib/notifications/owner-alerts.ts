@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { reportProblem } from "@/lib/health/problem-alert";
 
 export interface OwnerAlert {
   workspaceId: string;
@@ -18,6 +19,8 @@ export interface OwnerAlert {
  * really waiting for at least one of them, so callers can tell customers the truth.
  */
 export async function alertWorkspaceOwners(supabase: SupabaseClient, alert: OwnerAlert): Promise<boolean> {
+  // A bot that cannot answer is our problem too, not only the business's.
+  if (alert.type === "ai") await reportProblem("Bot reply", alert.title);
   try {
     if (alert.dedupeKey) {
       const since = new Date(Date.now() - (alert.dedupeHours ?? 24) * 3_600_000).toISOString();
