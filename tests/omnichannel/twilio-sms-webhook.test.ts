@@ -7,14 +7,20 @@ const connections = [
   { id: "int_b", workspace_id: "ws_b", number: "+15550000002", token: "token_b" },
   // A workspace claiming a number it does not own.
   { id: "int_c", workspace_id: "ws_c", number: "+15550000002", token: "token_c" },
+  // A stale connection whose saved keys can no longer be read.
+  { id: "int_d", workspace_id: "ws_d", number: "+15550000002", token: "" },
 ];
 const dispatch = vi.hoisted(() => vi.fn());
 
+vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), after: vi.fn() }));
+vi.mock("@/lib/sms/receptionist", () => ({ replyToSms: vi.fn() }));
 vi.mock("@/lib/omnichannel/dispatcher", () => ({ dispatchTwilioInboundMessage: dispatch }));
 vi.mock("@/lib/integrations/credentials", () => ({
-  getIntegrationCredentials: async (_: unknown, workspaceId: string, id: string) => ({
-    values: { auth_token: connections.find((c) => c.id === id && c.workspace_id === workspaceId)!.token },
-  }),
+  getIntegrationCredentials: async (_: unknown, workspaceId: string, id: string) => {
+    const token = connections.find((c) => c.id === id && c.workspace_id === workspaceId)!.token;
+    if (!token) throw new Error("unreadable credentials");
+    return { values: { auth_token: token } };
+  },
 }));
 vi.mock("@/lib/integrations/webhooks/service-client", () => ({
   createWebhookServiceClient: () => {
