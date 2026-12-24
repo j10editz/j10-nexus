@@ -54,7 +54,7 @@ export async function GET(request: Request) {
         sla_first_responded_at,
         metadata,
         created_at,
-        contact:contacts(id, name, email, phone, company, deal_stage, estimated_value)
+        contact:contacts!inbox_threads_contact_id_fkey(id, name, email, phone, company, deal_stage, estimated_value)
       `)
       .eq("workspace_id", wsId)
       .order("last_message_at", { ascending: false })
@@ -65,10 +65,13 @@ export async function GET(request: Request) {
     // 3. Fetch Bookings / Appointments
     const { data: rawBookings } = await supabase
       .from("crm_bookings")
-      .select("id, contact_id, status, scheduled_at, metadata, created_at")
+      .select("id, contact_id, title, status, scheduled_at, metadata, created_at")
       .eq("workspace_id", wsId)
+      .eq("status", "scheduled")
+      // What is coming up, with a little slack for one that just started.
+      .gte("scheduled_at", new Date(Date.now() - 60 * 60 * 1000).toISOString())
       .order("scheduled_at", { ascending: true })
-      .limit(20);
+      .limit(50);
 
     const bookings = rawBookings || [];
 
@@ -127,6 +130,11 @@ export async function GET(request: Request) {
     const verifiedWonRevenue = ledger
       .filter((l) => l.status === "succeeded" || l.status === "completed")
       .reduce((sum, l) => sum + (Number(l.amount) || 0), 0);
+
+    const monthStart = new Date();
+    monthStart.setUTCDate(1);
+    monthStart.setUTCHours(0, 0, 0, 0);
+    const leadsThisMonth = contacts.filter((c) => new Date(c.created_at) >= monthStart).length;
 
     // Build Stages
     const stages: FunnelStage[] = [
@@ -236,6 +244,7 @@ export async function GET(request: Request) {
     });
 
     // Appointments Today & Upcoming
+    const nameById = new Map(contacts.map((c) => [c.id, c.name || [c.first_name, c.last_name].filter(Boolean).join(" ")]));
     const now = new Date();
     const todayStr = now.toISOString().split("T")[0];
 
@@ -248,8 +257,8 @@ export async function GET(request: Request) {
       const apt: AppointmentItem = {
         id: b.id,
         contactId: b.contact_id,
-        clientName: b.metadata?.clientName || "Client Booking",
-        serviceRequested: b.metadata?.serviceName || "Consultation",
+        clientName: b.metadata?.clientName || nameById.get(b.contact_id) || "Customer",
+        serviceRequested: b.metadata?.serviceName || b.title || "Booking",
         dateTimeFormatted: startDate.toLocaleString([], { dateStyle: "short", timeStyle: "short" }),
         timeFormatted: startDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         dateISO: startDate.toISOString(),
@@ -320,8 +329,8 @@ export async function GET(request: Request) {
         id: "rec-qualified-followup",
         priority: "high",
         category: "lead",
-        title: `${qualifiedNeedingFollowup.length} Qualified Lead${qualifiedNeedingFollowup.length > 1 ? "s" : ""} Awaiting Proposal`,
-        reason: "Leads have been qualified by AI Receptionist and are ready for closing.",
+        title: qualifiedNeedingFollowup.length > 1 ? `${qualifiedNeedingFollowup.length} good leads are waiting for you` : "1 good lead is waiting for you",
+        reason: "They match what you sell. Follow up while they still remember you.",
         expectedValue: `$${qualifiedNeedingFollowup.reduce((s, c) => s + (Number(c.estimated_value) || 0), 0).toLocaleString()} pipeline`,
         actionLabel: "Review in CRM",
         actionHref: "/dashboard/crm?status=Qualified",
@@ -329,16 +338,16 @@ export async function GET(request: Request) {
       });
     }
 
-    const pendingAppointments = bookings.filter((b: any) => b.status === "scheduled");
-    if (pendingAppointments.length > 0) {
-      recommendedActions.push({
-        id: "rec-pending-bookings",
+    const waiting = threads.filter((thread: { unread_count?: number | null }) => (thread.unread_count || 0) > 0).length;
+    if (waiting > 0) {
+      recommendedActions.unshift({
+        id: "rec-unread",
         priority: "high",
-        category: "appointment",
-        title: `${pendingAppointments.length} Appointment${pendingAppointments.length > 1 ? "s" : ""} Need Confirmation`,
-        reason: "Customer selected a consultation slot that requires operator confirmation.",
-        actionLabel: "Confirm Bookings",
-        actionHref: "/dashboard/crm",
+        category: "lead",
+        title: waiting > 1 ? `${waiting} conversations are unread` : "1 conversation is unread",
+        reason: "Read them and answer anything J10 could not.",
+        actionLabel: "Open Inbox",
+        actionHref: "/dashboard/inbox",
         dismissible: true,
       });
     }
@@ -348,8 +357,8 @@ export async function GET(request: Request) {
         id: "rec-setup-services",
         priority: "medium",
         category: "setup",
-        title: "Configure Services & Pricing in Bot Setup",
-        reason: "AI Receptionist needs your services, prices, and hours to quote accurate proposals.",
+        title: "Add your services and prices",
+        reason: "J10 can only quote what you have written down.",
         actionLabel: "Complete Bot Setup",
         actionHref: "/dashboard/bot-setup",
         dismissible: true,
@@ -357,14 +366,15 @@ export async function GET(request: Request) {
     }
 
     const hasTelegram = connectedIntegrations.some((i: any) => i.provider === "telegram" && i.status === "connected");
-    if (!hasTelegram) {
+    const hasChannel = connectedIntegrations.some((item: any) => /telegram|whatsapp|twilio|sms|messenger|instagram/.test(item.provider) && ["connected", "active"].includes(item.status));
+    if (!hasChannel) {
       recommendedActions.push({
-        id: "rec-connect-telegram",
+        id: "rec-connect-channel",
         priority: "high",
         category: "setup",
-        title: "Connect Your Telegram Lead Bot",
-        reason: "Activate instant 24/7 lead intake by connecting your Telegram bot token.",
-        actionLabel: "Connect Bot in Connections",
+        title: "Connect a way for customers to reach you",
+        reason: "Telegram, WhatsApp, or text messages. J10 answers there.",
+        actionLabel: "Open Connections",
         actionHref: "/dashboard/connections",
         dismissible: true,
       });
@@ -381,11 +391,11 @@ export async function GET(request: Request) {
 
       snapshot: {
         newLeads: {
-          value: totalLeads,
+          value: leadsThisMonth,
           changePercentage: 0,
-          changeLabel: "Live",
+          changeLabel: "This month",
           isPositive: true,
-          explanation: "Total inbound leads captured in active workspace.",
+          explanation: "New customers this month.",
           destinationHref: "/dashboard/crm?status=New",
         },
         qualifiedLeads: {

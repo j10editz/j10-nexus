@@ -2,21 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  Building2,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  Plus,
-  Shield,
-  X,
-} from "lucide-react";
+import { createPortal } from "react-dom";
+import { Check, ChevronsUpDown, Plus, X } from "lucide-react";
 
 import {
   calculateAgencySubscriptionRevenue,
   PLAN_PRICING,
 } from "@/lib/workspaces/service";
 import type { Workspace, WorkspacePlan } from "@/types/workspace";
+import s from "./workspace-switcher.module.css";
 
 const DEMO_WORKSPACE_ITEM: Workspace = {
   id: "demo-workspace-apex-services",
@@ -169,23 +163,20 @@ export default function WorkspaceSwitcher() {
   }, [workspaces]);
 
   async function handleSelectWorkspace(id: string) {
-    setActiveWorkspaceId(id);
     setMenuOpen(false);
-
-    const targetWs = workspaces.find((w) => w.id === id);
-    setNotice(`Switched to workspace: ${targetWs?.name}`);
-    setTimeout(() => setNotice(""), 3000);
-
-    if (isLivePersisted) {
-      try {
-        await fetch("/api/workspaces/switch", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ workspaceId: id }),
-        });
-      } catch (err) {
-        console.warn("Failed to persist workspace selection to server:", err);
-      }
+    if (id === activeWorkspaceId || !isLivePersisted) return;
+    try {
+      const res = await fetch("/api/workspaces/switch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId: id }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      // Every page holds the old business's data, so start fresh.
+      window.location.assign("/dashboard");
+    } catch {
+      setNotice("Could not switch business. Try again.");
+      setTimeout(() => setNotice(""), 4000);
     }
   }
 
@@ -223,7 +214,7 @@ export default function WorkspaceSwitcher() {
       });
       const data = await res.json();
       if (!res.ok || !data.success || !data.workspace) {
-        throw new Error(data.error || "Failed to provision workspace on server.");
+        throw new Error(data.error || "The business was not added. Try again.");
       }
 
       const w = data.workspace;
@@ -249,206 +240,51 @@ export default function WorkspaceSwitcher() {
       setBrandName("");
       setContactName("");
       setContactEmail("");
-      setNotice(`New client workspace provisioned: ${newWs.name}`);
+      setNotice(`${newWs.name} was added.`);
       setTimeout(() => setNotice(""), 4500);
     } catch (err: any) {
-      setModalError(err.message || "Server error while provisioning workspace.");
+      setModalError(err.message || "The business was not added. Try again.");
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  if (isLoading) {
-    return (
-      <div className="flex h-10 items-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#111216] px-3">
-        <div className="h-6 w-6 animate-pulse rounded-lg bg-white/10" />
-        <div className="hidden sm:block">
-          <div className="h-2.5 w-24 animate-pulse rounded bg-white/10" />
-          <div className="mt-1 h-2 w-14 animate-pulse rounded bg-white/5" />
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <div className={s.trigger} aria-hidden="true"><i className={s.loading} /></div>;
+
+  const ownsAgency = workspaces.some((w) => w.type === "agency_master");
 
   return (
-    <div className="relative" ref={switcherRef}>
-      {/* Active Workspace Selector Button */}
-      {!activeWorkspace ? (
-        <button
-          type="button"
-          onClick={() => setMenuOpen(!menuOpen)}
-          aria-expanded={menuOpen}
-          aria-label="Open workspace selector"
-          className="flex h-10 items-center gap-2.5 rounded-xl border border-slate-800 bg-[#111216] px-2.5 text-left transition hover:bg-white/[0.06] sm:px-3"
-        >
-          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-slate-400">
-            <Building2 size={13} />
-          </div>
+    <div className={s.root} ref={switcherRef}>
+      <button type="button" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} aria-label="Open workspace selector" className={s.trigger}>
+        <i>{activeWorkspace ? activeWorkspace.name.slice(0, 1).toUpperCase() : "–"}</i>
+        {/* A person with NO ACCESS sees this name too (tenant unassigned). */}
+        <strong>{activeWorkspace?.name ?? "No authorized workspace"}</strong>
+        <ChevronsUpDown size={15} aria-hidden="true" />
+      </button>
 
-          <div className="hidden min-w-0 sm:block text-left">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-xs font-semibold text-slate-300">
-                No authorized workspace
-              </span>
-              <span className="rounded border border-red-500/30 bg-red-500/10 px-1 py-0.2 text-[9px] font-bold text-red-400">
-                NO ACCESS
-              </span>
-            </div>
-            <p className="truncate text-[11px] text-slate-400">
-              Tenant unassigned
-            </p>
-          </div>
-
-          <ChevronDown size={13} className="text-slate-400" />
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setMenuOpen(!menuOpen)}
-          aria-expanded={menuOpen}
-          aria-label="Open workspace selector"
-          className="flex h-10 items-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#111216] px-2.5 text-left transition hover:bg-white/[0.06] sm:px-3"
-        >
-          <div
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white shadow-sm"
-            style={{ backgroundColor: activeWorkspace.accentColor }}
-          >
-            {activeWorkspace.name.slice(0, 2).toUpperCase()}
-          </div>
-
-          <div className="hidden min-w-0 sm:block text-left">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-xs font-semibold text-white max-w-[140px]">
-                {activeWorkspace.name}
-              </span>
-              <span
-                className={`rounded px-1.5 py-0.2 text-[9px] font-medium border ${
-                  isDemo
-                    ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
-                    : activeWorkspace.type === "agency_master"
-                    ? "border-blue-500/30 bg-blue-500/10 text-blue-400"
-                    : "border-slate-700 bg-slate-800 text-slate-300"
-                }`}
-              >
-                {isDemo
-                  ? "Demo Workspace"
-                  : activeWorkspace.type === "agency_master"
-                  ? "AGENCY HQ"
-                  : "Active"}
-              </span>
-            </div>
-            <p className="truncate text-[11px] text-slate-400">
-              {isDemo ? "Sample Business Data" : activeWorkspace.brandName}
-            </p>
-          </div>
-
-          <ChevronDown size={13} className="text-slate-400" />
-        </button>
-      )}
-
-      {/* Notice Toast */}
-      {notice && (
-        <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-[#12141A] px-4 py-2.5 text-xs font-medium text-emerald-400 shadow-2xl">
-          <CheckCircle2 size={15} />
-          {notice}
-        </div>
-      )}
-
-      {/* Dropdown Menu */}
       {menuOpen && (
-        <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-72 rounded-2xl border border-white/[0.1] bg-[#111216] p-2.5 shadow-2xl shadow-black/80">
-          {workspaces.length === 0 ? (
-            <div className="rounded-xl border border-white/[0.06] bg-black/40 p-4 text-center">
-              <Building2 className="mx-auto h-5 w-5 text-slate-400 mb-1.5" />
-              <p className="text-xs font-semibold text-white">No authorized workspace</p>
-              <p className="mt-1 text-xs text-slate-400 leading-normal">
-                Tenant unassigned. Join a workspace via invitation or provision a new workspace.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  setAddModalOpen(true);
-                }}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20 transition"
-              >
-                <Plus size={13} />
-                Onboard Client Workspace
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center justify-between px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                <span>{isDemo ? "Demo Workspace" : "Switch Workspace"}</span>
-                {agencyStats.totalMonthlyRevenue > 0 && (
-                  <span className="text-[10px] text-emerald-400 font-medium">
-                    Client Subscription MRR: ${agencyStats.totalMonthlyRevenue}/mo
-                  </span>
-                )}
-              </div>
-
-              {/* Workspaces List */}
-              <div className="max-h-60 space-y-1 overflow-y-auto pt-0.5">
-                {workspaces.map((ws) => {
-                  const isSelected = ws.id === activeWorkspaceId;
-
-                  return (
-                    <button
-                      key={ws.id}
-                      type="button"
-                      onClick={() => handleSelectWorkspace(ws.id)}
-                      className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left transition ${
-                        isSelected
-                          ? "bg-white/[0.08] text-white font-medium"
-                          : "text-slate-300 hover:bg-white/[0.04] hover:text-white"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white"
-                          style={{ backgroundColor: ws.accentColor }}
-                        >
-                          {ws.name.slice(0, 2).toUpperCase()}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="truncate text-xs">{ws.name}</p>
-                          <p className="truncate text-[11px] text-slate-400">
-                            {isDemo
-                              ? "Sample Workspace"
-                              : ws.type === "agency_master"
-                              ? "Master Agency Account"
-                              : "Client Workspace"}
-                          </p>
-                        </div>
-                      </div>
-
-                      {isSelected && <Check size={14} className="text-cyan-400" />}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {!isDemo && (
-                <div className="mt-2 border-t border-white/[0.06] pt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setAddModalOpen(true);
-                    }}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 py-2 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
-                  >
-                    <Plus size={14} />
-                    Onboard Client Workspace
-                  </button>
-                </div>
-              )}
-            </>
+        <div className={s.menu}>
+          {workspaces.map((ws) => (
+            <button key={ws.id} type="button" onClick={() => handleSelectWorkspace(ws.id)} aria-current={ws.id === activeWorkspaceId || undefined}>
+              <i>{ws.name.slice(0, 1).toUpperCase()}</i>
+              <strong>{ws.name}</strong>
+              {ws.id === activeWorkspaceId && <Check size={15} aria-hidden="true" />}
+            </button>
+          ))}
+          {workspaces.length === 0 && <p>You are not in a workspace yet. Ask for an invitation, or add your business.</p>}
+          {ownsAgency && <p>Client Subscription MRR: ${agencyStats.totalMonthlyRevenue}</p>}
+          {!isDemo && (
+            <button type="button" className={s.add} onClick={() => { setMenuOpen(false); setAddModalOpen(true); }}>
+              <Plus size={15} aria-hidden="true" /> Add a business
+            </button>
           )}
         </div>
       )}
 
-      {/* Onboard Client Modal */}
+      {/* Outside the menu, because the menu slides and would drag the window with it. */}
+      {createPortal(
+        <>
+          {notice && <p className={s.toast} role="status">{notice}</p>}
       {addModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
           <div className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/[0.12] bg-[#0c0d12] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
@@ -464,23 +300,16 @@ export default function WorkspaceSwitcher() {
             </button>
 
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[linear-gradient(135deg,rgba(124,58,237,0.25),rgba(212,175,55,0.2))] text-[#efc76b] border border-[#efc76b]/20">
-                <Building2 size={20} />
-              </div>
               <div>
-                <h3 className="text-base font-bold text-white tracking-tight">
-                  Onboard Client Workspace
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Provision an isolated J10 tenant workspace.
-                </p>
+                <h3 className="text-lg font-bold tracking-tight text-white">Add a business</h3>
+                <p className="mt-1 text-sm text-slate-400">It gets its own inbox, customers, and settings.</p>
               </div>
             </div>
 
             <form onSubmit={handleCreateClientWorkspace} className="mt-5 space-y-4">
               <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                  Business / Workspace Name
+                <label className="text-sm text-slate-300">
+                  Business name
                 </label>
                 <input
                   type="text"
@@ -490,29 +319,29 @@ export default function WorkspaceSwitcher() {
                     setClientName(e.target.value);
                     if (modalError) setModalError("");
                   }}
-                  placeholder="e.g. Apex Home & Commercial Services"
+                  placeholder="Your business"
                   disabled={isSubmitting}
-                  className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-[#7c3aed] focus:bg-white/[0.05] focus:outline-none transition disabled:opacity-50"
+                  className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 text-base text-white placeholder:text-slate-500 focus:border-[#d9b85f] focus:bg-white/[0.05] focus:outline-none transition disabled:opacity-50"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                  Brand Title
+                <label className="text-sm text-slate-300">
+                  Name customers see
                 </label>
                 <input
                   type="text"
                   value={brandName}
                   onChange={(e) => setBrandName(e.target.value)}
-                  placeholder="e.g. Apex Autonomous Reception Desk"
+                  placeholder="Same as above if empty"
                   disabled={isSubmitting}
-                  className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-[#7c3aed] focus:bg-white/[0.05] focus:outline-none transition disabled:opacity-50"
+                  className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 text-base text-white placeholder:text-slate-500 focus:border-[#d9b85f] focus:bg-white/[0.05] focus:outline-none transition disabled:opacity-50"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                  Subscription Plan
+                <label className="text-sm text-slate-300">
+                  Plan
                 </label>
                 <div className="mt-1.5 grid grid-cols-3 gap-2">
                   {(["starter", "growth", "enterprise"] as WorkspacePlan[]).map((p) => {
@@ -525,12 +354,12 @@ export default function WorkspaceSwitcher() {
                         onClick={() => setPlan(p)}
                         className={`rounded-xl border p-2.5 text-center transition ${
                           isSelected
-                            ? "border-[#7c3aed] bg-[#7c3aed]/25 text-white shadow-[0_0_15px_rgba(124,58,237,0.3)]"
+                            ? "border-[#d9b85f] bg-[#d9b85f]/10 text-white"
                             : "border-white/[0.08] bg-black/40 text-slate-400 hover:border-white/20"
                         }`}
                       >
                         <p className="text-xs font-bold capitalize">{p}</p>
-                        <p className="mt-0.5 text-xs font-extrabold text-[#efc76b]">
+                        <p className="mt-0.5 text-xs text-[#efc76b]">
                           ${PLAN_PRICING[p]}/mo
                         </p>
                       </button>
@@ -540,8 +369,8 @@ export default function WorkspaceSwitcher() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                  Administrator Contact Email
+                <label className="text-sm text-slate-300">
+                  Contact email
                 </label>
                 <input
                   type="email"
@@ -553,7 +382,7 @@ export default function WorkspaceSwitcher() {
                   }}
                   placeholder="admin@business.com"
                   disabled={isSubmitting}
-                  className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-[#7c3aed] focus:bg-white/[0.05] focus:outline-none transition disabled:opacity-50"
+                  className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 text-base text-white placeholder:text-slate-500 focus:border-[#d9b85f] focus:bg-white/[0.05] focus:outline-none transition disabled:opacity-50"
                 />
               </div>
 
@@ -578,14 +407,17 @@ export default function WorkspaceSwitcher() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-1/2 rounded-xl border border-[#a676ff] bg-[linear-gradient(115deg,#4111bb,#7d41f6)] py-2.5 text-xs font-bold text-white shadow-[0_4px_16px_rgba(100,49,187,0.35)] hover:brightness-110 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="j10-gold-button w-1/2 justify-center"
                 >
-                  {isSubmitting ? "Provisioning..." : "Provision Workspace"}
+                  {isSubmitting ? "Adding…" : "Add business"}
                 </button>
               </div>
             </form>
           </div>
         </div>
+      )}
+        </>,
+        document.body,
       )}
     </div>
   );

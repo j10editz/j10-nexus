@@ -69,7 +69,8 @@ export default function J10Companion() {
 
   // One question per visit, and never while a panel is open.
   useEffect(() => {
-    if (window.sessionStorage.getItem(ASKED)) return;
+    // The home page already lists what needs the owner.
+    if (window.sessionStorage.getItem(ASKED) || pathname === "/dashboard") return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
@@ -86,7 +87,7 @@ export default function J10Companion() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     const listener = () => {
@@ -128,12 +129,13 @@ export default function J10Companion() {
 
   function close() {
     setOpen(false);
-    launcher.current?.focus();
+    // The button is only back on the page after this render.
+    window.setTimeout(() => (launcher.current ?? document.querySelector<HTMLElement>("[data-ask-j10]"))?.focus());
   }
 
   const moving = show?.mood === "run";
-  // These pages have their own send button in the same corner.
-  const cornerInUse = /^\/dashboard\/(inbox|bot-setup)/.test(pathname);
+  // These pages use this corner, or already show him.
+  const cornerInUse = /^\/dashboard(\/inbox|\/bot-setup|$)/.test(pathname);
 
   return (
     <>

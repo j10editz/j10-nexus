@@ -14,7 +14,7 @@ export async function POST(request: Request) {
 
     if (!question) {
       return NextResponse.json(
-        { success: false, error: "Question is required for grounding simulation." },
+        { success: false, error: "Write a question first." },
         { status: 400 }
       );
     }
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
         error:
           error instanceof Error
             ? error.message
-            : "J10 NEXUS could not simulate knowledge grounding.",
+            : "J10 could not answer just now. Try again.",
       },
       { status: 500 }
     );

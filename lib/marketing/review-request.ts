@@ -15,5 +15,5 @@ export function reviewRequest({ link, name, spanish }: { link: string; name?: st
   const who = name?.trim();
   return spanish
     ? `Hola${who ? ` ${who}` : ""}, gracias por confiar en nosotros. ¿Nos dejaría una reseña honesta? Toma un minuto: ${link}`
-    : `Hi${who ? ` ${who}` : ""}, thanks for having us out. Would you leave us an honest review? It takes a minute: ${link}`;
+    : `Hi${who ? ` ${who}` : ""}, thanks for choosing us. Would you leave us an honest review? It takes a minute: ${link}`;
 }

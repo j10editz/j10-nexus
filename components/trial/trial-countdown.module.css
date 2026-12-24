@@ -1,0 +1,4 @@
+.banner{display:flex;align-items:center;justify-content:space-between;gap:10px 24px;padding:12px 32px;border-bottom:1px solid #ffffff14;background:#d9b85f14;font-size:14px;color:#cfc6dd}.banner strong{margin-right:6px;font-weight:640;color:#fff;font-variant-numeric:tabular-nums}
+.banner a{flex:none;font-weight:620;color:#e9c573}.banner a:hover{color:#ffe9ad}
+.banner[data-trial-state=under_12h]{background:#e0a63c2e}.banner[data-trial-state=expired]{background:#f43f5e2b}
+@media(max-width:899px){.banner{padding:11px 16px}.banner[data-trial-state=active] span{display:none}}

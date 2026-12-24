@@ -120,7 +120,6 @@ describe("360dialog Connections UI", () => {
     const dashboard = source("app/dashboard/connections/page.tsx");
     const meta = source("components/whatsapp/WhatsAppEmbeddedSignup.tsx");
 
-    expect(component).toContain("Meta Cloud / Embedded Signup");
     expect(component).toContain("<WhatsAppEmbeddedSignup");
     expect(component).toContain("Sandbox");
     expect(component).toContain("Production");

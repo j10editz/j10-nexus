@@ -1,0 +1,11 @@
+.item{position:relative;display:block;padding:15px 20px}a.item:hover{background:#ffffff08}.item:first-child{border-radius:18px 18px 0 0}.item:last-child{border-radius:0 0 18px 18px}.item:only-child{border-radius:18px}
+.item>div{display:flex;align-items:baseline;justify-content:space-between;gap:16px}.item strong{min-width:0;font-size:15px;font-weight:560;color:#cfc6dd;overflow-wrap:anywhere}.item time{flex:none;font-size:13px;color:#7f778d}
+.item p{max-width:820px;margin-top:3px;font-size:14px;line-height:1.5;color:#a9a1b8;overflow-wrap:anywhere}
+.item[data-unread] strong{font-weight:660;color:#fff}.item[data-unread]:before{content:'';position:absolute;left:7px;top:23px;width:6px;height:6px;border-radius:50%;background:#d9b85f}.item[data-bad] strong{color:#fda4af}
+.gap{margin-top:26px}
+.links{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start;margin-top:26px}
+.link{display:flex;align-items:center;gap:15px;padding:16px 20px}.link:hover{background:#ffffff08}.link:first-child{border-radius:18px 18px 0 0}.link:last-child{border-radius:0 0 18px 18px}.link>svg:first-child{flex:none;color:#a9a1b8}.link>svg:last-child{flex:none;color:#7f778d;transition:transform .2s}.link:hover>svg:last-child{transform:translateX(3px)}.link span{flex:1;min-width:0}.link strong{display:block;font-size:15px;font-weight:600}.link small{display:block;margin-top:1px;font-size:14px;color:#a9a1b8}
+.plan{padding:20px}.plan>span{font-size:13.5px;color:#a9a1b8}.plan>strong{display:block;margin-top:3px;font-size:20px;font-weight:680;letter-spacing:-.03em}.plan p{margin-top:3px;font-size:14px;color:#a9a1b8}.plan>div{height:5px;margin:16px 0 8px;border-radius:4px;background:#ffffff17;overflow:hidden}.plan i{display:block;height:100%;border-radius:4px;background:#d9b85f;transform-origin:left;animation:grow .8s cubic-bezier(.2,.8,.3,1)}.plan small{display:block;font-size:13px;color:#8f879e}.plan a{width:100%;margin-top:16px}
+@keyframes grow{from{transform:scaleX(0)}}
+@media(max-width:899px){.links{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.item,.link{padding-left:18px;padding-right:16px}}

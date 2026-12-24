@@ -40,7 +40,7 @@ export default function ReviewsPage() {
       <header>
         <div>
           <h1>Get more reviews</h1>
-          <p>Ask every customer the same way, right after the job. Automatic sending and review replies are coming later.</p>
+          <p>Ask every customer the same way, right after the visit. Automatic sending and review replies are coming later.</p>
         </div>
         <J10Buddy mood={copied ? "celebrate" : valid ? "wave" : "ask"} size={118} />
       </header>
@@ -64,7 +64,7 @@ export default function ReviewsPage() {
           <button type="button" className="j10-gold-button" disabled={!valid} onClick={() => void copy()}><Copy size={16} /> {copied ? "Copied" : "Copy message"}</button>
         </section>
         <section className={`${s.card} ${s.qr}`}>
-          <h2>QR code for your van and invoices</h2>
+          <h2>QR code to print or share</h2>
           {/* eslint-disable-next-line @next/next/no-img-element -- generated in the browser */}
           {qr ? <img src={qr} alt="QR code that opens your Google review page" /> : <div aria-hidden="true" />}
           {qr && <a className="j10-gold-button" href={qr} download="google-review-qr.png"><Download size={16} /> Download</a>}

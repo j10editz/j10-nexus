@@ -8,7 +8,7 @@ import { answerPublicQuestion } from "@/lib/marketing/public-faq";
 import s from "./j10-chat.module.css";
 
 const SEEN = "j10_chat_hello";
-const topics = ["Pricing", "Is it for plumbers?", "Missed calls", "72-hour trial"];
+const topics = ["Pricing", "Is it for my business?", "Missed calls", "72-hour trial"];
 
 /** Public chat. Answers come from fixed text in the browser: nothing typed here is sent or stored. */
 export default function J10Chat() {
@@ -65,7 +65,7 @@ export default function J10Chat() {
       <div className={s.dock} hidden={open}>
         {hello && (
           <p className={s.hello}>
-            Hi, I&apos;m J10. Missing calls while you&apos;re on a job?
+            Hi, I&apos;m J10. Missing calls while you&apos;re busy?
             <button type="button" onClick={() => setHello(false)} aria-label="Dismiss"><X size={13} /></button>
           </p>
         )}

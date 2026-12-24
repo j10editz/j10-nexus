@@ -40,7 +40,7 @@ export interface InboxMessage {
   senderName: string;
   body: string;
   timestamp: string;
-  status: "sent" | "delivered" | "read" | "pending";
+  status: "sent" | "delivered" | "read" | "pending" | "failed";
   channel?: InboxChannel;
   metadata?: {
     stripeCheckoutUrl?: string;
@@ -52,6 +52,8 @@ export interface InboxMessage {
     groupName?: string;
     provider?: string;
     externalMessageId?: string;
+    isAiGenerated?: boolean;
+    is_ai_generated?: boolean;
   };
 }
 

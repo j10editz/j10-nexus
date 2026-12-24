@@ -1,22 +1,138 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
+import J10Buddy from "@/components/brand/J10Buddy";
+import ui from "@/components/dashboard/ui.module.css";
+import { INDUSTRY_OPTIONS, INDUSTRY_PACKS, industryId, parseServices, type IndustryPack } from "@/lib/industries/packs";
+import s from "../onboarding.module.css";
+
 type Profile = Record<string, string>;
-const fields: Array<[keyof Profile, string, boolean]> = [
-  ["business_name", "Business name", true], ["industry", "Industry", true], ["website", "Website", false], ["services", "Services", false], ["hours", "Business hours", false], ["timezone", "Timezone", true], ["business_goals", "Business goals", false], ["preferred_lead_outcomes", "Preferred lead outcomes", false], ["receptionist_tone", "Receptionist tone", false], ["supported_languages", "Supported languages", false], ["faqs_and_knowledge_sources", "FAQs and knowledge sources", false], ["booking_rules", "Booking rules", false], ["connected_calendar", "Connected calendar", false], ["communication_channels", "Communication channels", false], ["human_handoff_contact", "Human-handoff contact", false], ["lead_qualification_questions", "Lead qualification questions", false],
-];
 
 export default function OutcomeOnboardingPage() {
   const router = useRouter();
-  const [profile, setProfile] = useState<Profile>({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" });
-  const [proposal, setProposal] = useState<Record<string, unknown> | null>(null);
+  const [profile, setProfile] = useState<Profile>({ timezone: "UTC" });
   const [status, setStatus] = useState("draft");
+  const [editing, setEditing] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { void fetch("/api/onboarding/outcome").then(async r => r.ok ? r.json() : null).then(data => { if (data?.onboarding) { setProfile(data.onboarding.business_profile || {}); setProposal(data.onboarding.proposed_setup || null); setStatus(data.onboarding.status); } }); }, []);
-  async function submit(event: FormEvent) { event.preventDefault(); setBusy(true); setError(""); try { const r = await fetch("/api/onboarding/outcome", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(profile) }); const data = await r.json(); if (!r.ok) throw new Error(data.error); setProposal(data.proposal); setStatus("submitted"); } catch (e) { setError(e instanceof Error ? e.message : "Could not save onboarding."); } finally { setBusy(false); } }
-  async function approve() { setBusy(true); setError(""); try { const r = await fetch("/api/onboarding/outcome", { method: "PATCH" }); const data = await r.json(); if (!r.ok) throw new Error(data.error); setStatus("activated"); router.push("/dashboard"); } catch (e) { setError(e instanceof Error ? e.message : "Could not activate the trial."); } finally { setBusy(false); } }
-  return <main className="min-h-screen bg-[#07090f] px-4 py-10 text-slate-100"><section className="mx-auto max-w-3xl rounded-2xl border border-white/10 bg-[#0b1020] p-6"><p className="text-xs font-semibold uppercase tracking-widest text-cyan-300">Outcome onboarding</p><h1 className="mt-2 text-3xl font-bold">Build your proposed J10 setup</h1><p className="mt-2 text-sm text-slate-400">Your 72-hour free trial starts after you complete and approve Outcome Onboarding. No charge, automatic extension, or live WhatsApp connection is created.</p><form onSubmit={submit} className="mt-7 grid gap-4">{fields.map(([name, label, required]) => <label key={name} className="text-sm text-slate-300">{label}{required ? " *" : ""}<textarea required={required} value={profile[name] || ""} onChange={e => setProfile({ ...profile, [name]: e.target.value })} className="mt-1 block min-h-10 w-full rounded-lg border border-white/10 bg-black/20 p-3 text-sm" /></label>)}<button disabled={busy} className="rounded-lg bg-cyan-500 px-4 py-3 font-semibold text-slate-950 disabled:opacity-50">{busy ? "Saving..." : "Generate proposed setup"}</button></form>{error && <p className="mt-4 text-sm text-red-300">{error}</p>}{proposal && <section className="mt-6 rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-4"><h2 className="font-semibold">Proposed J10 setup</h2><pre className="mt-3 overflow-auto whitespace-pre-wrap text-xs text-slate-300">{JSON.stringify(proposal, null, 2)}</pre>{status !== "activated" && <button onClick={approve} disabled={busy} className="mt-4 rounded-lg bg-emerald-400 px-4 py-3 font-semibold text-slate-950 disabled:opacity-50">Approve setup and start my 72-hour trial</button>}<p className="mt-3 text-xs text-slate-400">WhatsApp remains a clearly labeled interactive demo during this trial. No live provider call will be made.</p></section>}</section></main>;
+  const pack = INDUSTRY_PACKS[industryId(profile.industry)] as IndustryPack;
+  const industry = INDUSTRY_OPTIONS.find(({ id }) => id === profile.industry);
+  const services = parseServices(profile.services);
+
+  useEffect(() => {
+    void fetch("/api/onboarding/outcome")
+      .then(async (response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!data?.onboarding) {
+          // What is already typed wins over these suggestions.
+          setProfile((current) => ({
+            ...current,
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+            business_name: current.business_name || window.sessionStorage.getItem("j10_business_name") || "",
+          }));
+          return;
+        }
+        setProfile((current) => ({ ...data.onboarding.business_profile, ...Object.fromEntries(Object.entries(current).filter(([key, value]) => value && key !== "timezone")) }));
+        setStatus(data.onboarding.status);
+        setEditing(!data.onboarding.proposed_setup);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const zones = useMemo(() => {
+    const known = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+    return [...new Set([profile.timezone || "UTC", "UTC", ...known])];
+  }, [profile.timezone]);
+
+  const field = (key: string) => ({ value: profile[key] ?? "", onChange: (event: { target: { value: string } }) => setProfile((current) => ({ ...current, [key]: event.target.value })) });
+
+  async function run(method: "POST" | "PATCH", fallback: string, done: () => void) {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/onboarding/outcome", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: method === "POST" ? JSON.stringify(profile) : undefined,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || fallback);
+      done();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : fallback);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void run("POST", "Your answers were not saved. Try again.", () => {
+      setStatus("submitted");
+      setEditing(false);
+    });
+  }
+
+  function approve() {
+    void run("PATCH", "The trial did not start. Try again.", () => {
+      setStatus("activated");
+      router.push("/dashboard");
+    });
+  }
+
+  return (
+    <main className={s.page}>
+      <div className={`${s.card} ${s.wide}`}>
+        <J10Buddy mood={busy ? "think" : editing ? "ask" : "celebrate"} size={104} />
+        <h1>{editing ? "Tell J10 about your business" : "Ready to answer your customers"}</h1>
+        <p>{editing ? "Two minutes. You can change everything later." : "Check this, then start."}</p>
+
+        {editing ? (
+          <form onSubmit={submit}>
+            <label className={ui.field}>Business name<input required maxLength={160} autoComplete="organization" {...field("business_name")} /></label>
+            <label className={ui.field}>
+              Type of business
+              <select required value={industry?.id ?? ""} onChange={field("industry").onChange}>
+                <option value="" disabled>Choose one</option>
+                {INDUSTRY_OPTIONS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+              </select>
+              {pack.notice && <small className={s.notice}>{pack.notice}</small>}
+            </label>
+            <label className={ui.field}>Services and prices <small>one per line</small><textarea rows={4} placeholder={"Consultation $50\nFull service $120"} {...field("services")} /></label>
+            <label className={ui.field}>Opening hours<input placeholder="Mon to Fri, 9 to 5" {...field("hours")} /></label>
+            <label className={ui.field}>Time zone<select {...field("timezone")}>{zones.map((zone) => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}</select></label>
+            {error && <p className={ui.error} role="alert">{error}</p>}
+            <button type="submit" className="j10-gold-button" disabled={busy}>{busy ? "Saving…" : "Continue"}</button>
+          </form>
+        ) : (
+          <div className={s.review}>
+            <dl className={ui.facts}>
+              <div><dt>Business</dt><dd>{profile.business_name}</dd></div>
+              <div><dt>Type</dt><dd>{industry?.label ?? profile.industry}</dd></div>
+              <div><dt>Services</dt><dd>{services.length ? services.map(({ name, price }) => <span key={name}>{name}{price && ` ${price}`}</span>) : "Not added yet"}</dd></div>
+              <div><dt>Hours</dt><dd>{profile.hours || "Not added yet"}</dd></div>
+              <div><dt>Time zone</dt><dd>{profile.timezone?.replaceAll("_", " ")}</dd></div>
+            </dl>
+            {error && <p className={ui.error} role="alert">{error}</p>}
+            {status === "activated" ? (
+              <button type="button" className="j10-gold-button" onClick={() => router.push("/dashboard")}>Open your dashboard</button>
+            ) : (
+              <>
+                <button type="button" className="j10-gold-button" onClick={approve} disabled={busy}>{busy ? "Starting…" : "Approve setup and start my 72-hour trial"}</button>
+                <button type="button" className={s.other} onClick={() => setEditing(true)}>Change something</button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      {status !== "activated" && (
+        <footer className={s.foot}>
+          <span>Your 72-hour free trial starts when you approve your setup. No card, and it does not renew by itself.</span>
+          <span>WhatsApp is an interactive demo during the trial. No live provider call will be made.</span>
+        </footer>
+      )}
+    </main>
+  );
 }

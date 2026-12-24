@@ -123,7 +123,7 @@ describe("Knowledge Hub and Company Brain Grounding", () => {
       "test-user",
     );
 
-    expect(groundingPrompt).toContain("POLICIES & COMPLIANCE");
+    expect(groundingPrompt).toContain("POLICIES");
     expect(groundingPrompt).toContain("Enterprise SLA");
     expect(groundingPrompt).toContain("99.9% uptime guaranteed.");
     expect(sources).toHaveLength(1);
@@ -132,21 +132,17 @@ describe("Knowledge Hub and Company Brain Grounding", () => {
 
   it("exports all 5 enterprise knowledge categories", () => {
     expect(Object.keys(KNOWLEDGE_CATEGORIES)).toHaveLength(5);
-    expect(KNOWLEDGE_CATEGORIES.product_service).toBe("Products & Services");
-    expect(KNOWLEDGE_CATEGORIES.pricing_terms).toBe("Pricing & Commercial");
+    expect(KNOWLEDGE_CATEGORIES.product_service).toBe("Services");
+    expect(KNOWLEDGE_CATEGORIES.pricing_terms).toBe("Prices");
   });
 
-  it("verifies Knowledge Hub UI contains library, grounding simulator, and metrics", () => {
+  it("lets the owner test an answer and never offers our own company text as a starting point", () => {
     const page = readFileSync(
       resolve(process.cwd(), "app/dashboard/knowledge/page.tsx"),
       "utf8",
     );
 
-    expect(page).toContain("COMPANY BRAIN & GROUNDING");
-    expect(page).toContain("Knowledge Hub");
-    expect(page).toContain("Document Library");
-    expect(page).toContain("AI Grounding Simulator");
-    expect(page).toContain("Active Grounded Tokens");
-    expect(page).toContain("Strict Fact Check");
+    expect(page).toContain("/api/knowledge/test");
+    expect(page).not.toMatch(/J10 NEXUS|\$\d/);
   });
 });

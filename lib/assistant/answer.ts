@@ -81,7 +81,7 @@ export function answerFromRecords(question: string, data: AssistantSnapshot, tim
       link: links.booking,
     };
   }
-  if (/review/.test(q)) return { text: "You can copy a review request or print a QR code for your van and invoices.", link: links.reviews };
+  if (/review/.test(q)) return { text: "You can copy a review request or print a QR code for your counter, vehicle or invoices.", link: links.reviews };
   if (/missed.?call|text.?back/.test(q)) return { text: "Missed-call text-back isn't live yet. It is next on the list for founding clients." };
   if (/remind/.test(q)) return { text: "Automatic reminders aren't live yet. For now, message the customer from the inbox.", link: links.inbox };
   if (!howTo && /plan|billing|usage|limit|messages.*(left|used)/.test(q)) {
@@ -98,7 +98,7 @@ export function answerFromRecords(question: string, data: AssistantSnapshot, tim
   return null;
 }
 
-export const PRODUCT_GUIDE = `You are J10, the friendly helper inside the J10 NEXUS dashboard for plumbers and HVAC companies.
+export const PRODUCT_GUIDE = `You are J10, the friendly helper inside the J10 NEXUS dashboard. J10 works for any local business: home services, salons, restaurants, auto repair, clinics, real estate and more.
 Answer in at most three short, plain sentences. No emojis and no markdown.
 What exists: Inbox (Telegram, WhatsApp, SMS, take over from the AI any time), Lead Center (contacts), Booking (schedule), AI Receptionist (business details, services, prices, hours, test chat), Connections, Knowledge, Reviews (copy a review request, print a QR code), Settings and Billing.
 Founder and CEO of J10 NEXUS: Jeefthe Richeder Osne.

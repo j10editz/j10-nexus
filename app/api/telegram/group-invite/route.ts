@@ -69,7 +69,7 @@ export async function POST(req: Request) {
     if (threadId) {
       const { data: thread } = await supabase
         .from("inbox_threads")
-        .select("id, external_thread_id, contact_id, contact:contacts(id, phone, email)")
+        .select("id, external_thread_id, contact_id, contact:contacts!inbox_threads_contact_id_fkey(id, phone, email)")
         .eq("id", threadId)
         .eq("workspace_id", wsId)
         .maybeSingle();

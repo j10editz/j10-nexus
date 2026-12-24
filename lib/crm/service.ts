@@ -21,32 +21,16 @@ export function buildContextualWhatsAppLink(contact: {
 }): string {
   const cleanPhone = (contact.phone || "").replace(/\D/g, "");
   const name = contact.first_name || "there";
-  const org = contact.company ? ` at ${contact.company}` : "";
-
-  let template = "";
-  switch (contact.status) {
-    case "New":
-      template = `Hello ${name}, thank you for connecting with J10 NEXUS${org}. How can our autonomous AI systems support your business objectives today?`;
-      break;
-    case "Contacted":
-      template = `Hi ${name}, following up from J10 NEXUS regarding our operational roadmap. Do you have 10 minutes this week for a concise review?`;
-      break;
-    case "Qualified":
-      template = `Hello ${name}, our team has prepared a tailored enterprise automation proposal for you${org}. When would be the best time to review key milestones?`;
-      break;
-    case "Interested":
-      template = `Hi ${name}, we are excited to partner with you${org}. Would you like us to generate the final deployment contract and onboarding checklist?`;
-      break;
-    case "Won":
-      template = `Hello ${name}, welcome to the J10 NEXUS client ecosystem. How are your active automated workflows performing so far?`;
-      break;
-    case "Lost":
-      template = `Hello ${name}, checking in from J10 NEXUS. We have released new autonomous agent capabilities and would be glad to reconnect when your timing aligns.`;
-      break;
-    default:
-      template = `Hello ${name}, checking in from J10 NEXUS. How can we assist you today?`;
-      break;
-  }
+  // The business sends this to its own customer, so it never names J10.
+  const templates: Partial<Record<ContactStatus, string>> = {
+    New: `Hello ${name}, thanks for getting in touch. How can we help?`,
+    Contacted: `Hi ${name}, just following up on our last message. Do you have any questions?`,
+    Qualified: `Hi ${name}, we would love to help you with this. When is a good time to talk?`,
+    Interested: `Hi ${name}, are you ready to go ahead? We can set a time for you.`,
+    Won: `Hi ${name}, thank you for choosing us. Is everything going well?`,
+    Lost: `Hi ${name}, checking in. If you still need help, we are here.`,
+  };
+  const template = templates[contact.status] ?? `Hello ${name}, how can we help?`;
 
   const cleanMessage = stripEmojis(template);
   return cleanPhone
@@ -84,7 +68,7 @@ export function getStalenessInfo(dateString: string | null): {
   if (diffDays < 7) {
     return { label: `${diffDays} days ago`, isStale: false, daysAgo: diffDays };
   }
-  return { label: `${diffDays} days ago (Stale)`, isStale: true, daysAgo: diffDays };
+  return { label: `${diffDays} days ago`, isStale: true, daysAgo: diffDays };
 }
 
 /**
@@ -92,12 +76,12 @@ export function getStalenessInfo(dateString: string | null): {
  */
 export function groupContactsByStage(contacts: CRMContact[]): KanbanColumn[] {
   const STAGES: { stage: ContactStatus; label: string }[] = [
-    { stage: "New", label: "New Leads" },
+    { stage: "New", label: "New" },
     { stage: "Contacted", label: "Contacted" },
     { stage: "Qualified", label: "Qualified" },
     { stage: "Interested", label: "Interested" },
-    { stage: "Won", label: "Closed Won" },
-    { stage: "Lost", label: "Lost / Inactive" },
+    { stage: "Won", label: "Won" },
+    { stage: "Lost", label: "Lost" },
   ];
 
   return STAGES.map(({ stage, label }) => {

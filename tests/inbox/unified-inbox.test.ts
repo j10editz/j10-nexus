@@ -15,15 +15,15 @@ import type { InboxThread } from "@/types/inbox";
 
 describe("Unified Omnichannel Inbox Engine", () => {
   it("provides valid metadata for all supported channels and deal stages", () => {
-    expect(CHANNEL_METADATA.whatsapp.label).toBe("WhatsApp Business");
-    expect(CHANNEL_METADATA.website.label).toBe("Website Lead Form");
-    expect(CHANNEL_METADATA.crm.label).toBe("CRM Direct Desk");
+    expect(CHANNEL_METADATA.whatsapp.label).toBe("WhatsApp");
+    expect(CHANNEL_METADATA.website.label).toBe("Website form");
+    expect(CHANNEL_METADATA.crm.label).toBe("Added by hand");
 
-    expect(STAGE_METADATA.lead.label).toBe("Lead");
-    expect(STAGE_METADATA.qualified.label).toBe("Qualified");
-    expect(STAGE_METADATA.proposal.label).toBe("Proposal");
-    expect(STAGE_METADATA.won.label).toBe("Closed Won");
-    expect(STAGE_METADATA.churned.label).toBe("Lost / Churned");
+    expect(STAGE_METADATA.lead.label).toBe("New");
+    expect(STAGE_METADATA.qualified.label).toBe("Interested");
+    expect(STAGE_METADATA.proposal.label).toBe("Quote sent");
+    expect(STAGE_METADATA.won.label).toBe("Won");
+    expect(STAGE_METADATA.churned.label).toBe("Lost");
   });
 
   it("strictly enforces zero emojis across all seed inbox threads and messages", () => {
@@ -82,7 +82,7 @@ describe("Unified Omnichannel Inbox Engine", () => {
 
     const updated = advanceThreadStage(thread, "won");
     expect(updated.dealStage).toBe("won");
-    expect(STAGE_METADATA[updated.dealStage].label).toBe("Closed Won");
+    expect(STAGE_METADATA[updated.dealStage].label).toBe("Won");
   });
 
   it("appends outbound replies and handles Stripe payment attachments", () => {
@@ -129,16 +129,17 @@ describe("Unified Omnichannel Inbox Engine", () => {
     expect(draft).not.toMatch(emojiRegex);
   });
 
-  it("verifies Unified Inbox page component structure", () => {
+  it("shows J10 on or off, sends only on the customer's own channel, and keeps one draft per customer", () => {
     const pageContent = readFileSync(
       resolve(process.cwd(), "app/dashboard/inbox/page.tsx"),
       "utf8",
     );
 
-    expect(pageContent).toContain("Unified Omnichannel Inbox");
-    expect(pageContent).toContain("Instant Stripe Billing");
-    expect(pageContent).toContain("Pipeline Stage");
-    expect(pageContent).toContain("Deal Intelligence");
+    expect(pageContent).toContain("J10 is answering");
+    expect(pageContent).toContain("channel: thread.channel,\n          recipient");
+    expect(pageContent).toContain("drafts[selectedThreadId]");
+    // The platform's own bot must never be offered as a client's customer.
+    expect(pageContent).not.toContain("t.me/");
     expect(pageContent).toContain("CHANNEL_METADATA");
     expect(pageContent).toContain("STAGE_METADATA");
   });

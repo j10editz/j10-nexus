@@ -67,6 +67,6 @@ describe("72-hour trial and outcome onboarding", () => {
     expect(route).toContain("getTrialRuntimeStatus");
     expect(route).toContain("const serverNow = new Date()");
     expect(countdown).toContain("This workspace is read-only");
-    expect(countdown).toContain("Upgrade to resume AI, automations, messages, and lead processing.");
+    expect(countdown).toContain("until you choose a plan");
   });
 });

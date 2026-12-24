@@ -30,6 +30,8 @@ describe("CRM Intelligence & Pipeline Service", () => {
       expect(link).toContain("https://wa.me/15557890123?text=");
       const decoded = decodeURIComponent(link);
       expect(decoded).toContain("Alexander");
+      // Goes to the business's own customer, so our name has no place in it.
+      expect(decoded).not.toMatch(/J10|autonomous|enterprise/i);
 
       // Verify zero emojis
       const emojiRegex = /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F900}-\u{1F9FF}]/u;
@@ -49,7 +51,7 @@ describe("CRM Intelligence & Pipeline Service", () => {
     const staleDate = new Date(Date.now() - 86400000 * 10).toISOString();
     const stale = getStalenessInfo(staleDate);
     expect(stale.isStale).toBe(true);
-    expect(stale.label).toContain("10 days ago (Stale)");
+    expect(stale.label).toContain("10 days ago");
   });
 
   it("groups contacts into Kanban columns with summed pipeline values", () => {

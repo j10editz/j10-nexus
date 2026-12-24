@@ -9,11 +9,11 @@ import type {
 import { runJ10AI } from "@/lib/ai/runtime";
 
 export const KNOWLEDGE_CATEGORIES: Record<KnowledgeCategory, string> = {
-  product_service: "Products & Services",
-  pricing_terms: "Pricing & Commercial",
-  faq_support: "Support FAQs",
-  policies_compliance: "Policies & Compliance",
-  internal_sop: "Standard Operating Procedures",
+  product_service: "Services",
+  pricing_terms: "Prices",
+  faq_support: "Common questions",
+  policies_compliance: "Policies",
+  internal_sop: "For your team only",
 };
 
 export function estimateTokenCount(text: string): number {
@@ -87,6 +87,8 @@ export async function simulateKnowledgeGrounding(
   const { groundingPrompt, sources } = await getWorkspaceKnowledgeGrounding(
     supabase,
     workspaceId,
+    // The owner is testing what a customer would hear.
+    { customerFacing: true },
   );
 
   const matchedSources = sources.filter((s) => {
@@ -100,8 +102,8 @@ export async function simulateKnowledgeGrounding(
 
   const effectiveSources = matchedSources.length > 0 ? matchedSources : sources.slice(0, 3);
 
-  const instructions = `You are the J10 NEXUS Company Brain grounding engine.
-Answer the user's question using ONLY the verified business knowledge supplied below.
+  const instructions = `You answer customers of a business, in the way its front desk would.
+Answer the question using ONLY the verified business knowledge supplied below.
 If the answer is not present in the verified business knowledge, politely state that you do not have verified company information on that topic, and do not speculate.
 
 === VERIFIED COMPANY KNOWLEDGE BASE ===

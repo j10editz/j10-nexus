@@ -1,4 +1,5 @@
 import { geminiText, redactPii, GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL } from "@/lib/ai/gemini-text";
+import { industryPrompt } from "@/lib/industries/packs";
 import { getWorkspaceKnowledgeGrounding } from "@/lib/knowledge/service";
 import { SupabaseClient } from "@supabase/supabase-js";
 import https from "https";
@@ -46,6 +47,10 @@ export interface BotConfiguration {
   welcome_message: string;
   ai_enabled: boolean;
   privacy_policy_url: string;
+  /** Selects the industry pack. Missing means a general business. */
+  industry?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 /**
@@ -219,11 +224,14 @@ export async function getWorkspaceBotConfig(
   const brandName = ws?.brand_name || ws?.name || "Our Business";
   const isJ10Official = (ws?.slug === "j10-nexus" || ws?.slug === "j10" || brandName.toLowerCase().includes("j10 nexus"));
 
-  const { data: existingConfig } = await supabase
+  const { data: existingConfig, error: configError } = await supabase
     .from("bot_configurations")
     .select("*")
     .eq("workspace_id", workspaceId)
     .maybeSingle();
+
+  // Answering without the saved prices and rules would be worse than trying again.
+  if (configError) throw new Error(`Bot configuration could not be loaded: ${configError.message}`);
 
   if (existingConfig) {
     return {
@@ -619,7 +627,7 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
 
   // 8. Construct Guarded System Instruction Grounded in Client Knowledge Base
   const formattedServices = (botConfig.services || [])
-    .map((s, idx) => `${idx + 1}. ${s.name}: ${s.description} (Price: ${s.price}${s.duration ? `, Duration: ${s.duration}` : ""})`)
+    .map((s, idx) => `${idx + 1}. ${s.name}: ${s.description} (Price: ${s.price || "not listed, the team will confirm"}${s.duration ? `, Duration: ${s.duration}` : ""})`)
     .join("\n");
 
   const formattedFaqs = (botConfig.faqs || [])
@@ -654,6 +662,8 @@ ${formattedFaqs || "No specific FAQs provided."}
 ${groundingPrompt ? `\nCOMPANY KNOWLEDGE:\n${groundingPrompt}\n` : ""}
 LEAD CONTEXT:
 ${knownLeadInfo || "No customer contact details captured yet."}
+
+${industryPrompt(botConfig.industry)}
 
 RESPONSE GUIDELINES:
 - Keep Telegram responses concise (2 to 4 punchy sentences or clear bullet points).

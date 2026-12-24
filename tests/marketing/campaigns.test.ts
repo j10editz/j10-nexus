@@ -12,15 +12,15 @@ import type { MarketingCampaign } from "@/types/marketing";
 
 describe("Marketing and Campaign Broadcast Engine", () => {
   it("exports valid labels for channels and CRM segments", () => {
-    expect(CHANNEL_LABELS.whatsapp).toBe("WhatsApp Broadcast");
-    expect(CHANNEL_LABELS.email).toBe("Email Campaign");
-    expect(CHANNEL_LABELS.sms).toBe("Direct SMS");
-    expect(CHANNEL_LABELS.social).toBe("Social Post");
+    expect(CHANNEL_LABELS.whatsapp).toBe("WhatsApp");
+    expect(CHANNEL_LABELS.email).toBe("Email");
+    expect(CHANNEL_LABELS.sms).toBe("Text message");
+    expect(CHANNEL_LABELS.social).toBe("Social post");
 
-    expect(SEGMENT_LABELS.all).toBe("All CRM Contacts");
-    expect(SEGMENT_LABELS.leads).toBe("New Leads");
-    expect(SEGMENT_LABELS.prospects).toBe("Qualified Prospects");
-    expect(SEGMENT_LABELS.customers).toBe("Active Customers");
+    expect(SEGMENT_LABELS.all).toBe("Everyone");
+    expect(SEGMENT_LABELS.leads).toBe("Leads");
+    expect(SEGMENT_LABELS.prospects).toBe("Prospects");
+    expect(SEGMENT_LABELS.customers).toBe("Customers");
   });
 
   it("accurately computes marketing summary metrics", () => {
@@ -116,18 +116,17 @@ describe("Marketing and Campaign Broadcast Engine", () => {
     expect(result.model).toBeDefined();
   });
 
-  it("verifies the Marketing dashboard UI structure and tabs", () => {
+  it("offers only channels that can send, says who will get the message, and asks before sending", () => {
     const page = readFileSync(
       resolve(process.cwd(), "app/dashboard/marketing/page.tsx"),
       "utf8",
     );
 
-    expect(page).toContain("OMNI-CHANNEL GROWTH ENGINE");
-    expect(page).toContain("Marketing & Campaigns");
-    expect(page).toContain("Broadcast Campaigns");
-    expect(page).toContain("AI Copy Studio");
-    expect(page).toContain("CRM Audience Segments");
-    expect(page).toContain("Audience Reached");
+    expect(page).toContain('SENDABLE: CampaignChannel[] = ["whatsapp", "sms"]');
+    expect(page).toContain("Only people who agreed to get offers will receive it.");
+    expect(page).toContain("Yes, send");
+    // Providers do not confirm these yet, so the page must not show them.
+    expect(page).not.toMatch(/delivered_count|replied_count|read_count/);
   });
 
   it("calculates A/B testing metrics and identifies winner with conversion lift", () => {

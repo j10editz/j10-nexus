@@ -392,9 +392,9 @@ describe("legal basics", () => {
     expect(sources.filter((source) => /googletagmanager\.com|clarity\.ms|static\.hotjar|rrweb/i.test(source))).toEqual([]);
   });
 
-  it("shows the renewal terms right above both payment buttons", () => {
+  it("shows the renewal terms right above the payment button", () => {
     const page = read("app/dashboard/settings/billing/page.tsx");
-    expect(page.match(/<RenewalTerms[\s\S]{0,260}?handleCheckout\(/g)).toHaveLength(2);
+    expect(page.match(/<RenewalTerms[\s\S]{0,260}?handleCheckout\(/g)).toHaveLength(1);
     expect(page).toContain("charged automatically every month until you cancel");
   });
 

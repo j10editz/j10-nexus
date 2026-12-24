@@ -79,6 +79,13 @@ describe("shared Telegram bot", () => {
     expect(mocks.after).toHaveBeenCalledOnce();
   });
 
+  it("stops answering older chats once the business disconnects Telegram", async () => {
+    mocks.rows = [{ workspace_id: "workspace-a" }, { id: "integration-a", status: "disconnected" }];
+    expect((await send("Hi")).status).toBe(200);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(String(telegram.mock.calls[0][1]?.body)).toContain("no longer on Telegram");
+  });
+
   it("gives two messages with the same Telegram number different inbox IDs", async () => {
     mocks.rows = [{ workspace_id: "workspace-a" }, { id: "integration-a" }, { workspace_id: "workspace-a" }, { id: "integration-a" }];
     await send("Hi");

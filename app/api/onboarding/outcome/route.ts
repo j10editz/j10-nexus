@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/auth";
+import { getWorkspaceBotConfig } from "@/lib/ai/telegram-assistant";
 import { getTrialRuntimeStatus } from "@/lib/billing/entitlements";
+import { industryId, parseServices } from "@/lib/industries/packs";
 import { requireApiWorkspaceContext } from "@/lib/workspaces/server";
 
 export async function GET() {
@@ -63,6 +65,28 @@ export async function POST(request: NextRequest) {
     p_business_profile: businessProfile,
   });
   if (error) return NextResponse.json({ error: error.message }, { status: error.code === "42501" ? 403 : 400 });
+
+  // Start the bot from these answers, but never overwrite a bot the owner has edited since.
+  const { config } = await getWorkspaceBotConfig(supabase, auth.context.workspace.id);
+  if (config.created_at === config.updated_at) {
+    const text = (key: string) => String(businessProfile[key] ?? "").trim();
+    const { error: botError } = await supabase.from("bot_configurations").upsert(
+      {
+        workspace_id: auth.context.workspace.id,
+        business_name: text("business_name"),
+        business_hours: text("hours"),
+        services: parseServices(text("services")),
+        industry: industryId(text("industry")),
+        supported_languages: config.supported_languages,
+        escalation_instructions: "Offer to connect them with a team member.",
+      },
+      { onConflict: "workspace_id" },
+    );
+    if (botError) {
+      console.error("Bot setup from onboarding failed:", botError.message);
+      return NextResponse.json({ error: "Your answers are saved, but the bot could not be set up. Please submit again." }, { status: 500 });
+    }
+  }
   return NextResponse.json(data);
 }
 

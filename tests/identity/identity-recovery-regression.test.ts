@@ -165,7 +165,6 @@ describe("Identity Recovery, Ownership Transfer, and UI Fallback Regression Test
       // Must display "No authorized workspace" and "NO ACCESS" when unassigned
       expect(switcherCode).toContain("No authorized workspace");
       expect(switcherCode).toContain("NO ACCESS");
-      expect(switcherCode).toContain("Tenant unassigned");
     });
   });
 

@@ -1,0 +1,14 @@
+.head{display:flex;align-items:center;justify-content:space-between;gap:20px}.head h1{font-size:32px;font-weight:700;letter-spacing:-.04em;line-height:1.15}.head p{margin-top:6px;font-size:15px;color:#a9a1b8}
+.setup{display:grid;grid-template-columns:minmax(200px,.6fr) 2fr;gap:28px;align-items:center;margin-top:22px;padding:22px;border:1px solid #d9b85f59;border-radius:18px;background:#150f1f}
+.setup strong{display:block;font-size:18px;font-weight:680;letter-spacing:-.025em}.setup div span{display:block;margin-top:3px;font-size:14px;color:#a9a1b8}
+.setup i{display:block;height:5px;margin-top:14px;border-radius:5px;background:#ffffff17;overflow:hidden}.setup i b{display:block;height:100%;border-radius:5px;background:#d9b85f;animation:fill .8s cubic-bezier(.2,.8,.3,1)}
+.setup ol{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.setup a{display:flex;align-items:center;gap:11px;height:100%;min-height:52px;padding:10px 14px;border-radius:12px;background:#ffffff0f;font-size:14px;line-height:1.35}.setup a:hover{background:#ffffff1c}
+.setup em{flex:none;display:grid;place-items:center;width:21px;height:21px;border:1.5px solid #d9b85f;border-radius:50%;color:#1a1005}.setup [data-done] em{background:#d9b85f}.setup [data-done] a{color:#8f879e}
+.columns{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}
+.row{display:flex;align-items:center;gap:16px;padding:14px 20px}a.row:hover{background:#ffffff08}.row:last-child{border-radius:0 0 18px 18px}
+.row div{flex:1;min-width:0}.row strong{display:block;font-size:14.5px;font-weight:600}.row span{display:block;margin-top:2px;font-size:13.5px;color:#a9a1b8;overflow-wrap:anywhere}.row svg{flex:none;color:#7f778d;transition:transform .2s}.row:hover svg{transform:translateX(3px);color:#e9c573}
+.row time{flex:none;text-align:right;font-size:12.5px;color:#8f879e}.row time b{display:block;font-size:14px;font-weight:600;color:#f7f4fb}
+.none{padding:18px 20px 24px;font-size:14px;color:#8f879e}
+@keyframes fill{from{width:0}}
+@media(max-width:899px){.head h1{font-size:27px}.setup{grid-template-columns:minmax(0,1fr);gap:18px;padding:18px}.setup ol,.columns{grid-template-columns:minmax(0,1fr)}.row{padding:14px 16px}}
+@media(prefers-reduced-motion:reduce){.setup i b{animation:none}}

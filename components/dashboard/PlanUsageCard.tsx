@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import f from "./feed.module.css";
+import ui from "./ui.module.css";
+
 type Subscription = { planName: string; status: string; trialActive: boolean; monthlyMessageLimit: number; messagesUsed: number };
 
 /** The workspace's real plan and message use. */
@@ -24,8 +27,8 @@ export default function PlanUsageCard() {
   const state = plan?.trialActive ? "Free trial" : plan?.status === "active" ? "Active" : "Not active";
 
   return (
-    <aside className="j10-plan-card">
-      <span>CURRENT PLAN</span>
+    <aside className={`${ui.panel} ${f.plan}`}>
+      <span>Your plan</span>
       <strong>{plan ? plan.planName : failed ? "Not available" : "Loading…"}</strong>
       <p>{plan ? state : failed ? "Your plan could not be loaded. Open billing to try again." : ""}</p>
       {plan && (
@@ -34,7 +37,7 @@ export default function PlanUsageCard() {
           <small>{plan.messagesUsed.toLocaleString("en-US")} of {plan.monthlyMessageLimit.toLocaleString("en-US")} messages</small>
         </>
       )}
-      <Link href="/dashboard/settings/billing">Manage plan</Link>
+      <Link href="/dashboard/settings/billing" className={ui.plain}>Manage plan</Link>
     </aside>
   );
 }

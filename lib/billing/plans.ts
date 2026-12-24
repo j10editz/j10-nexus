@@ -99,7 +99,7 @@ export const PLANS: PlanDefinition[] = [
     price: OFFERS.standard.monthly,
     setupFee: OFFERS.standard.setup,
     interval: "month",
-    description: "An AI front desk for plumbers and HVAC companies, set up for you.",
+    description: "An AI front desk for your business, set up for you.",
     messageLimit: MESSAGES_PER_MONTH,
     aiEmployees: 10,
     seatsAllowed: 5,

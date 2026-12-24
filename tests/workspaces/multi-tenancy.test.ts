@@ -59,7 +59,7 @@ describe("White-Label & Multi-Tenancy Workspace Engine", () => {
 
     expect(componentContent).toContain("Client Subscription MRR");
     expect(componentContent).toContain("agencyStats.totalMonthlyRevenue");
-    expect(componentContent).toContain("Onboard Client Workspace");
+    expect(componentContent).toContain("Add a business");
     expect(componentContent).toContain("starter");
     expect(componentContent).toContain("growth");
     expect(componentContent).toContain("enterprise");
