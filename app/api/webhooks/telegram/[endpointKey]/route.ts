@@ -1,4 +1,5 @@
 import { POST as processIntegrationWebhook } from "@/app/api/webhooks/integrations/[endpointKey]/route";
+import { reportProblem } from "@/lib/health/problem-alert";
 import { NextResponse } from "next/server";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
 import { getIntegrationWebhookEndpointByKey } from "@/lib/integrations/webhooks/database";
@@ -81,6 +82,7 @@ export async function POST(request: Request, context: { params: Promise<{ endpoi
     }
   } catch (err) {
     console.error("Canonical Telegram persistence or durable job enqueue failed:", err);
+    await reportProblem("Telegram webhook (own bot)", err);
     // Telegram sends the update again only when it gets an error back.
     return NextResponse.json({ ok: false }, { status: 500 });
   }

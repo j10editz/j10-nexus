@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reportProblem } from "@/lib/health/problem-alert";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
 import { getIntegrationWebhookEndpointByConnection } from "@/lib/integrations/webhooks/database";
 import {
@@ -172,6 +173,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, accepted: true, event: "multiple_numbers" }, { status: 200 });
   } catch (err: any) {
     console.error("[WhatsApp Meta Webhook] unhandled_error stage: route_dispatch code:", err?.code || "UNHANDLED_ERROR");
+    await reportProblem("WhatsApp webhook", err);
     return NextResponse.json(
       {
         success: false,

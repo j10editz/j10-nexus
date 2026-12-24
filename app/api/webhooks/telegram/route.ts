@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reportProblem } from "@/lib/health/problem-alert";
 import crypto from "node:crypto";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
 import { persistCanonicalTelegramInbound } from "@/lib/omnichannel/provider-contract";
@@ -484,6 +485,7 @@ export async function POST(request: Request) {
     if (isDuplicateMessage(txError)) return NextResponse.json({ ok: true });
     if (txError) {
       console.error("[Telegram Webhook] Transactional ingress error:", txError);
+      await reportProblem("Telegram message intake", txError.message);
       // Nothing was saved, so accept this update when Telegram sends it again.
       processedUpdateIds.delete(updateId as number);
       return NextResponse.json({ ok: false, error: txError.message }, { status: 500 });
@@ -530,6 +532,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Telegram webhook handling error:", err);
+    await reportProblem("Telegram webhook", err);
     if (typeof updateId === "number") processedUpdateIds.delete(updateId);
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : String(err) },

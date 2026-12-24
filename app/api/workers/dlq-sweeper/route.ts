@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reportProblem } from "@/lib/health/problem-alert";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
 import { isAuthorizedWorkerRequest } from "@/lib/workers/auth";
 import { sweepDeadLetterQueueOnce } from "@/lib/integrations/dlq-sweeper";
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, result, keyRotation });
   } catch (err) {
     console.error("[DLQ Sweeper Worker Route] Error:", err);
+    await reportProblem("Failed-message worker", err);
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : String(err) },
       { status: 500 }

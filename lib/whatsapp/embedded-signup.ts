@@ -1010,13 +1010,16 @@ export async function getWhatsAppConnectionStatus(
       ? "action_required"
       : isConnected
         ? "active"
-        : (statusMap[integration.status] || "disconnected"),
+        // Saved as connected, but Meta does not deliver messages yet: that is not working.
+        : integration.status === "connected"
+          ? "action_required"
+          : (statusMap[integration.status] || "disconnected"),
     wabaName: cfg.waba_name || integration.account_label || "WhatsApp Business Account",
     maskedPhone: maskPhoneNumber(cfg.display_phone_number || integration.external_account_label),
     phoneNumberId: cfg.phone_number_id || integration.external_account_id,
-    verifiedName: cfg.verified_name || "Verified Business",
-    verificationStatus: cfg.code_verification_status || "VERIFIED",
-    qualityRating: cfg.quality_rating || "GREEN",
+    verifiedName: cfg.verified_name || null,
+    verificationStatus: cfg.code_verification_status || null,
+    qualityRating: cfg.quality_rating || null,
     aiReceptionistEnabled: cfg.ai_receptionist_enabled !== false,
     webhookSubscribed: Boolean(cfg.webhook_subscribed),
     endpointKey: endpoint?.endpointKey || null,

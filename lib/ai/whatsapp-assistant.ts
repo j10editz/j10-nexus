@@ -1,11 +1,13 @@
 import { geminiText, GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL } from "@/lib/ai/gemini-text";
+import { clockPrompt } from "@/lib/ai/clock";
+import { wantsPerson } from "@/lib/ai/person-request";
 import { industryPrompt } from "@/lib/industries/packs";
 import "server-only";
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import https from "node:https";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { billingAlert, getWorkspaceBotConfig, handoffAlert, redactPii, unansweredAlert } from "@/lib/ai/telegram-assistant";
+import { billingAlert, getWorkspaceBotConfig, handoffAlert, NO_BOOKING_LINK, redactPii, unansweredAlert } from "@/lib/ai/telegram-assistant";
 import { optOutConfirmation, optOutRequest, setThreadOptOut } from "@/lib/messaging/opt-out";
 import { alertWorkspaceOwners } from "@/lib/notifications/owner-alerts";
 import { assertWorkspaceEntitlement, BillingRequiredError, recordVerifiedWorkspaceUsage } from "@/lib/billing/entitlements";
@@ -205,16 +207,7 @@ export async function generateAndSendWhatsAppAIResponse(
   }
 
   // 3. Human escalation check in free text
-  const lower = inboundText.toLowerCase().trim();
-  if (
-    lower === "/human" ||
-    lower === "/agent" ||
-    lower === "human" ||
-    lower === "agent" ||
-    lower.includes("talk to human") ||
-    lower.includes("speak to a person") ||
-    lower.includes("real person")
-  ) {
+  if (wantsPerson(inboundText)) {
     await supabase
       .from("inbox_threads")
       .update({
@@ -334,7 +327,7 @@ BUSINESS PROFILE:
 - Business Name: ${businessName}
 - Overview: ${botConfig.description || "Not provided. Say you do not have this information and offer a team member."}
 - Business Hours: ${botConfig.business_hours || "Not provided. Say you do not have this information and offer a team member."}
-- Booking Link: ${botConfig.booking_link || "None. Never offer a link. Ask for the preferred day and time so the team can confirm it."}
+- Booking Link: ${botConfig.booking_link || NO_BOOKING_LINK}
 - Escalation: ${botConfig.escalation_instructions}
 
 SERVICES & PRICING:
@@ -344,6 +337,8 @@ ${botConfig.pricing_details ? `Additional Pricing Notes: ${botConfig.pricing_det
 FREQUENTLY ASKED QUESTIONS (FAQS):
 ${formattedFaqs || "No specific FAQs provided."}
 ${groundingPrompt ? `\nCOMPANY KNOWLEDGE:\n${groundingPrompt}\n` : ""}
+${clockPrompt(botConfig.timezone)}
+
 ${industryPrompt(botConfig.industry)}
 
 RESPONSE GUIDELINES:
