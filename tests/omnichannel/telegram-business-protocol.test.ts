@@ -35,6 +35,9 @@ describe("Telegram Business Protocol & Webhook Certification", () => {
     const { POST } = await import("@/app/api/webhooks/telegram/route");
     const validSecret = TEST_TELEGRAM_WEBHOOK_SECRET;
 
+    // The first delivery is fully handled (a chat no business owns), so the replay must be ignored.
+    const nothing: Record<string, unknown> = { select: () => nothing, eq: () => nothing, or: () => nothing, order: () => nothing, limit: () => nothing, filter: () => nothing, maybeSingle: async () => ({ data: null, error: null }) };
+    const client = vi.spyOn(await import("@/lib/integrations/webhooks/service-client"), "createWebhookServiceClient").mockReturnValue({ from: () => nothing } as never);
     const updatePayload = {
       update_id: 999901,
       message: {
@@ -67,6 +70,8 @@ describe("Telegram Business Protocol & Webhook Certification", () => {
     expect(data2).toEqual({ ok: true });
     expect(data2).not.toHaveProperty("workspaceId");
     expect(data2).not.toHaveProperty("job_id");
+    expect(client).toHaveBeenCalledTimes(1);
+    client.mockRestore();
   });
 
   it("formats outbound telegram HTML and strips markdown cleanly", async () => {

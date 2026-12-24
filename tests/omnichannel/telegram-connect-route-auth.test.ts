@@ -7,7 +7,10 @@ const mocks = vi.hoisted(() => ({
   mockClient: { from: vi.fn() },
 }));
 
-vi.mock("@/lib/workspaces/server", () => ({ getActiveWorkspaceContext: mocks.getActiveWorkspaceContext }));
+vi.mock("@/lib/workspaces/server", () => ({
+  getActiveWorkspaceContext: mocks.getActiveWorkspaceContext,
+  hasMinimumRole: (role: string) => ["owner", "admin"].includes(role),
+}));
 vi.mock("@/lib/auth", () => ({
   createServerSupabaseClient: () => mocks.mockClient,
   createAdminSupabaseClient: () => mocks.mockClient,
@@ -40,9 +43,24 @@ describe("Telegram connection authorization", () => {
     expect(mocks.registerExistingTelegramIntegration).not.toHaveBeenCalled();
   });
 
+  it("does not let staff below admin replace the bot", async () => {
+    mocks.getActiveWorkspaceContext.mockResolvedValue({
+      workspace: { id: "workspace-a", status: "active" },
+      membership: { role: "agent" },
+      user: { id: "user-a" },
+    });
+    const response = await POST(new Request("https://example.test/api/integrations/telegram/connect", {
+      method: "POST",
+      body: JSON.stringify({ token: "123:abc" }),
+    }));
+    expect(response.status).toBe(403);
+    expect(mocks.mockClient.from).not.toHaveBeenCalled();
+  });
+
   it("rejects a cross-workspace integration before registration", async () => {
     mocks.getActiveWorkspaceContext.mockResolvedValue({
       workspace: { id: "workspace-a", status: "active" },
+      membership: { role: "owner" },
       user: { id: "user-a" },
     });
     const query = {

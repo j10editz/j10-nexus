@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { createAdminSupabaseClient } from "@/lib/auth";
 import { buildWhatsAppClickToChatLink, stripEmojis } from "@/lib/website/service";
-import { recordCanonicalLeadIntake, type LeadConsent } from "@/lib/leads/intake";
+import { recordCanonicalLeadIntake } from "@/lib/leads/intake";
 
 const MAX_PAYLOAD_BYTES = 65536; // 64KB
 const PUBLIC_RATE_WINDOW_MS = 60_000;
@@ -130,6 +130,10 @@ export async function POST(request: Request) {
 
     // 7. Server-resolved tenant + one transactional intake/outbox write.
     const source = body.source === "widget_form" ? "widget_form" : "website_form";
+    // Anyone can post here, so only the form's own email checkbox counts as consent.
+    const acceptsEmails = Array.isArray(body.consents) && body.consents.some(
+      (consent) => consent?.status === "granted" && consent?.purpose === "marketing" && consent?.communicationChannel === "email"
+    );
     const intake = await recordCanonicalLeadIntake(admin, {
       workspaceId: funnel.workspace_id,
       source,
@@ -147,8 +151,8 @@ export async function POST(request: Request) {
         utm_medium: typeof body.utm_medium === "string" ? body.utm_medium.slice(0, 200) : null,
         utm_campaign: typeof body.utm_campaign === "string" ? body.utm_campaign.slice(0, 200) : null,
       },
-      consents: Array.isArray(body.consents) && body.consents.length > 0
-        ? body.consents as LeadConsent[]
+      consents: acceptsEmails
+        ? [{ status: "granted", communicationChannel: "email", purpose: "marketing", disclosureVersion: "public-funnel-v1", captureSource: source }]
         : [{ status: "not_provided", communicationChannel: "website", purpose: "marketing", disclosureVersion: "website-form-v1", captureSource: "website_form" }],
       metadata: { funnel_id: funnel.id, funnel_slug: funnel.slug, submitted_at: new Date().toISOString() },
     }, new URL(request.url).origin);

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
+import SupportContact from "@/components/legal/SupportContact";
 
 export const metadata: Metadata = {
   title: "Security Architecture | J10 NEXUS",
@@ -148,14 +149,8 @@ export default function SecurityPage() {
                 </p>
                 <h2 className="mt-2 text-base font-bold text-white">Responsible Disclosure Policy</h2>
                 <p className="mt-2 max-w-2xl text-xs leading-6 text-[#aaa4ba]">
-                  If you believe you have identified a security vulnerability or trust issue, please email our engineering team directly at{" "}
-                  <a
-                    href="mailto:contact@j10-nexus.com?subject=Security%20Vulnerability%20Report"
-                    className="font-semibold text-[#efc76b] hover:underline"
-                  >
-                    contact@j10-nexus.com
-                  </a>
-                  . Please include concise reproduction steps. This page outlines our current product safeguards; it is not a compliance or third-party certification claim.
+                  If you believe you have identified a security vulnerability or trust issue, please contact{" "}
+                  <SupportContact subject="Security vulnerability report" />. Please include concise reproduction steps. This page outlines our current product safeguards; it is not a compliance or third-party certification claim.
                 </p>
               </div>
               <Link

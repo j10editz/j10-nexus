@@ -60,7 +60,7 @@ export async function onboardAgencyClientWorkspace(
   const billingMode = input.billingMode || "agency_funded";
   const clientTier = input.clientTier || "standard";
   const brandName = input.brandName?.trim() || `${input.clientName} AI Operating System`;
-  const origin = input.origin || "https://app.j10nexus.com";
+  const origin = input.origin || "https://j10-nexus.vercel.app";
 
   // 1. Insert client workspace
   const { data: workspace, error: wsError } = await supabase

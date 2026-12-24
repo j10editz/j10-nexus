@@ -324,16 +324,19 @@ export async function POST(
       );
     }
 
-    const entry = Array.isArray(payload.entry) ? payload.entry[0] : null;
-    const changes = Array.isArray(entry?.changes) ? entry.changes[0] : null;
-    const value = changes?.value || {};
-    const messages = Array.isArray(value.messages) ? value.messages : [];
-    const statuses = Array.isArray(value.statuses) ? value.statuses : [];
-    const contacts = Array.isArray(value.contacts) ? value.contacts : [];
+    const changes = (Array.isArray(payload.entry) ? payload.entry : []).flatMap((entry: { changes?: unknown }) =>
+      Array.isArray(entry?.changes) ? entry.changes : [],
+    );
+    const isMessaging = changes.some(
+      (change: { value?: { messages?: unknown[]; statuses?: unknown[] } }) =>
+        Boolean(change?.value?.messages?.length || change?.value?.statuses?.length),
+    );
 
     // Fallback to general automation engine for non-messaging/unrecognized webhook events
-    if (messages.length === 0 && statuses.length === 0) {
-      return processIntegrationWebhook(request, {
+    if (!isMessaging) {
+      // The body above was already read, so pass on a fresh copy.
+      const copy = new Request(request.url, { method: "POST", headers: request.headers, body: rawBody });
+      return processIntegrationWebhook(copy, {
         params: Promise.resolve({
           endpointKey: endpoint.endpointKey,
         }),

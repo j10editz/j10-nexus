@@ -8,6 +8,8 @@ import { getSafeRedirectUrl } from "@/lib/auth/redirect";
 import { getCanonicalOrigin } from "@/lib/auth/origin";
 import { sanitizeAuthError } from "@/lib/auth/errors";
 import { SocialAuthButtons } from "@/components/auth/social-auth-buttons";
+import LegalConsent, { hasLegalConsent } from "@/components/legal/LegalConsent";
+import { legalConsentRecord } from "@/lib/legal";
 
 export default function SignupPage() {
   const supabase = createClient();
@@ -17,7 +19,7 @@ export default function SignupPage() {
   const [nextUrl, setNextUrl] = useState<string>("/dashboard");
 
   const [loading, setLoading] = useState(false);
-  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [consent, setConsent] = useState({ adult: false, terms: false });
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -67,8 +69,8 @@ export default function SignupPage() {
     setMessage("");
     setErrorMessage("");
 
-    if (!consentAccepted) {
-      setErrorMessage("Please review and accept the Terms of Service and Privacy Policy to proceed.");
+    if (!hasLegalConsent(consent)) {
+      setErrorMessage("Please confirm you are 18 or older and accept the Terms of Service and Privacy Policy.");
       setLoading(false);
       return;
     }
@@ -93,12 +95,7 @@ export default function SignupPage() {
         password,
         options: {
           emailRedirectTo,
-          data: {
-            terms_accepted: true,
-            terms_version: "2026-09-10",
-            privacy_version: "2026-09-10",
-            terms_accepted_at: new Date().toISOString(),
-          },
+          data: legalConsentRecord(),
         },
       });
 
@@ -155,12 +152,14 @@ export default function SignupPage() {
         {/* Card */}
         <div className="rounded-[26px] border border-[#8a65c6]/30 bg-[#0e0b1a]/90 p-6 sm:p-8 shadow-[0_24px_80px_rgba(24,7,69,0.45)]">
           <div className="space-y-5">
+            <LegalConsent value={consent} onChange={setConsent} disabled={loading} />
+
             {/* Truthful Social Auth Buttons (Google / Apple rendered ONLY when enabled) */}
             <SocialAuthButtons
               providers={providers}
               nextUrl={nextUrl}
               mode="signup"
-              disabled={loading}
+              disabled={loading || !hasLegalConsent(consent)}
               onError={setErrorMessage}
               onLoadingChange={setLoading}
             />
@@ -207,40 +206,6 @@ export default function SignupPage() {
                   disabled={loading}
                   className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#5f697d] focus:border-[#ad71ff] focus:bg-white/[0.05] disabled:opacity-50"
                 />
-              </div>
-
-              <div className="flex items-start gap-2.5 pt-1">
-                <input
-                  id="signup-consent"
-                  type="checkbox"
-                  checked={consentAccepted}
-                  onChange={(event) => setConsentAccepted(event.target.checked)}
-                  required
-                  disabled={loading}
-                  className="mt-0.5 h-4 w-4 rounded border-white/20 bg-white/[0.05] text-[#7d41f6] focus:ring-0 focus:ring-offset-0 cursor-pointer"
-                />
-                <label
-                  htmlFor="signup-consent"
-                  className="text-xs leading-5 text-[#8d96a8] cursor-pointer select-none"
-                >
-                  I agree to the{" "}
-                  <Link
-                    href="/terms"
-                    target="_blank"
-                    className="font-medium text-[#d7b35c] hover:underline"
-                  >
-                    Terms of Service
-                  </Link>{" "}
-                  and{" "}
-                  <Link
-                    href="/privacy"
-                    target="_blank"
-                    className="font-medium text-[#d7b35c] hover:underline"
-                  >
-                    Privacy Policy
-                  </Link>
-                  .
-                </label>
               </div>
 
               {errorMessage && (

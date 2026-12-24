@@ -3,6 +3,17 @@ import { generateAndSendTelegramAIResponse } from "@/lib/ai/telegram-assistant";
 
 vi.mock("@/lib/telegram/bot-token", () => ({ resolveTelegramBotToken: vi.fn(async () => "token") }));
 
+const PAID = {
+  id: "sub-1",
+  workspace_id: "workspace-a",
+  plan_id: "growth",
+  status: "active",
+  provenance: "stripe",
+  monthly_message_limit: 1000,
+  messages_used_this_period: 0,
+  current_period_end: new Date(Date.now() + 86_400_000).toISOString(),
+};
+
 /** One in-memory row per table; enough for reads and metadata updates. */
 function database(tables: Record<string, Record<string, unknown> | null>) {
   return {
@@ -56,7 +67,7 @@ describe("asking for a person on Telegram", () => {
   });
 
   it("keeps the bot link when a customer books", async () => {
-    const tables = { workspaces: { name: "Acme" }, inbox_threads: { id: "thread-a", metadata: { receiving_bot_id: "bot-1" } } };
+    const tables = { workspaces: { name: "Acme" }, inbox_threads: { id: "thread-a", metadata: { receiving_bot_id: "bot-1" } }, workspace_subscriptions: PAID };
     await ask(tables, "/book");
     expect(tables.inbox_threads.metadata).toMatchObject({ receiving_bot_id: "bot-1", appointmentRequestPending: true });
   });

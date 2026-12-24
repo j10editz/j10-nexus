@@ -214,11 +214,46 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    const { data: alerts, error: alertsError } = await supabase
+      .from("notifications")
+      .select("id, title, message, type, metadata, created_at")
+      .eq("workspace_id", context.workspace.id)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (alertsError) {
+      console.error("Owner alert query error:", alertsError);
+      return NextResponse.json(
+        { success: false, error: "Could not load your alerts." },
+        { status: 500 }
+      );
+    }
+
+    const recently = Date.now() - 24 * 60 * 60 * 1000;
+    const all = [
+      ...(alerts ?? []).map((alert) => ({
+        id: `alert:${alert.id}`,
+        kind: alert.metadata?.needs_attention === false ? "success" : "alert",
+        title: alert.title as string,
+        message: alert.message as string,
+        status: alert.type as string,
+        automationId: "",
+        runId: "",
+        executionMode: "live",
+        occurredAt: alert.created_at as string | null,
+        // There is no "done" button, so an alert stops counting after a day.
+        needsAttention:
+          alert.metadata?.needs_attention !== false &&
+          new Date(alert.created_at).getTime() > recently,
+        href: String(alert.metadata?.href || "/dashboard/inbox"),
+      })),
+      ...notifications,
+    ].sort((a, b) => String(b.occurredAt ?? "").localeCompare(String(a.occurredAt ?? "")));
+
     return NextResponse.json({
       success: true,
       summary: {
-        total: notifications.length,
-        attention: notifications.filter(
+        total: all.length,
+        attention: all.filter(
           (notification) =>
             notification.needsAttention
         ).length,
@@ -238,7 +273,7 @@ export async function GET(request: NextRequest) {
             run.status === "queued"
         ).length,
       },
-      notifications,
+      notifications: all,
     });
   } catch (error) {
     console.error(

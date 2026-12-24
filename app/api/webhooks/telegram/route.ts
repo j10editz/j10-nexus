@@ -48,6 +48,7 @@ async function replyFromSharedBot(chatId: string, text: string) {
 }
 
 export async function POST(request: Request) {
+  let updateId: unknown;
   try {
     // 0. Check maintenance mode
     if (process.env.TELEGRAM_MAINTENANCE_MODE === "true") {
@@ -90,7 +91,7 @@ export async function POST(request: Request) {
     }
 
     // 2. Duplicate update replay prevention (bot-scoped + update_id)
-    const updateId = update.update_id;
+    updateId = update.update_id;
     if (typeof updateId === "number") {
       if (processedUpdateIds.has(updateId)) {
         return NextResponse.json({ ok: true });
@@ -475,6 +476,8 @@ export async function POST(request: Request) {
 
     if (txError) {
       console.error("[Telegram Webhook] Transactional ingress error:", txError);
+      // Nothing was saved, so accept this update when Telegram sends it again.
+      processedUpdateIds.delete(updateId as number);
       return NextResponse.json({ ok: false, error: txError.message }, { status: 500 });
     }
 
@@ -517,6 +520,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Telegram webhook handling error:", err);
+    if (typeof updateId === "number") processedUpdateIds.delete(updateId);
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : String(err) },
       { status: 500 }

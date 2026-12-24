@@ -139,6 +139,18 @@ export async function POST(
       );
     }
 
+    // Replying by hand stays possible after the monthly limit, but needs an active plan.
+    const isTelegramReply = direction === "outbound" && thread.channel === "telegram";
+    if (isTelegramReply) {
+      const { assertWorkspaceEntitlement, BillingRequiredError } = await import("@/lib/billing/entitlements");
+      try {
+        await assertWorkspaceEntitlement(supabase, wsId, { requiredMessages: 0 });
+      } catch (billingErr) {
+        if (!(billingErr instanceof BillingRequiredError)) throw billingErr;
+        return NextResponse.json({ success: false, error: billingErr.message }, { status: 402 });
+      }
+    }
+
     // 3. Persist message
     const metadata: Record<string, any> = {
       senderName: agentName,
@@ -159,7 +171,7 @@ export async function POST(
         provider: thread.channel === "telegram" ? "telegram" : "internal",
         external_message_id: externalMessageId || null,
         content: messageText.trim(),
-        delivery_status: "sent",
+        delivery_status: isTelegramReply ? "pending" : "sent",
         message_type: stripePayment ? "payment_request" : "text",
         metadata,
       })
@@ -175,8 +187,10 @@ export async function POST(
     }
 
     // 4. If outbound reply on a Telegram thread, dispatch via Telegram Bot API
-    if (direction === "outbound" && thread.channel === "telegram") {
+    if (isTelegramReply) {
       const recipientChatId = thread.metadata?.telegram_chat_id || thread.external_thread_id;
+      let deliveryStatus = "failed";
+      let deliveryError: string | null = "This conversation has no Telegram chat to send to.";
       if (recipientChatId) {
         try {
           const { resolveWorkspaceChannelCredentials, sendChannelProviderMessage } = await import("@/lib/omnichannel/dispatch");
@@ -188,22 +202,28 @@ export async function POST(
             credentials,
           });
 
-          await supabase
-            .from("inbox_messages")
-            .update({
-              provider: dispatchResult.provider || "telegram",
-              delivery_status: dispatchResult.status === "sent" ? "sent" : (dispatchResult.status === "failed" ? "failed" : "pending"),
-              external_message_id: dispatchResult.externalId || null,
-              metadata: {
-                ...metadata,
-                dispatchError: dispatchResult.error || null,
-              },
-            })
-            .eq("id", newMsg.id)
-            .eq("workspace_id", wsId);
+          deliveryStatus = dispatchResult.status === "sent" ? "sent" : "failed";
+          deliveryError = dispatchResult.error || (deliveryStatus === "failed" ? "Telegram did not accept the message." : null);
+          newMsg.external_message_id = dispatchResult.externalId || null;
         } catch (dispatchErr) {
           console.error("Telegram outbound dispatch error:", dispatchErr);
+          deliveryError = "Telegram could not be reached.";
         }
+      }
+      newMsg.delivery_status = deliveryStatus;
+      await supabase
+        .from("inbox_messages")
+        .update({
+          delivery_status: deliveryStatus,
+          external_message_id: newMsg.external_message_id,
+          last_delivery_error: deliveryError,
+          metadata: { ...metadata, dispatchError: deliveryError },
+        })
+        .eq("id", newMsg.id)
+        .eq("workspace_id", wsId);
+
+      if (deliveryStatus === "failed") {
+        return NextResponse.json({ success: false, error: deliveryError }, { status: 502 });
       }
     }
 

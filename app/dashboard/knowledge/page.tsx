@@ -63,7 +63,7 @@ const SAMPLE_TEMPLATES: Array<{
     category: "policies_compliance",
     tags: ["refunds", "cancellations", "terms"],
     content:
-      "All J10 NEXUS subscriptions come with a 14-day money-back guarantee for first-time customers. Subscriptions can be paused or cancelled anytime directly from the billing settings. Once cancelled, your workspace retains active access until the end of the current billing period with zero cancellation fees.",
+      "Subscriptions can be cancelled anytime directly from the billing settings. Once cancelled, your workspace retains active access until the end of the current billing period with no cancellation fee.",
   },
   {
     title: "Customer Support Hours & Escalation Protocols",

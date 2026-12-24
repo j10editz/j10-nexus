@@ -4,6 +4,9 @@ import { SupabaseClient } from "@supabase/supabase-js";
 import https from "https";
 import { getIntegrationCredentials } from "@/lib/integrations/credentials";
 import { resolveTelegramBotToken } from "@/lib/telegram/bot-token";
+import { assertWorkspaceEntitlement, BillingRequiredError, recordVerifiedWorkspaceUsage } from "@/lib/billing/entitlements";
+import { optOutConfirmation, optOutRequest, setThreadOptOut } from "@/lib/messaging/opt-out";
+import { alertWorkspaceOwners } from "@/lib/notifications/owner-alerts";
 
 export interface TelegramAIMessageInput {
   supabase: SupabaseClient;
@@ -22,6 +25,8 @@ export interface TelegramAIResponseResult {
   deliveryStatus: "sent" | "failed" | "delivery_unknown";
   externalMessageId?: string;
   error?: string;
+  /** J10 chose not to reply, so the job must not be retried. */
+  suppressed?: string;
 }
 
 export interface BotConfiguration {
@@ -370,10 +375,9 @@ export async function handleDeterministicCommands(
     const url = botConfig.privacy_policy_url || "https://j10-nexus.vercel.app/privacy";
     return `🔒 <b>Privacy Policy & Subprocessor Disclosure</b>\n\n` +
       `<b>${botConfig.business_name || brandName}</b> values your privacy and data security.\n\n` +
-      `• <b>AI Processing Subprocessor:</b> Customer messages are processed by our configured AI provider (Google Gemini) strictly for automated customer assistance and conversational support.\n` +
-      `• <b>PII Protection:</b> Personal details (phone numbers, emails, payment cards) are automatically redacted before sending prompts to AI models.\n` +
-      `• <b>AI Tier Policy:</b> Free Gemini tiers are restricted to internal testing/demos. Production client conversations utilize paid API tiers to ensure customer content is not used for model training.\n` +
-      `• <b>Human Escalation:</b> Type <b>/human</b> or <b>/agent</b> at any time to pause AI and speak with a team member.\n\n` +
+      `• <b>AI Processing Subprocessor:</b> An AI provider (Google Gemini) processes your messages to write replies.\n` +
+      `• <b>Personal details:</b> We try to remove phone numbers, emails and card numbers before a message goes to the AI. Names, addresses and other details you write may still be included, so please don't send sensitive information.\n` +
+      `• <b>Your choices:</b> Send <b>/human</b> to reach a person or <b>STOP</b> to end automated messages.\n\n` +
       `Full privacy policy:\n<a href="${url}">${url}</a>`;
   }
 
@@ -432,15 +436,39 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
     .maybeSingle();
 
   const threadMeta = (thread?.metadata || {}) as Record<string, any>;
+
+  // STOP and START always work, even while a person is handling the chat.
+  const optOut = optOutRequest(messageText);
+  if (optOut === "stop" && threadMeta.optedOut !== true) {
+    const confirmation = optOutConfirmation(businessName);
+    const paused = threadMeta.aiBotEnabled === false || threadMeta.humanHandoff === true;
+    // Send before saving: automated sends are blocked once the customer has opted out.
+    const sent = paused
+      ? { deliveryStatus: "failed" as const, suppressed: "customer_opted_out" }
+      : await sendTelegramOutbound(supabase, workspaceId, threadId, chatId, confirmation, token, businessName, businessConnectionId);
+    await setThreadOptOut(supabase, workspaceId, threadId, true);
+    return { replyText: confirmation, ...sent, suppressed: "customer_opted_out" };
+  }
+  if (optOut === "start" && threadMeta.optedOut === true) {
+    await setThreadOptOut(supabase, workspaceId, threadId, false);
+  } else if (threadMeta.optedOut === true) {
+    return { replyText: "", deliveryStatus: "failed", error: "customer_opted_out", suppressed: "customer_opted_out" };
+  }
+
   if (threadMeta.aiBotEnabled === false || threadMeta.humanHandoff === true) {
     console.log(`[AI Dispatch] Thread ${threadId} has AI disabled or human handoff active. Skipping AI reply.`);
-    return { replyText: "", deliveryStatus: "failed", error: "ai_disabled_or_human_handoff" };
+    return {
+      replyText: "",
+      deliveryStatus: "failed",
+      error: "ai_disabled_or_human_handoff",
+      suppressed: "ai_disabled_or_human_handoff",
+    };
   }
 
   // Check if workspace master AI switch is turned off
   if (!botConfig.ai_enabled) {
     console.log(`[AI Dispatch] Workspace ${workspaceId} has master AI disabled.`);
-    return { replyText: "", deliveryStatus: "failed", error: "master_ai_disabled" };
+    return { replyText: "", deliveryStatus: "failed", error: "master_ai_disabled", suppressed: "master_ai_disabled" };
   }
 
   // Check human handoff commands (/human, /agent) - BOTH always activate human handoff and stop AI
@@ -456,8 +484,9 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
     lower.includes("speak to someone") ||
     lower.includes("speak with a person")
   ) {
+    const alerted = await alertWorkspaceOwners(supabase, handoffAlert(workspaceId, threadId, "Telegram"));
     // Send before pausing: the send is blocked once the chat is paused.
-    const handoffNotice = `🤝 <b>Human Specialist Alerted</b>\n\nAutomated AI assistance has been paused for this conversation, and our team at <b>${businessName}</b> has been alerted. An executive specialist will respond to you directly here.\n\n<i>(To ensure service quality, automated AI can only be resumed by an authorized team operator from the dashboard.)</i>\n\n${botConfig.escalation_instructions || "Would you prefer a callback or email in the meantime?"}`;
+    const handoffNotice = `🤝 <b>Human Specialist Requested</b>\n\nAutomated replies are paused for this conversation. ${alerted ? `Our team at <b>${businessName}</b> has been alerted and will reply here.` : `Your request is saved for our team at <b>${businessName}</b>, who will reply here.`}\n\n${botConfig.escalation_instructions || "Would you prefer a callback or email in the meantime?"}`;
     const handoffSend = await sendTelegramOutbound(supabase, workspaceId, threadId, chatId, handoffNotice, token, businessName, businessConnectionId);
     const { data: latest } = await supabase
       .from("inbox_threads")
@@ -481,7 +510,21 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
     return { replyText: handoffNotice, ...handoffSend };
   }
 
-  // 3. Check Deterministic Commands BEFORE the LLM
+  // 3. Automated replies need an active plan with messages left
+  try {
+    await assertWorkspaceEntitlement(supabase, workspaceId, { requiredMessages: 1 });
+  } catch (billingErr) {
+    if (!(billingErr instanceof BillingRequiredError)) throw billingErr;
+    await alertWorkspaceOwners(supabase, billingAlert(workspaceId, billingErr.message));
+    return {
+      replyText: "",
+      deliveryStatus: "failed",
+      error: billingErr.message,
+      suppressed: "billing_or_quota_exceeded",
+    };
+  }
+
+  // Check Deterministic Commands BEFORE the LLM
   const deterministicReply = await handleDeterministicCommands(
     supabase,
     workspaceId,
@@ -502,6 +545,7 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
       }
     }
     const sendRes = await sendTelegramOutbound(supabase, workspaceId, threadId, chatId, deterministicReply, token, businessName, businessConnectionId);
+    await countTelegramReply(supabase, workspaceId, threadId, sendRes);
     return { replyText: deterministicReply, ...sendRes };
   }
 
@@ -513,14 +557,14 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
   try {
     const { data: pastMsgs } = await supabase
       .from("inbox_messages")
-      .select("direction, content")
+      .select("direction, content, message_type")
       .eq("thread_id", threadId)
       .order("created_at", { ascending: false })
       .limit(10);
 
     if (pastMsgs && pastMsgs.length > 0) {
       for (const m of pastMsgs.reverse()) {
-        if (m.content && m.content.trim()) {
+        if (m.message_type !== "system" && m.content && m.content.trim()) {
           history.push({
             role: m.direction === "inbound" ? "user" : "model",
             text: m.content.trim(),
@@ -634,7 +678,8 @@ RESPONSE GUIDELINES:
 
   // 10. Honest Failover Notice (Requirement 2: Never silently pretend a template is AI)
   if (!replyText) {
-    replyText = `Our automated assistant is temporarily unavailable. A team member from <b>${businessName}</b> has been notified and will assist you shortly. You can also type <b>/human</b> to leave a direct message for our specialists.`;
+    const alerted = await alertWorkspaceOwners(supabase, unansweredAlert(workspaceId, threadId));
+    replyText = `Our automated assistant is temporarily unavailable. ${alerted ? `The team at <b>${businessName}</b> has been notified.` : "Your message is saved for our team."} You can also type <b>/human</b> to ask for a person.`;
   }
 
   // Re-verify claim before outbound dispatch
@@ -647,8 +692,56 @@ RESPONSE GUIDELINES:
 
   // 11. Dispatch to Telegram
   const sendRes = await sendTelegramOutbound(supabase, workspaceId, threadId, chatId, replyText, token, businessName, businessConnectionId);
+  await countTelegramReply(supabase, workspaceId, threadId, sendRes);
 
   return { replyText, ...sendRes };
+}
+
+export const handoffAlert = (workspaceId: string, threadId: string, channel: string) => ({
+  workspaceId,
+  type: "handoff" as const,
+  title: "A customer asked for a person",
+  message: `A customer on ${channel} wants to talk to your team. Automated replies are paused in that conversation until you turn them back on.`,
+  dedupeKey: `handoff:${threadId}`,
+  dedupeHours: 1,
+});
+
+export const billingAlert = (workspaceId: string, reason: string) => ({
+  workspaceId,
+  type: "billing" as const,
+  title: "Your bot is not replying to customers",
+  message: `A customer wrote to you and got no automated reply. ${reason}`,
+  href: "/dashboard/settings/billing",
+  dedupeKey: "billing_block",
+});
+
+export const unansweredAlert = (workspaceId: string, threadId: string) => ({
+  workspaceId,
+  type: "ai" as const,
+  title: "A customer needs a reply from you",
+  message: "The AI could not answer a customer's message. Open your inbox and reply to them.",
+  dedupeKey: `unanswered:${threadId}`,
+  dedupeHours: 1,
+});
+
+/** The customer already has the reply, so a counting problem is logged instead of retried. */
+async function countTelegramReply(
+  supabase: SupabaseClient,
+  workspaceId: string,
+  threadId: string,
+  sent: { deliveryStatus: string; externalMessageId?: string }
+) {
+  if (sent.deliveryStatus !== "sent") return;
+  try {
+    await recordVerifiedWorkspaceUsage(supabase, {
+      workspaceId,
+      metricName: "omnichannel_outbound",
+      idempotencyKey: `usage_tg_${threadId}_${sent.externalMessageId ?? Date.now()}`,
+      metadata: { channel: "telegram" },
+    });
+  } catch (error) {
+    console.error("Telegram usage was not recorded:", error instanceof Error ? error.message : "unknown error");
+  }
 }
 
 /**
@@ -663,7 +756,7 @@ async function sendTelegramOutbound(
   explicitToken?: string,
   businessName?: string,
   businessConnectionId?: string
-): Promise<{ deliveryStatus: "sent" | "failed" | "delivery_unknown"; externalMessageId?: string; error?: string }> {
+): Promise<Omit<TelegramAIResponseResult, "replyText">> {
   const { html: formattedHtml, plain: plainText } = formatTelegramHtml(replyText);
 
   // Fresh re-check of thread metadata to prevent race condition if human intervened
@@ -674,9 +767,9 @@ async function sendTelegramOutbound(
     .maybeSingle();
 
   const freshMeta = (latestThread?.metadata || {}) as Record<string, any>;
-  if (freshMeta.aiBotEnabled === false || freshMeta.humanHandoff === true) {
-    console.warn(`[AI Guard] Aborting outbound reply for thread ${threadId}: human operator or handoff active.`);
-    return { deliveryStatus: "failed", error: "human_handoff_active" };
+  if (freshMeta.aiBotEnabled === false || freshMeta.humanHandoff === true || freshMeta.optedOut === true) {
+    console.warn(`[AI Guard] Aborting outbound reply for thread ${threadId}: opted out, or a person is handling it.`);
+    return { deliveryStatus: "failed", error: "human_handoff_active", suppressed: "human_handoff_active" };
   }
 
   // Atomic pre-send check for Telegram Business eligibility

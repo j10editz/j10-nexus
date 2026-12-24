@@ -1,69 +1,81 @@
 import type { Metadata } from "next";
-import Footer from "@/components/Footer";
-import Navbar from "@/components/Navbar";
+import LegalPage from "@/components/legal/LegalPage";
+import SupportContact from "@/components/legal/SupportContact";
 
 export const metadata: Metadata = {
   title: "Data Deletion Instructions",
-  description:
-    "How to request deletion of personal data processed by J10 NEXUS.",
+  description: "How to request deletion of personal data processed by J10 NEXUS.",
   alternates: { canonical: "/data-deletion" },
 };
 
 export default function DataDeletionPage() {
   return (
-    <main className="min-h-screen bg-[#03030a] text-white">
-      <Navbar />
-
-      <section className="mx-auto max-w-4xl px-5 py-16 sm:py-24 lg:px-8">
-        <div>
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.25em] text-[#efc76b]">
-            Data Rights
-          </p>
-          <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
-            Data Deletion <span className="text-[#ad71ff]">Instructions</span>
-          </h1>
-          <p className="mt-3 text-xs text-[#9c94aa]">Last updated: September 19, 2026</p>
-        </div>
-
-        <div className="mt-10 space-y-6 text-sm leading-relaxed text-[#ded8e7]">
-          <section className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-7">
-            <h2 className="mb-2 text-base font-bold text-white">1. Request deletion</h2>
-            <p className="text-xs leading-6 text-[#8d96a8]">
-              Email <a className="font-semibold text-[#efc76b] hover:underline" href="mailto:contact@j10-nexus.com?subject=Data%20Deletion%20Request">contact@j10-nexus.com</a> with the subject line “Data Deletion Request.” Include the email address used with J10 NEXUS, the relevant business or workspace name when known, and a clear description of the records you want deleted. Do not send passwords, API keys, or payment-card data.
+    <LegalPage
+      eyebrow="Your data"
+      title="Data Deletion"
+      accent="Instructions"
+      intro={<p>There is no automatic delete button yet. Send us a request and a person will handle it.</p>}
+      sections={[
+        {
+          title: "Request deletion",
+          body: (
+            <>
+              <p>
+                Contact <SupportContact subject="Data Deletion Request" /> and write “Data Deletion Request.” Include the email,
+                phone number or username that was used, the business or workspace name if you know it, and what you want
+                deleted.
+              </p>
+              <p>Do not send passwords, API keys or card details.</p>
+            </>
+          ),
+        },
+        {
+          title: "If you messaged a business",
+          body: (
+            <p>
+              The business you wrote to controls that conversation, so ask it too. If you contact us, we will work with the
+              business to handle your request.
             </p>
-          </section>
-
-          <section className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-7">
-            <h2 className="mb-2 text-base font-bold text-white">2. Identity and workspace verification</h2>
-            <p className="text-xs leading-6 text-[#8d96a8]">
-              Before deleting data, we verify that the requester is the affected individual or an authorized workspace Owner or administrator. We may ask you to reply from the account email, sign in to the relevant workspace, or provide additional evidence of authority. We do not process requests that cannot be safely matched to a person and workspace.
+          ),
+        },
+        {
+          title: "Identity and workspace verification",
+          body: (
+            <p>
+              Before deleting anything, we check that you are the person concerned, or an owner or admin of the workspace. We may
+              ask you to reply from the account email or to sign in.
             </p>
-          </section>
-
-          <section className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-7">
-            <h2 className="mb-2 text-base font-bold text-white">3. Data covered</h2>
-            <p className="text-xs leading-6 text-[#8d96a8]">
-              Subject to the exceptions below, a verified request can cover account profile data, workspace records, CRM contacts, conversation threads and messages, uploaded business documents, integration configuration, and associated automation records. Deleting a workspace can affect access for its members and connected communication channels.
+          ),
+        },
+        {
+          title: "Data covered",
+          body: (
+            <p>
+              Your request can cover your account profile, workspace records, CRM contacts, conversations and messages, business
+              setup text, connected-app settings and automation records. Deleting a workspace ends access for everyone in it and
+              stops its bots.
             </p>
-          </section>
-
-          <section className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-7">
-            <h2 className="mb-2 text-base font-bold text-white">4. Processing timeframe and confirmation</h2>
-            <p className="text-xs leading-6 text-[#8d96a8]">
-              We acknowledge verified requests within 7 calendar days and aim to complete them within 30 calendar days. If a request is complex or requires additional verification, we will explain the expected timeline. We send confirmation to the verified request channel when deletion is completed or when a lawful exception applies.
+          ),
+        },
+        {
+          title: "Processing timeframe and confirmation",
+          body: (
+            <p>
+              We aim to confirm requests within 7 days and to finish within 30 days. We tell you when it is done, or why some data
+              has to be kept or needs more time.
             </p>
-          </section>
-
-          <section className="rounded-[21px] border border-[#8a65c6]/25 bg-[#0e0b1a]/80 p-6 sm:p-7">
-            <h2 className="mb-2 text-base font-bold text-white">5. Retention exceptions</h2>
-            <p className="text-xs leading-6 text-[#8d96a8]">
-              We may retain the minimum information required to comply with law, tax or accounting duties, payment and fraud-prevention obligations, security incident investigation, dispute resolution, or enforcement of agreements. Retained information remains access-restricted and is not used for unrelated purposes.
+          ),
+        },
+        {
+          title: "Retention exceptions",
+          body: (
+            <p>
+              We may keep the minimum needed for tax and accounting, payment records, fraud prevention, security or a legal
+              dispute. Copies in provider backups are removed when those backups expire.
             </p>
-          </section>
-        </div>
-      </section>
-
-      <Footer />
-    </main>
+          ),
+        },
+      ]}
+    />
   );
 }

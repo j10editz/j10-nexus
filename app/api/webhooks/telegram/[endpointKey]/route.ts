@@ -80,6 +80,8 @@ export async function POST(request: Request, context: { params: Promise<{ endpoi
     }
   } catch (err) {
     console.error("Canonical Telegram persistence or durable job enqueue failed:", err);
+    // Telegram sends the update again only when it gets an error back.
+    return NextResponse.json({ ok: false }, { status: 500 });
   }
 
   return response;

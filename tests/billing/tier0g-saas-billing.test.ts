@@ -374,24 +374,22 @@ describe("Tier 0G: SaaS Billing & Subscription Architecture", () => {
               },
             };
           }
-          if (table === "inbox_threads") {
-            return {
-              select: () => ({
-                eq: () => ({
-                  limit: () => ({
-                    maybeSingle: async () => ({ data: { id: "thread-sys-1" }, error: null }),
-                  }),
-                }),
-              }),
-            };
+          if (table === "workspace_memberships") {
+            const members: Record<string, unknown> = { select: () => members, eq: () => members, in: async () => ({ data: [{ user_id: "owner-1" }], error: null }) };
+            return members;
           }
-          if (table === "inbox_messages") {
-            return {
-              insert: async (payload: any) => {
-                insertedMessage = payload;
+          if (table === "notifications") {
+            const alerts: Record<string, unknown> = {
+              select: () => alerts,
+              eq: () => alerts,
+              gte: () => alerts,
+              limit: async () => ({ data: [], error: null }),
+              insert: async (rows: unknown[]) => {
+                insertedMessage = rows[0];
                 return { error: null };
               },
             };
+            return alerts;
           }
           throw new Error(`Unexpected table: ${table}`);
         },
@@ -409,8 +407,9 @@ describe("Tier 0G: SaaS Billing & Subscription Architecture", () => {
       expect(updatedPayload.dunning_status).toBe("grace_period");
       expect(updatedPayload.dunning_attempt_count).toBe(1);
       expect(updatedPayload.grace_period_end).toBeDefined();
-      expect(insertedMessage.content).toContain("Payment failed");
-      expect(insertedMessage.content).toContain("7-day grace period");
+      expect(insertedMessage.user_id).toBe("owner-1");
+      expect(insertedMessage.message).toContain("Payment failed");
+      expect(insertedMessage.message).toContain("Your bot keeps working until");
     });
 
     it("recovers from dunning on successful invoice payment", async () => {
@@ -442,24 +441,22 @@ describe("Tier 0G: SaaS Billing & Subscription Architecture", () => {
               },
             };
           }
-          if (table === "inbox_threads") {
-            return {
-              select: () => ({
-                eq: () => ({
-                  limit: () => ({
-                    maybeSingle: async () => ({ data: { id: "thread-sys-2" }, error: null }),
-                  }),
-                }),
-              }),
-            };
+          if (table === "workspace_memberships") {
+            const members: Record<string, unknown> = { select: () => members, eq: () => members, in: async () => ({ data: [{ user_id: "owner-1" }], error: null }) };
+            return members;
           }
-          if (table === "inbox_messages") {
-            return {
-              insert: async (payload: any) => {
-                insertedMessage = payload;
+          if (table === "notifications") {
+            const alerts: Record<string, unknown> = {
+              select: () => alerts,
+              eq: () => alerts,
+              gte: () => alerts,
+              limit: async () => ({ data: [], error: null }),
+              insert: async (rows: unknown[]) => {
+                insertedMessage = rows[0];
                 return { error: null };
               },
             };
+            return alerts;
           }
           throw new Error(`Unexpected table: ${table}`);
         },
@@ -476,7 +473,7 @@ describe("Tier 0G: SaaS Billing & Subscription Architecture", () => {
       expect(updatedPayload.dunning_status).toBe("none");
       expect(updatedPayload.dunning_attempt_count).toBe(0);
       expect(updatedPayload.grace_period_end).toBeNull();
-      expect(insertedMessage.content).toContain("Payment of $149.00 USD received successfully");
+      expect(insertedMessage.message).toContain("Payment of $149.00 USD received successfully");
     });
 
     it("processes invoice.payment_failed through processStripeSubscriptionEvent with dunning", async () => {

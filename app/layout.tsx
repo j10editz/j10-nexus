@@ -1,22 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Geist, Geist_Mono, Caveat } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const caveat = Caveat({
-  variable: "--font-handwritten",
-  subsets: ["latin"],
-});
+// The font files live in this repository, so nothing is ever requested from Google Fonts.
+const geistSans = localFont({ src: "./fonts/geist-latin.woff2", variable: "--font-geist-sans", weight: "100 900" });
+const geistMono = localFont({ src: "./fonts/geist-mono-latin.woff2", variable: "--font-geist-mono", weight: "100 900" });
+const caveat = localFont({ src: "./fonts/caveat-latin.woff2", variable: "--font-handwritten", weight: "400 700" });
 
 const siteUrl = (
   process.env.NEXT_PUBLIC_SITE_URL ||
