@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
+import J10Companion from "./J10Companion";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import { TrialDashboardBanner } from "@/components/trial/TrialDashboardBanner";
@@ -55,6 +56,7 @@ export default function DashboardLayout({
             {children}
           </main>
         </div>
+        <J10Companion />
       </div>
     </TrialProvider>
   );

@@ -39,6 +39,7 @@ export type DashboardNavigationSection = {
   items: DashboardNavigationItem[];
 };
 
+/** Modules cut from the launch keep their pages and code. They are only left out of this list. */
 export const dashboardNavigationSections: DashboardNavigationSection[] = [
   {
     title: "PRIMARY PRODUCTS",
@@ -71,7 +72,7 @@ export const dashboardNavigationSections: DashboardNavigationSection[] = [
       {
         id: "booking",
         label: "J10 Booking",
-        description: "Appointments, reminders, rescheduling, and no-show recovery.",
+        description: "Your schedule: add, finish, and cancel jobs.",
         icon: "activity",
         status: "ready",
         href: "/dashboard/booking",
@@ -84,22 +85,6 @@ export const dashboardNavigationSections: DashboardNavigationSection[] = [
         status: "ready",
         href: "/dashboard/bot-setup?tab=simulator",
       },
-      {
-        id: "ai-operator",
-        label: "J10 AI Operator",
-        description: "Knowledge, rules, approvals, and agent activity.",
-        icon: "monogram",
-        status: "ready",
-        href: "/dashboard/bot-setup?tab=operator",
-      },
-      {
-        id: "pay",
-        label: "J10 Pay",
-        description: "Payments, invoices, deposits, and financial movement.",
-        icon: "finance",
-        status: "ready",
-        href: "/dashboard/finance",
-      },
     ],
   },
   {
@@ -107,9 +92,8 @@ export const dashboardNavigationSections: DashboardNavigationSection[] = [
     items: [
       { id: "connections", label: "Connections", description: "Connect messaging, email, calendars, and payments.", icon: "plug", status: "ready", href: "/dashboard/connections" },
       { id: "knowledge", label: "Knowledge", description: "Services, prices, policies, and business answers.", icon: "brain", status: "ready", href: "/dashboard/knowledge" },
-      { id: "automations", label: "Automations", description: "Triggers, actions, and reusable workflows.", icon: "workflow", status: "ready", href: "/dashboard/automation" },
       { id: "campaigns", label: "Campaigns", description: "Reactivation, offers, broadcasts, and follow-up.", icon: "marketing", status: "ready", href: "/dashboard/marketing" },
-      { id: "reviews", label: "Reviews", description: "Review requests, replies, and reputation alerts.", icon: "sparkles", status: "ready", href: "/dashboard/reviews" },
+      { id: "reviews", label: "Reviews", description: "Ask customers for a Google review.", icon: "sparkles", status: "ready", href: "/dashboard/reviews" },
     ],
   },
 ];

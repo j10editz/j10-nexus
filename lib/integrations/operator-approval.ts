@@ -1,4 +1,5 @@
 import "server-only";
+import { activeMasterKey } from "@/lib/security/master-key.mjs";
 
 import {
   createHmac,
@@ -25,8 +26,7 @@ type OperatorApprovalPayload = {
 
 function approvalSecret(): string {
   const secret =
-    process.env
-      .J10_INTEGRATION_ENCRYPTION_KEY;
+    activeMasterKey();
 
   if (
     !secret ||

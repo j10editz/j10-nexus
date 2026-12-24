@@ -1,87 +1,174 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Link2, Mail, MapPin, Phone, Plus, UserRound } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Check, ChevronLeft, ChevronRight, Plus, UserX, X } from "lucide-react";
+import J10Buddy from "@/components/brand/J10Buddy";
+import s from "./booking.module.css";
 
-const bookings = [
-  { id: "emily", day: 0, top: 52, height: 76, name: "Emily Carter", service: "House Cleaning", time: "9:00 – 10:00", status: "confirmed" },
-  { id: "daniel", day: 0, top: 214, height: 86, name: "Daniel Kim", service: "Deep Cleaning", time: "11:00 – 12:00", status: "pending" },
-  { id: "james", day: 1, top: 64, height: 94, name: "James Wilson", service: "Move Out Clean", time: "9:00 – 10:30", status: "confirmed" },
-  { id: "sarah", day: 1, top: 286, height: 70, name: "Sarah Lee", service: "Standard Clean", time: "1:00 – 2:00", status: "confirmed" },
-  { id: "michael", day: 2, top: 54, height: 88, name: "Michael Brown", service: "House Cleaning", time: "9:00 – 10:00", status: "pending" },
-  { id: "lisa", day: 2, top: 198, height: 94, name: "Lisa Park", service: "Deep Cleaning", time: "11:00 – 12:30", status: "confirmed" },
-  { id: "ryan", day: 2, top: 372, height: 94, name: "Ryan Davis", service: "Post-Construction", time: "3:00 – 4:00", status: "confirmed" },
-  { id: "olivia", day: 3, top: 58, height: 82, name: "Olivia Martinez", service: "Standard Clean", time: "9:00 – 10:00", status: "confirmed" },
-  { id: "kevin", day: 3, top: 290, height: 80, name: "Kevin Zhang", service: "Airbnb Turnover", time: "1:00 – 2:30", status: "pending" },
-  { id: "amanda", day: 4, top: 206, height: 82, name: "Amanda White", service: "House Cleaning", time: "11:00 – 12:00", status: "confirmed" },
-  { id: "chris", day: 5, top: 60, height: 86, name: "Chris Taylor", service: "Move In Clean", time: "9:00 – 10:30", status: "confirmed" },
-  { id: "nicole", day: 6, top: 122, height: 84, name: "Nicole Adams", service: "Standard Clean", time: "10:00 – 11:00", status: "pending" },
-];
+type Status = "scheduled" | "completed" | "canceled" | "rescheduled" | "no_show";
+type Booking = {
+  id: string;
+  title: string;
+  scheduled_at: string;
+  duration_minutes: number;
+  status: Status;
+  notes: string | null;
+  contact?: { name: string | null; phone: string | null } | null;
+};
 
-const days = [["Mon", "21"], ["Tue", "22"], ["Wed", "23"], ["Thu", "24"], ["Fri", "25"], ["Sat", "26"], ["Sun", "27"]];
+const labels: Record<Status, string> = { scheduled: "Scheduled", completed: "Done", canceled: "Canceled", rescheduled: "Moved", no_show: "No-show" };
+const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+function weekStart(date: Date) {
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  return start;
+}
+/** Adds calendar days, so weeks stay right when the clocks change. */
+function addDays(date: Date, days: number) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 export default function BookingPage() {
-  const [selectedId, setSelectedId] = useState("michael");
-  const [notice, setNotice] = useState("");
-  const selected = bookings.find((item) => item.id === selectedId) ?? bookings[4];
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [error, setError] = useState("");
+  const [week, setWeek] = useState(() => weekStart(new Date()));
+  const [adding, setAdding] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  function confirm(message: string) {
-    setNotice(message);
-    window.setTimeout(() => setNotice(""), 2400);
+  const load = useCallback(async () => {
+    try {
+      const response = await fetch("/api/crm/bookings", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error();
+      setBookings(data.bookings);
+      setError("");
+    } catch {
+      setError("Could not load your bookings. Refresh to try again.");
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(week, index)), [week]);
+  const today = new Date();
+  const on = (date: Date) => (bookings ?? []).filter((item) => new Date(item.scheduled_at).toDateString() === date.toDateString());
+  const open = (bookings ?? []).filter((item) => item.status === "scheduled");
+  const inWeek = open.filter((item) => days.some((day) => day.toDateString() === new Date(item.scheduled_at).toDateString()));
+  const overdue = open.filter((item) => new Date(item.scheduled_at).getTime() + item.duration_minutes * 60_000 < today.getTime());
+
+  async function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const scheduledAt = new Date(`${form.get("date")}T${form.get("time")}`);
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/crm/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: form.get("title"),
+          scheduledAt: scheduledAt.toISOString(),
+          durationMinutes: Number(form.get("duration")),
+          notes: form.get("notes"),
+        }),
+      });
+      if (!response.ok) throw new Error();
+      setWeek(weekStart(scheduledAt));
+      setAdding(false);
+      await load();
+    } catch {
+      setError("The booking was not saved. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function mark(id: string, status: Status) {
+    setError("");
+    const response = await fetch("/api/crm/bookings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status }),
+    }).catch(() => null);
+    if (!response?.ok) setError("That change was not saved. Please try again.");
+    else await load();
   }
 
   return (
-    <div className="j10-booking-workspace">
-      <header className="j10-booking-head">
-        <div><p>J10 BOOKING</p><h1>Appointments</h1><span>Manage availability, reminders, rescheduling, and no-show recovery.</span></div>
-        <div className="j10-booking-head-actions">
-          <button className="secondary" onClick={() => confirm("Booking link copied.")}><Link2 size={16} /> Booking link</button>
-          <button onClick={() => confirm("New booking workspace opened.")}><Plus size={17} /> New booking</button>
+    <div className={s.page}>
+      <header className={s.head}>
+        <div>
+          <h1>Booking</h1>
+          <p>Your real schedule. Automatic customer reminders are coming next.</p>
         </div>
+        <button type="button" className="j10-gold-button" onClick={() => setAdding(true)}><Plus size={17} /> New booking</button>
       </header>
 
-      <section className="j10-booking-kpis">
-        <div><span>Today</span><strong>4</strong><small>3 confirmed</small></div>
-        <div><span>This week</span><strong>12</strong><small>84% capacity</small></div>
-        <div><span>Booking rate</span><strong>30.8%</strong><small>+4.2% this month</small></div>
-        <div><span>Needs attention</span><strong>3</strong><small>Pending bookings</small></div>
-      </section>
+      {error && <p className={s.error} role="alert">{error}</p>}
 
-      <div className="j10-booking-toolbar">
-        <div><button className="active"><CalendarDays size={15} /> Calendar</button><button>List</button></div>
-        <div><button>This week</button><button aria-label="Previous week"><ChevronLeft size={16} /></button><button aria-label="Next week"><ChevronRight size={16} /></button><strong>Apr 21 – Apr 27, 2025</strong></div>
+      {adding && (
+        <form className={s.form} onSubmit={add}>
+          <div className={s.formHead}><h2>New booking</h2><button type="button" onClick={() => setAdding(false)} aria-label="Close"><X size={18} /></button></div>
+          <label className={s.wide}>Job and customer<input name="title" required maxLength={160} autoFocus placeholder="Water heater repair, Maria" /></label>
+          <label>Date<input name="date" type="date" required defaultValue={localDate(today)} /></label>
+          <label>Time<input name="time" type="time" required defaultValue="09:00" /></label>
+          <label>Length<select name="duration" defaultValue="60"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="240">Half day</option><option value="480">Full day</option></select></label>
+          <label className={s.wide}>Notes<textarea name="notes" rows={2} maxLength={1000} placeholder="Address, phone, access details" /></label>
+          <button className="j10-gold-button" disabled={saving}>{saving ? "Saving…" : "Save booking"}</button>
+        </form>
+      )}
+
+      <dl className={s.stats}>
+        <div><dt>Today</dt><dd>{bookings ? on(today).filter((item) => item.status === "scheduled").length : "–"}</dd></div>
+        <div><dt>This view</dt><dd>{bookings ? inWeek.length : "–"}</dd></div>
+        <div><dt>All upcoming</dt><dd>{bookings ? open.length - overdue.length : "–"}</dd></div>
+        <div data-warn={overdue.length > 0 || undefined}><dt>Needs an update</dt><dd>{bookings ? overdue.length : "–"}</dd></div>
+      </dl>
+
+      <div className={s.bar}>
+        <button type="button" onClick={() => setWeek(addDays(week, -7))} aria-label="Previous week"><ChevronLeft size={17} /></button>
+        <button type="button" onClick={() => setWeek(weekStart(new Date()))}>This week</button>
+        <button type="button" onClick={() => setWeek(addDays(week, 7))} aria-label="Next week"><ChevronRight size={17} /></button>
+        <strong>{days[0].toLocaleDateString(undefined, { month: "long", day: "numeric" })} – {days[6].toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</strong>
       </div>
 
-      <section className="j10-booking-main">
-        <article className="j10-calendar-shell">
-          <div className="j10-calendar-days">{days.map(([day, date], index) => <div className={index === 2 ? "today" : ""} key={day}><span>{day}</span><b>{date}</b></div>)}</div>
-          <div className="j10-calendar-body">
-            <div className="j10-time-rail">{["8 AM", "9 AM", "10 AM", "11 AM", "12 PM", "1 PM", "2 PM", "3 PM", "4 PM", "5 PM"].map((time) => <span key={time}>{time}</span>)}</div>
-            <div className="j10-calendar-grid">
-              {days.map(([day], index) => <div className={index === 2 ? "today" : ""} key={day} />)}
-              {bookings.map((booking) => <button key={booking.id} onClick={() => setSelectedId(booking.id)} className={`j10-calendar-event ${booking.status} ${selectedId === booking.id ? "selected" : ""}`} style={{ left: `calc(${booking.day} * (100% / 7) + 5px)`, top: booking.top, width: "calc(100% / 7 - 10px)", height: booking.height }}><strong>{booking.name}</strong><span>{booking.service}</span><small>{booking.time}</small><i>{booking.status === "confirmed" ? <Check size={10} /> : <Clock3 size={10} />}</i></button>)}
-            </div>
-          </div>
-        </article>
-
-        <aside className="j10-booking-detail">
-          <div className="j10-detail-title"><div><span>BOOKING DETAILS</span><h2>{selected.name}</h2></div><button onClick={() => confirm("Reschedule options opened.")}>Reschedule</button></div>
-          <div className="j10-customer-card"><div>{selected.name.split(" ").map((part) => part[0]).join("")}</div><span><strong>{selected.name}</strong><small>Lead · J10 qualified</small></span></div>
-          <div className="j10-contact-line"><Phone size={15} /><span>(555) 123-4567</span></div>
-          <div className="j10-contact-line"><Mail size={15} /><span>customer@example.com</span></div>
-          <hr />
-          <dl className="j10-booking-facts">
-            <div><dt><CalendarDays size={16} /> Date & time</dt><dd>Wed, Apr 23<br /><span>{selected.time} (1 hour)</span></dd></div>
-            <div><dt><MapPin size={16} /> Service</dt><dd>{selected.service}<br /><span>3 bedrooms · Standard</span></dd></div>
-            <div><dt><UserRound size={16} /> Assigned to</dt><dd>Jessica Martin<br /><span>Cleaning Specialist</span></dd></div>
-            <div><dt><Bell size={16} /> Reminders</dt><dd><span>24 hours before · Scheduled</span><br /><span>2 hours before · Scheduled</span></dd></div>
-          </dl>
-          <div className="j10-detail-actions"><button onClick={() => confirm("Deposit request prepared.")}>Request deposit</button><button onClick={() => confirm("Reminder sent.")}>Send reminder</button></div>
-          <Link href="/dashboard/bot-setup?tab=operator">Edit booking automation rules</Link>
-        </aside>
-      </section>
-      {notice && <div className="j10-booking-toast">{notice}</div>}
+      {bookings?.length === 0 && !adding ? (
+        <div className={s.empty}>
+          <J10Buddy mood="ask" size={150} />
+          <h2>What&apos;s your next job?</h2>
+          <p>Add it here and it shows up on your schedule and in your command center.</p>
+          <button type="button" className="j10-gold-button" onClick={() => setAdding(true)}><Plus size={17} /> Add the first booking</button>
+        </div>
+      ) : (
+        <div className={s.week}>
+          {days.map((day) => (
+            <section key={day.getTime()} data-today={day.toDateString() === today.toDateString() || undefined}>
+              <h2>{day.toLocaleDateString(undefined, { weekday: "short" })} <b>{day.getDate()}</b></h2>
+              {on(day).map((item) => (
+                <article key={item.id} data-status={item.status}>
+                  <time>{time(item.scheduled_at)} · {item.duration_minutes} min</time>
+                  <strong>{item.title}</strong>
+                  {item.contact?.name && <span>{item.contact.name}</span>}
+                  {item.notes && <span>{item.notes}</span>}
+                  {item.status === "scheduled" ? (
+                    <div>
+                      <button type="button" onClick={() => void mark(item.id, "completed")} title="Mark done" aria-label={`Mark ${item.title} done`}><Check size={14} /></button>
+                      <button type="button" onClick={() => void mark(item.id, "no_show")} title="No-show" aria-label={`Mark ${item.title} as a no-show`}><UserX size={14} /></button>
+                      <button type="button" onClick={() => void mark(item.id, "canceled")} title="Cancel" aria-label={`Cancel ${item.title}`}><X size={14} /></button>
+                    </div>
+                  ) : (
+                    <em>{labels[item.status]}</em>
+                  )}
+                </article>
+              ))}
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

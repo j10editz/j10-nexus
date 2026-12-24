@@ -215,6 +215,30 @@ body {
   color: transparent;
 }
 
+.j10-gold-text {
+  background: linear-gradient(100deg, #fff0c4, #d9b85f 55%, #b98a35);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.j10-gold-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 750;
+  color: #1a1005;
+  background: linear-gradient(120deg, #ffe9ad, #d9b85f 55%, #b98a35);
+  transition: filter 0.2s;
+}
+.j10-gold-button:hover { filter: brightness(1.08); }
+.j10-gold-button:disabled { opacity: 0.5; cursor: not-allowed; }
+
 .j10-gradient-border {
   border-image: linear-gradient(115deg, rgba(168, 85, 247, 0.5), rgba(47, 107, 255, 0.5), rgba(0, 217, 255, 0.5)) 1;
 }
@@ -987,3 +1011,16 @@ div[class*="fixed inset-0"][class*="z-50"]>div{max-height:calc(100dvh - 32px);ov
   :where(main:has(> footer)) h1 + p { animation-delay: .06s; }
 }
 @keyframes j10-page-enter { from { opacity: 0; translate: 0 18px; } }
+
+/* Setup progress on the command center */
+.j10-setup { display: grid; grid-template-columns: minmax(190px, 0.7fr) 2fr; gap: 22px; align-items: center; margin-bottom: 14px; padding: 20px 22px; border: 1px solid #d9b85f77; border-radius: 16px; background: linear-gradient(105deg, #3a2a16aa, #1a1030 45%, #0d0a16); }
+.j10-setup strong { display: block; font-size: 21px; letter-spacing: -0.03em; color: #f4d77c; }
+.j10-setup div span { display: block; margin-top: 4px; font-size: 13px; color: #c3bace; }
+.j10-setup ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.j10-setup a { display: flex; align-items: center; gap: 10px; height: 100%; padding: 13px 14px; border: 1px solid #ffffff1c; border-radius: 12px; background: #07050e99; font-size: 13px; line-height: 1.35; color: #f2ecf8; transition: border-color 0.2s; }
+.j10-setup a:hover { border-color: #d9b85f; }
+.j10-setup i { flex: 0 0 auto; display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid #d9b85f; border-radius: 50%; font-size: 12px; font-style: normal; font-weight: 800; color: #1a1005; }
+.j10-setup [data-done] i { background: #d9b85f; }
+.j10-setup [data-done] a { color: #a99fba; }
+@media (max-width: 899px) { .j10-setup, .j10-setup ol { grid-template-columns: 1fr; } }
+@media (max-width: 639px) { .j10-command-controls svg { display: none; } }

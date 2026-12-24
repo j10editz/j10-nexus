@@ -116,7 +116,7 @@ function getActivityPresentation(item: ActivityItem): {
         icon: Bot,
         iconClassName: "text-blue-300",
         iconBackground: "bg-blue-500/10",
-        href: "/dashboard/ai-employees",
+        href: "/dashboard/bot-setup?tab=simulator",
       };
 
     case "workflow":
@@ -124,9 +124,7 @@ function getActivityPresentation(item: ActivityItem): {
         icon: Workflow,
         iconClassName: "text-violet-300",
         iconBackground: "bg-violet-500/10",
-        href: item.entity_id
-          ? `/dashboard/automation/flow/${item.entity_id}`
-          : "/dashboard/automation",
+        href: null,
       };
 
     case "crm":

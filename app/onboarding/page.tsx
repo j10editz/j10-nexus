@@ -35,16 +35,9 @@ export default function OnboardingPage() {
   const [inviteToken, setInviteToken] = useState("");
   const [accepting, setAccepting] = useState(false);
   const [inviteError, setInviteError] = useState("");
-  const [selectedPlan, setSelectedPlan] = useState<"starter" | "growth" | "enterprise">("starter");
   const [trialIntent, setTrialIntent] = useState(false);
 
   useEffect(() => {
-    const savedPlan = window.sessionStorage.getItem("j10_launch_plan");
-    if (savedPlan === "starter" || savedPlan === "growth" || savedPlan === "enterprise") {
-      setSelectedPlan(savedPlan);
-    }
-    setTrialIntent(window.sessionStorage.getItem("j10_launch_trial") === "1");
-
     async function checkAuth() {
       const {
         data: { user },
@@ -56,6 +49,7 @@ export default function OnboardingPage() {
       }
 
       setUserEmail(user.email || "");
+      setTrialIntent(window.sessionStorage.getItem("j10_launch_trial") === "1");
 
       // Check if user already has an active workspace membership
       const { data: memberships } = await supabase
@@ -91,7 +85,7 @@ export default function OnboardingPage() {
           name: workspaceName.trim(),
           brandName: brandName.trim() || workspaceName.trim(),
           workspaceType: "client",
-          plan: selectedPlan,
+          plan: "growth",
         }),
       });
 
@@ -287,31 +281,6 @@ export default function OnboardingPage() {
                 placeholder="e.g. Apex Services"
                 className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#07090f] px-3.5 py-2.5 text-xs text-white placeholder:text-slate-600 focus:border-[#ad71ff] focus:outline-none transition"
               />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Target Plan Tier
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {(["starter", "growth", "enterprise"] as const).map((plan) => (
-                  <button
-                    key={plan}
-                    type="button"
-                    onClick={() => setSelectedPlan(plan)}
-                    className={`rounded-xl border p-2.5 text-xs font-medium capitalize transition text-center ${
-                      selectedPlan === plan
-                        ? "border-[#aa7aff] bg-[#5922e8]/30 text-white shadow-[0_0_14px_rgba(114,62,229,0.3)]"
-                        : "border-white/[0.08] bg-white/[0.02] text-slate-400 hover:text-white"
-                    }`}
-                  >
-                    <div className="font-semibold">{plan === "enterprise" ? "Scale" : plan}</div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">
-                      {plan === "starter" ? "$49/mo" : plan === "growth" ? "$149/mo" : "$499/mo"}
-                    </div>
-                  </button>
-                ))}
-              </div>
             </div>
 
             {trialIntent && (

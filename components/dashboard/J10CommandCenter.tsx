@@ -4,8 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import J10Buddy from "@/components/brand/J10Buddy";
+import { OPEN_ASSISTANT } from "@/components/dashboard/J10Companion";
 import J10ThinkingState from "@/components/dashboard/J10ThinkingState";
 import type { RevenueCommandDashboardData } from "@/types/revenue-dashboard";
+
+type SetupStep = { id: string; label: string; done: boolean; href: string };
 
 type Props = {
   userName: string;
@@ -21,6 +25,7 @@ const money = new Intl.NumberFormat("en-US", {
 export default function J10CommandCenter({ userName, initialWorkspaceName }: Props) {
   const [data, setData] = useState<RevenueCommandDashboardData | null>(null);
   const [error, setError] = useState("");
+  const [steps, setSteps] = useState<SetupStep[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -34,6 +39,10 @@ export default function J10CommandCenter({ userName, initialWorkspaceName }: Pro
       .catch((reason) => {
         if (reason?.name !== "AbortError") setError(reason?.message || "Live workspace is unavailable");
       });
+    // Setup progress is extra: the command center works without it.
+    fetch("/api/assistant", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => response.ok && setSteps((await response.json()).steps ?? []))
+      .catch(() => {});
     return () => controller.abort();
   }, []);
 
@@ -54,7 +63,7 @@ export default function J10CommandCenter({ userName, initialWorkspaceName }: Pro
     { label: "New leads", value: data.snapshot.newLeads.value, note: "this month", href: "/dashboard/crm" },
     { label: "Unanswered", value: data.recentActivity.filter((item) => item.isUnread).length, note: "need attention", href: "/dashboard/inbox" },
     { label: "Booked", value: data.snapshot.appointmentsBooked.value, note: "appointments", href: "/dashboard/booking" },
-    { label: "Revenue", value: data.snapshot.revenueWon.value, note: "collected", href: "/dashboard/finance" },
+    { label: "Revenue", value: data.snapshot.revenueWon.value, note: "won deals", href: "/dashboard/crm?status=Won" },
   ];
 
   return (
@@ -66,9 +75,25 @@ export default function J10CommandCenter({ userName, initialWorkspaceName }: Pro
           <p>Here is what needs your attention today.</p>
         </div>
         <div className="j10-command-controls">
-          <span className="j10-operator-status"><i /> J10 Operator active</span>
+          <J10Buddy mood={steps.some((step) => !step.done) ? "ask" : "wave"} size={96} />
         </div>
       </section>
+
+      {steps.some((step) => !step.done) && (
+        <section className="j10-setup" aria-label="Setup progress">
+          <div>
+            <strong>{steps.filter((step) => step.done).length} of {steps.length} ready</strong>
+            <span>Finish these and J10 can answer customers.</span>
+          </div>
+          <ol>
+            {steps.map((step) => (
+              <li key={step.id} data-done={step.done || undefined}>
+                <Link href={step.href}><i aria-hidden="true">{step.done ? "✓" : ""}</i>{step.label}{step.done && <span className="sr-only"> (done)</span>}</Link>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <section className="j10-metric-grid" aria-label="Business snapshot">
         {metrics.map((metric, index) => (
@@ -85,7 +110,7 @@ export default function J10CommandCenter({ userName, initialWorkspaceName }: Pro
 
       <section className="j10-flow-card" aria-label="Lead journey">
         <div className="j10-card-title">
-          <div><span>Lead journey</span><small>From first contact to payment</small></div>
+          <div><span>Lead journey</span><small>From first contact to won job</small></div>
           <Link href="/dashboard/crm">Open Lead Center</Link>
         </div>
         <div className="j10-flow-row">
@@ -133,8 +158,8 @@ export default function J10CommandCenter({ userName, initialWorkspaceName }: Pro
 
           <article className="j10-command-card">
             <div className="j10-card-title">
-              <div><span>Money moving</span><small>{data.revenueAttribution.openPipelineValue ? `${money.format(data.revenueAttribution.openPipelineValue)} pipeline` : "Recent payments"}</small></div>
-              <Link href="/dashboard/finance">Open Pay</Link>
+              <div><span>Money moving</span><small>{data.revenueAttribution.openPipelineValue ? `${money.format(data.revenueAttribution.openPipelineValue)} pipeline` : "Recently won"}</small></div>
+              <Link href="/dashboard/crm?status=Won">Won jobs</Link>
             </div>
             <div className="j10-list compact">
               {deals.map((deal) => (
@@ -148,10 +173,9 @@ export default function J10CommandCenter({ userName, initialWorkspaceName }: Pro
         </div>
       </section>
 
-      <button className="j10-command-bar" onClick={() => window.location.assign("/dashboard#j10-ai")}>
+      <button className="j10-command-bar" onClick={() => window.dispatchEvent(new Event(OPEN_ASSISTANT))}>
         <span className="j10-command-bar-logo"><Image src="/brand/j10-logo.png" alt="" width={25} height={25} /></span>
-        <span><b>Ask J10</b><small>Ask about leads, bookings, payments, or today’s priorities</small></span>
-        <kbd>⌘ K</kbd>
+        <span><b>Ask J10</b><small>Ask about messages, bookings, leads or setup</small></span>
         <i aria-hidden="true">→</i>
       </button>
       <p className="j10-workspace-label">{data.workspaceName || initialWorkspaceName}</p>

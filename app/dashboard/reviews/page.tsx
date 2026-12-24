@@ -1,22 +1,75 @@
 "use client";
-import { useState } from "react";
-const reviews = [
-  { name: "Sarah Kim", initials: "SK", rating: 5, text: "Fast response and a very smooth booking experience.", time: "Today" },
-  { name: "David Parker", initials: "DP", rating: 5, text: "The team followed up immediately and made everything easy.", time: "Yesterday" },
-  { name: "Maria Gonzalez", initials: "MG", rating: 4, text: "Great service. I would use them again.", time: "2 days ago" },
-];
+
+import { useEffect, useMemo, useState } from "react";
+import QRCode from "qrcode";
+import { Copy, Download, ExternalLink } from "lucide-react";
+import J10Buddy from "@/components/brand/J10Buddy";
+import { normalizeReviewLink, reviewRequest } from "@/lib/marketing/review-request";
+import s from "./reviews.module.css";
+
+const STORE = "j10_review_link";
+
 export default function ReviewsPage() {
-  const [filter, setFilter] = useState<"all" | "reply">("all");
-  return <div className="j10-reviews-page">
-    <header className="j10-saas-head"><div><p>J10 REVIEWS</p><h1>Your reputation, at a glance</h1><span>Monitor feedback, respond quickly, and turn happy customers into repeat business.</span></div><button type="button">Request a review</button></header>
-    <section className="j10-review-overview">
-      <div className="j10-score"><span>Overall rating</span><strong>4.8</strong><div className="j10-stars">★★★★★</div><small>Based on 126 reviews</small></div>
-      <div className="j10-score-bars">{[92,6,2].map((width,index)=><div key={width}><span>{5-index} star</span><i><b style={{width:`${width}%`}} /></i><em>{width}%</em></div>)}</div>
-      <div className="j10-review-stats"><div><span>This month</span><strong>18</strong><small>+12% from last month</small></div><div><span>Reply rate</span><strong>94%</strong><small>2 still need attention</small></div></div>
-    </section>
-    <section className="j10-review-feed">
-      <div className="j10-feed-head"><div><h2>Recent reviews</h2><span>Connected to Google Business Profile</span></div><nav><button className={filter==="all"?"active":""} onClick={()=>setFilter("all")}>All</button><button className={filter==="reply"?"active":""} onClick={()=>setFilter("reply")}>Needs reply <b>2</b></button></nav></div>
-      {reviews.map((review,index)=><article key={review.name}><div className="j10-avatar">{review.initials}</div><div className="j10-review-copy"><div><strong>{review.name}</strong><span>Google · {review.time}</span></div><div className="j10-stars">{"★".repeat(review.rating)}<i>{"★".repeat(5-review.rating)}</i></div><p>{review.text}</p></div><button type="button">{index===0?"View reply":"Reply"}</button></article>)}
-    </section>
-  </div>;
+  const [link, setLink] = useState("");
+  const [name, setName] = useState("");
+  const [spanish, setSpanish] = useState(false);
+  const [qr, setQr] = useState("");
+  const [copied, setCopied] = useState(false);
+  const valid = useMemo(() => normalizeReviewLink(link), [link]);
+  const message = valid ? reviewRequest({ link: valid, name, spanish }) : "";
+
+  useEffect(() => setLink(window.localStorage.getItem(STORE) ?? ""), []);
+  useEffect(() => {
+    if (!valid) return setQr("");
+    window.localStorage.setItem(STORE, valid);
+    let current = true;
+    void QRCode.toDataURL(valid, { width: 720, margin: 2, errorCorrectionLevel: "M" }).then((image) => current && setQr(image));
+    return () => {
+      current = false;
+    };
+  }, [valid]);
+
+  async function copy() {
+    await navigator.clipboard.writeText(message);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2200);
+  }
+
+  return (
+    <div className={s.page}>
+      <header>
+        <div>
+          <h1>Get more reviews</h1>
+          <p>Ask every customer the same way, right after the job. Automatic sending and review replies are coming later.</p>
+        </div>
+        <J10Buddy mood={copied ? "celebrate" : valid ? "wave" : "ask"} size={118} />
+      </header>
+
+      <section className={s.card}>
+        <h2>Your Google review link</h2>
+        <p>In your Google Business Profile, choose <b>Ask for reviews</b> and copy the link. It is saved in this browser only.</p>
+        <input type="url" aria-label="Google review link" placeholder="https://g.page/r/…/review" value={link} onChange={(event) => setLink(event.target.value)} />
+        {link && !valid && <small role="alert">That doesn&apos;t look like a Google link. It should start with https:// and come from Google.</small>}
+        {valid && <a href={valid} target="_blank" rel="noopener noreferrer">Test the link <ExternalLink size={14} /></a>}
+      </section>
+
+      <div className={s.grid} data-ready={Boolean(valid) || undefined}>
+        <section className={s.card}>
+          <h2>Message to send</h2>
+          <div className={s.row}>
+            <input aria-label="Customer first name" placeholder="Customer first name (optional)" maxLength={40} value={name} onChange={(event) => setName(event.target.value)} />
+            <button type="button" aria-pressed={spanish} onClick={() => setSpanish(!spanish)}>{spanish ? "Español" : "English"}</button>
+          </div>
+          <blockquote>{message || "Add your link above and the message appears here."}</blockquote>
+          <button type="button" className="j10-gold-button" disabled={!valid} onClick={() => void copy()}><Copy size={16} /> {copied ? "Copied" : "Copy message"}</button>
+        </section>
+        <section className={`${s.card} ${s.qr}`}>
+          <h2>QR code for your van and invoices</h2>
+          {/* eslint-disable-next-line @next/next/no-img-element -- generated in the browser */}
+          {qr ? <img src={qr} alt="QR code that opens your Google review page" /> : <div aria-hidden="true" />}
+          {qr && <a className="j10-gold-button" href={qr} download="google-review-qr.png"><Download size={16} /> Download</a>}
+        </section>
+      </div>
+    </div>
+  );
 }

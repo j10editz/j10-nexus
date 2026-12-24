@@ -593,13 +593,6 @@ export default function NotificationsPage() {
               <span>
                 Showing {filteredNotifications.length} of {summary.total} recent workflow events
               </span>
-              <Link
-                href="/dashboard/automation"
-                className="inline-flex items-center gap-1.5 text-blue-300/75 transition hover:text-blue-300"
-              >
-                <Workflow size={13} />
-                Open automation operations
-              </Link>
             </div>
           )}
         </section>

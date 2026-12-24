@@ -1,0 +1,13 @@
+.card{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);max-width:1000px;margin:0 auto;border:1px solid #d9b85f99;border-radius:28px;overflow:hidden;text-align:left;color:#fff;background:#0b0817;box-shadow:0 30px 90px #000a,0 0 60px #d9b85f1f}
+.offer{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 30px 34px;text-align:center;background:radial-gradient(circle at 50% 22%,#d9b85f40,transparent 58%),linear-gradient(160deg,#2a1555,#0d0820);border-right:1px solid #d9b85f44}
+.badge{padding:6px 15px;border-radius:30px;font-size:12px;font-weight:800;color:#1a1005;background:linear-gradient(120deg,#ffe9ad,#d9b85f 55%,#b98a35)}
+.buddy{margin:26px 0 10px}
+.offer h3{font-size:19px;font-weight:700}
+.price{font-size:78px;font-weight:800;letter-spacing:-.06em;line-height:1.1;background:linear-gradient(100deg,#fff0c4,#d9b85f 60%,#b98a35);background-clip:text;-webkit-background-clip:text;color:transparent}.price small{font-size:18px;font-weight:600;letter-spacing:0}
+.offer p{font-size:15px;color:#efe6f8}.offer .keep{margin-top:7px;font-size:12.5px;color:#bdb0cf}
+.offer a{display:inline-flex;align-items:center;justify-content:center;gap:9px;width:100%;margin:22px 0 14px;padding:15px 20px;border-radius:14px;font-size:16px;font-weight:750;color:#1a1005;background:linear-gradient(120deg,#ffe9ad,#d9b85f 55%,#b98a35);box-shadow:0 10px 34px #d9b85f3a;transition:transform .2s}.offer a:hover{transform:translateY(-2px)}
+.offer .after{font-size:13px;color:#d9c48e}
+.features{padding:38px 36px}.features h4{font-size:19px;font-weight:700;margin-bottom:18px}
+.features ul{display:grid;gap:13px}.features li{display:flex;gap:11px;font-size:14.5px;line-height:1.45;color:#e6dff0}.features li svg{flex:0 0 auto;margin-top:2px;color:#d9b85f}
+.note{margin-top:24px;padding-top:18px;border-top:1px solid #d9b85f2e;font-size:12px;line-height:1.6;color:#a99fba}
+@media(max-width:799px){.card{grid-template-columns:1fr}.offer{border-right:0;border-bottom:1px solid #d9b85f44}.features{padding:28px 22px}}

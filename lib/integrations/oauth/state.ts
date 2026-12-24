@@ -1,5 +1,7 @@
 import "server-only";
 
+import { activeMasterKey } from "@/lib/security/master-key.mjs";
+
 import {
   createCipheriv,
   createDecipheriv,
@@ -98,9 +100,7 @@ function createOAuthError(
 function getIntegrationEncryptionMasterKey():
   Buffer {
   const encodedKey =
-    process.env
-      .J10_INTEGRATION_ENCRYPTION_KEY
-      ?.trim();
+    activeMasterKey();
 
   if (!encodedKey) {
     throw new IntegrationOAuthError(

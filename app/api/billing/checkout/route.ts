@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApiWorkspaceContext } from "@/lib/workspaces/server";
 import { createServerSupabaseClient } from "@/lib/auth";
 import { createWorkspaceSubscriptionCheckout } from "@/lib/billing/checkout";
-import { getPlanById, type PlanId } from "@/lib/billing/plans";
+import { getPlanById, isSellablePlan, type PlanId } from "@/lib/billing/plans";
+import { getSafeRedirectUrl } from "@/lib/auth/redirect";
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,26 +15,20 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => ({}));
     const rawPlanId = String(body.planId || "").toLowerCase();
 
-    const allowedPlans: PlanId[] = ["starter", "growth", "business", "enterprise", "founders3"];
-    if (!allowedPlans.includes(rawPlanId as PlanId)) {
+    if (!isSellablePlan(rawPlanId)) {
       return NextResponse.json(
-        { success: false, error: "Invalid planId. Must be one of: starter, growth, business, enterprise, founders3." },
+        { success: false, error: "Invalid planId. J10 Front Desk (growth) is the only plan on sale." },
         { status: 400 }
       );
     }
 
     const planId = rawPlanId as PlanId;
-
-    // Enterprise is quote-only. Direct self-service checkout is rejected safely.
-    if (planId === "enterprise") {
-      return NextResponse.json(
-        { success: false, error: "Enterprise plans require a custom quote. Please contact sales." },
-        { status: 400 }
-      );
-    }
-
-    const interval = body.interval === "year" ? "year" : "month";
-    const invitationCode = typeof body.invitationCode === "string" ? body.invitationCode.trim() : undefined;
+    const interval = "month";
+    // Stripe may only send people back to this site.
+    const returnUrl = (path: unknown) =>
+      typeof path === "string" && path.startsWith("/")
+        ? new URL(getSafeRedirectUrl(path, "/dashboard/settings/billing"), request.nextUrl.origin).toString()
+        : undefined;
     const supabase = createServerSupabaseClient();
 
     // Authoritative server-side pricing resolution only — never accept arbitrary amounts or Price IDs from the browser
@@ -43,9 +38,8 @@ export async function POST(request: NextRequest) {
       interval,
       customerEmail: context.user.email,
       actorUserId: context.user.id,
-      successUrl: body.successUrl,
-      cancelUrl: body.cancelUrl,
-      invitationCode,
+      successUrl: returnUrl(body.successUrl),
+      cancelUrl: returnUrl(body.cancelUrl),
     });
 
     return NextResponse.json({
@@ -66,6 +60,7 @@ export async function POST(request: NextRequest) {
     const isClientError =
       rawMessage.includes("require a custom quote") ||
       rawMessage.includes("invite-only") ||
+      rawMessage.includes("already active") ||
       rawMessage.includes("Invalid") ||
       rawMessage.includes("reservation");
 

@@ -8,7 +8,7 @@ import {
 
 describe("WhatsApp Group Knowledge Vector Grounding", () => {
   it("matches appropriate knowledge shards based on query topic", () => {
-    const pricingMatch = matchKnowledgeShards("how much does growth cost?");
+    const pricingMatch = matchKnowledgeShards("how much does it cost?");
     expect(pricingMatch.length).toBeGreaterThan(0);
     expect(pricingMatch[0].category).toBe("pricing_terms");
 
@@ -17,12 +17,12 @@ describe("WhatsApp Group Knowledge Vector Grounding", () => {
     expect(refundMatch[0].category).toBe("policies_compliance");
   });
 
-  it("generates grounded pricing answers with exact subscription plan tiers", () => {
+  it("generates grounded pricing answers with the current prices", () => {
     const result = generateGroundedGroupAnswer({ query: "!ai what are your pricing tiers?" });
     expect(result.grounded).toBe(true);
-    expect(result.answer).toContain("Starter ($29/mo)");
-    expect(result.answer).toContain("Growth ($99/mo)");
-    expect(result.answer).toContain("Enterprise ($299/mo)");
+    expect(result.answer).toContain("$199 for setup and $99 a month");
+    expect(result.answer).toContain("$299 for setup and $149 a month");
+    expect(result.answer).not.toMatch(/Starter|Enterprise|\$29\b/);
     expect(result.answer).toContain("Verified Knowledge Sources");
     expect(result.sources.length).toBeGreaterThan(0);
   });

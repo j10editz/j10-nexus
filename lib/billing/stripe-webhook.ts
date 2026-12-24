@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SubscriptionStatus, EntitlementState, BillingHoldReason, StripeSubscriptionStatus } from "./entitlements";
 import { releaseFounders3Reservation } from "./invitations";
+import { fetchPriceLookupKey, isFrontDeskPriceKey, MESSAGES_PER_MONTH } from "./offers";
 import {
   recordDunningPaymentFailure,
   recordDunningPaymentRecovery,
@@ -104,6 +105,9 @@ export function getAuthoritativePriceConfig(priceKey?: string): {
   }
 
   // 2. Approved lookup keys
+  if (isFrontDeskPriceKey(normalized)) {
+    return { planId: "growth", monthlyMessageLimit: MESSAGES_PER_MONTH };
+  }
   if (normalized === "j10_founders3_monthly_99") {
     return { planId: "founders3", monthlyMessageLimit: 1_000 };
   }
@@ -132,6 +136,35 @@ export function getAuthoritativePriceConfig(priceKey?: string): {
   return STRIPE_PRICE_ALLOWLIST[normalized] || null;
 }
 
+/** Same as above, asking Stripe for the price name when the event carries only an id. */
+async function resolvePriceConfig(priceKey: string) {
+  const known = getAuthoritativePriceConfig(priceKey);
+  if (known) return known;
+  const lookupKey = await fetchPriceLookupKey(priceKey);
+  return lookupKey ? getAuthoritativePriceConfig(lookupKey) : null;
+}
+
+type InvoiceLine = {
+  price?: { id?: string; lookup_key?: string | null } | null;
+  pricing?: { price_details?: { price?: string } } | null;
+  plan?: { id?: string } | null;
+  period?: { start?: number; end?: number };
+};
+
+const linePrice = (line: InvoiceLine): string | undefined =>
+  line?.price?.lookup_key || line?.price?.id || line?.pricing?.price_details?.price || line?.plan?.id;
+
+/** An invoice can also carry the one-time setup fee, in any order. This picks the plan's line. */
+async function findPlanLine(lines: InvoiceLine[]) {
+  for (const line of lines) {
+    const price = linePrice(line);
+    if (!price) continue;
+    const plan = await resolvePriceConfig(String(price).trim());
+    if (plan) return { line, plan };
+  }
+  return { line: lines[0], plan: null };
+}
+
 const SIGNATURE_TOLERANCE_SECONDS = 300; // 5 minutes
 
 export interface StripeWebhookVerificationResult {
@@ -157,7 +190,7 @@ export const STRIPE_PRICE_ALLOWLIST: Record<
   price_growth_annual: { planId: "growth", monthlyMessageLimit: 10_000 },
   j10_growth_monthly_49: { planId: "growth", monthlyMessageLimit: 10_000 },
   j10_growth_annual_490: { planId: "growth", monthlyMessageLimit: 10_000 },
-  growth: { planId: "growth", monthlyMessageLimit: 10_000 },
+  growth: { planId: "growth", monthlyMessageLimit: MESSAGES_PER_MONTH },
   price_business_monthly: { planId: "business", monthlyMessageLimit: 30_000 },
   price_business_annual: { planId: "business", monthlyMessageLimit: 30_000 },
   j10_business_monthly_99: { planId: "business", monthlyMessageLimit: 30_000 },
@@ -399,8 +432,7 @@ export async function processStripeSubscriptionEvent(
         };
       }
 
-      const normalizedPrice = String(rawPrice).trim().toLowerCase();
-      const resolvedPlan = getAuthoritativePriceConfig(normalizedPrice);
+      const resolvedPlan = await resolvePriceConfig(String(rawPrice).trim());
       if (!resolvedPlan) {
         return {
           processed: false,
@@ -1224,14 +1256,11 @@ export async function processStripeWebhookEvent(
         obj.lines?.data?.[0]?.parent?.subscription_item_details?.subscription
       ) as string | undefined;
       const stripeCustomerId = obj.customer as string | undefined;
-      const rawPrice =
-        obj.lines?.data?.[0]?.price?.lookup_key ||
-        obj.lines?.data?.[0]?.price?.id ||
-        obj.lines?.data?.[0]?.pricing?.price_details?.price ||
-        obj.lines?.data?.[0]?.plan?.id;
+      const { line: planLine, plan: resolvedPlan } = await findPlanLine(obj.lines?.data ?? []);
+      const rawPrice = planLine && linePrice(planLine);
 
-      const currentPeriodStartSec = obj.lines?.data?.[0]?.period?.start || obj.period_start;
-      const currentPeriodEndSec = obj.lines?.data?.[0]?.period?.end || obj.period_end;
+      const currentPeriodStartSec = planLine?.period?.start || obj.period_start;
+      const currentPeriodEndSec = planLine?.period?.end || obj.period_end;
       const currentPeriodStart = currentPeriodStartSec
         ? new Date(currentPeriodStartSec * 1000).toISOString()
         : new Date().toISOString();
@@ -1247,8 +1276,6 @@ export async function processStripeWebhookEvent(
         };
       }
 
-      const normalizedPrice = String(rawPrice).trim().toLowerCase();
-      const resolvedPlan = getAuthoritativePriceConfig(normalizedPrice);
       if (!resolvedPlan) {
         return {
           processed: false,

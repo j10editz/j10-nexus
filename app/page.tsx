@@ -3,6 +3,8 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import LaunchHome from "@/components/marketing/RoyalHero";
 
+import J10AtWork from "@/components/marketing/J10AtWork";
+import MissedMoney from "@/components/marketing/MissedMoney";
 import RoyalMarketingSections from "@/components/marketing/RoyalMarketingSections";
 
 interface HomePageProps {
@@ -22,6 +24,8 @@ export default async function Home(props: HomePageProps) {
     <main className="min-h-screen bg-[#03030a] text-white">
       <Navbar />
       <LaunchHome />
+      <J10AtWork />
+      <MissedMoney />
       <RoyalMarketingSections />
       <Footer />
     </main>
