@@ -353,10 +353,17 @@ export async function handleDeterministicCommands(
     text += `To request an appointment, please reply directly here with your <b>preferred date and time</b> and what service you are interested in!`;
 
     // Flag thread for appointment intake
+    const { data: thread } = await supabase
+      .from("inbox_threads")
+      .select("metadata")
+      .eq("id", threadId)
+      .eq("workspace_id", workspaceId)
+      .maybeSingle();
     await supabase
       .from("inbox_threads")
       .update({
         metadata: {
+          ...(thread?.metadata || {}),
           appointmentRequestPending: true,
           lastBookingPromptAt: new Date().toISOString(),
         },
@@ -468,12 +475,21 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
     lower.includes("speak to someone") ||
     lower.includes("speak with a person")
   ) {
+    // Send before pausing: the send is blocked once the chat is paused.
+    const handoffNotice = `🤝 <b>Human Specialist Alerted</b>\n\nAutomated AI assistance has been paused for this conversation, and our team at <b>${businessName}</b> has been alerted. An executive specialist will respond to you directly here.\n\n<i>(To ensure service quality, automated AI can only be resumed by an authorized team operator from the dashboard.)</i>\n\n${botConfig.escalation_instructions || "Would you prefer a callback or email in the meantime?"}`;
+    const handoffSend = await sendTelegramOutbound(supabase, workspaceId, threadId, chatId, handoffNotice, token, businessName, businessConnectionId);
+    const { data: latest } = await supabase
+      .from("inbox_threads")
+      .select("metadata")
+      .eq("id", threadId)
+      .eq("workspace_id", workspaceId)
+      .maybeSingle();
     await supabase
       .from("inbox_threads")
       .update({
         priority: "urgent",
         metadata: {
-          ...threadMeta,
+          ...(latest?.metadata || threadMeta),
           aiBotEnabled: false,
           humanHandoff: true,
           humanRequestedAt: new Date().toISOString(),
@@ -481,9 +497,6 @@ export async function generateAndSendTelegramAIResponse(input: TelegramAIMessage
       })
       .eq("id", threadId)
       .eq("workspace_id", workspaceId);
-
-    const handoffNotice = `🤝 <b>Human Specialist Alerted</b>\n\nAutomated AI assistance has been paused for this conversation, and our team at <b>${businessName}</b> has been alerted. An executive specialist will respond to you directly here.\n\n<i>(To ensure service quality, automated AI can only be resumed by an authorized team operator from the dashboard.)</i>\n\n${botConfig.escalation_instructions || "Would you prefer a callback or email in the meantime?"}`;
-    const handoffSend = await sendTelegramOutbound(supabase, workspaceId, threadId, chatId, handoffNotice, token, businessName, businessConnectionId);
     return { replyText: handoffNotice, ...handoffSend };
   }
 

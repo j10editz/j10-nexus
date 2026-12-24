@@ -117,6 +117,7 @@ export async function GET(req: Request) {
         company: contact.company || "",
         channel: t.channel,
         priority: t.priority,
+        aiPaused: t.metadata?.humanHandoff === true || t.metadata?.aiBotEnabled === false,
         dealStage,
         estimatedValue,
         unreadCount: t.unread_count || 0,
