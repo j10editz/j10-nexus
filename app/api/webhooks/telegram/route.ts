@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
 import { persistCanonicalTelegramInbound } from "@/lib/omnichannel/provider-contract";
+import { runTelegramAiJobsAfterResponse } from "@/lib/telegram/run-ai-jobs";
 import { consumeTelegramBindingToken } from "@/lib/telegram/binding-token";
 import { consumeTelegramBusinessSession, findVerifiedSessionByTelegramUserId } from "@/lib/telegram/connection-session";
 import {
@@ -26,6 +27,23 @@ function verifySecretToken(received?: string | null, expected?: string | null): 
   const bufExp = Buffer.from(expected.trim());
   if (bufRecv.length !== bufExp.length) return false;
   return crypto.timingSafeEqual(bufRecv, bufExp);
+}
+
+const SHARED_BOT_THREADS = "metadata->>receiving_bot_id.eq.official,metadata->>receiving_bot_id.is.null";
+
+async function replyFromSharedBot(chatId: string, text: string) {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  if (!botToken) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text }),
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    console.warn("[Telegram Webhook] Notice could not be delivered.");
+  }
 }
 
 export async function POST(request: Request) {
@@ -317,6 +335,7 @@ export async function POST(request: Request) {
                 .select("workspace_id")
                 .eq("channel", "telegram")
                 .eq("external_thread_id", chatId)
+                .or(SHARED_BOT_THREADS)
                 .order("last_message_at", { ascending: false })
                 .limit(1)
                 .maybeSingle();
@@ -369,7 +388,7 @@ export async function POST(request: Request) {
         .select("workspace_id")
         .eq("channel", "telegram")
         .eq("external_thread_id", chatId)
-        .or("metadata->>receiving_bot_id.eq.official,metadata->>receiving_bot_id.is.null")
+        .or(SHARED_BOT_THREADS)
         .order("last_message_at", { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -383,6 +402,14 @@ export async function POST(request: Request) {
     // Unresolved updates NEVER persist into any tenant. Return HTTP 200 with sanitized logging.
     if (!resolvedWorkspaceId) {
       console.warn(`[Telegram Webhook] Unbound update for chat ${chatId} dropped without tenant assignment.`);
+      if (chatId && rawMsg.chat?.type === "private" && update.message && !rawMsg.from?.is_bot) {
+        await replyFromSharedBot(
+          chatId,
+          text.startsWith("/start ")
+            ? "This link has expired or was already used. Create a new one in J10 NEXUS: Connections, Telegram, Shared Bot DM."
+            : "This chat isn't linked to a business yet. Open the Telegram link the business gave you, then press Start.",
+        );
+      }
       return NextResponse.json({ ok: true });
     }
 
@@ -396,7 +423,8 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     const integrationId = integ?.id || null;
-    const receivingBotId = integrationId ? String(integrationId) : "official";
+    // Must match SHARED_BOT_THREADS, or the next message in this chat is not recognised.
+    const receivingBotId = "official";
 
     // 9. Commit Ingress Transactionally (Thread + Message + Durable Job in ONE DB Transaction)
     const senderName =
@@ -404,7 +432,7 @@ export async function POST(request: Request) {
       rawMsg?.from?.username ||
       "Telegram User";
 
-    const { error: txError } = await supabase.rpc("ingest_telegram_update_transactional", {
+    const { data: ingested, error: txError } = await supabase.rpc("ingest_telegram_update_transactional", {
       p_workspace_id: resolvedWorkspaceId,
       p_receiving_bot_id: receivingBotId,
       p_update_id: update.update_id,
@@ -414,7 +442,10 @@ export async function POST(request: Request) {
       p_message_text: text || null,
       p_business_connection_id: isBusinessMessage ? businessConnectionId : null,
       p_is_business_message: isBusinessMessage,
-      p_external_message_id: String(rawMsg?.message_id || ""),
+      // An edit keeps its message ID, which the inbox accepts only once.
+      p_external_message_id: update.edited_message || update.edited_business_message
+        ? `${rawMsg.message_id}:edit:${update.update_id}`
+        : String(rawMsg?.message_id || ""),
       p_metadata: {
         raw_update: update,
         origin: new URL(request.url).origin,
@@ -432,6 +463,7 @@ export async function POST(request: Request) {
       const origin = new URL(request.url).origin;
       await persistCanonicalTelegramInbound(supabase, {
         workspaceId: resolvedWorkspaceId,
+        threadId: ingested?.thread_id,
         update,
         origin,
       });
@@ -439,21 +471,8 @@ export async function POST(request: Request) {
       console.warn("[Telegram Webhook] Non-blocking canonical lead intake warning:", intakeErr);
     }
 
-    // 10. Non-blocking Background Worker Trigger:
-    // Webhook returns HTTP 200 immediately without awaiting Gemini generation or Telegram outbound dispatch
-    const workerSecret = (process.env.TELEGRAM_WORKER_SECRET || "j10_staging_worker_8f92a1c74b8e3092d65a").trim();
-    if (workerSecret) {
-      const origin = new URL(request.url).origin;
-      fetch(`${origin}/api/workers/telegram-ai`, {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${workerSecret}`,
-          "Content-Type": "application/json",
-        },
-      }).catch((workerErr) => {
-        console.warn("[Telegram Webhook] Non-blocking worker trigger notice:", workerErr?.message || workerErr);
-      });
-    }
+    // 10. Generate and send the reply after the response
+    runTelegramAiJobsAfterResponse(supabase);
 
     // 11. Fast Return to Telegram: return strictly { ok: true }
     // Never expose internal workspace_id, job_id, or database results to provider

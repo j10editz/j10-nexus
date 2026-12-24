@@ -296,7 +296,7 @@ export async function sendChannelProviderMessage(
     }
 
     case "telegram": {
-      const token = creds.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN;
+      const token = creds.telegramBotToken;
       if (!token) {
         return {
           provider: "telegram",
@@ -418,26 +418,10 @@ export async function resolveWorkspaceChannelCredentials(
           isSharedPlatform = false;
         }
       } else if (p === "telegram" && channel === "telegram") {
-        if (integ.id) {
-          try {
-            const { getIntegrationCredentials } = await import(
-              "@/lib/integrations/credentials"
-            );
-            const decrypted = await getIntegrationCredentials(
-              supabase,
-              workspaceId,
-              integ.id,
-            );
-            const vaultToken =
-              decrypted?.values?.bot_token || decrypted?.values?.telegramBotToken;
-            if (vaultToken) {
-              creds.telegramBotToken = vaultToken;
-              isSharedPlatform = false;
-            }
-          } catch {
-            // Vault empty or unencrypted; proceed with platform env fallback
-          }
-        }
+        const { resolveTelegramBotToken } = await import("@/lib/telegram/bot-token");
+        const botToken = await resolveTelegramBotToken(supabase, workspaceId);
+        if (botToken) creds.telegramBotToken = botToken;
+        isSharedPlatform = false;
       }
     }
   }

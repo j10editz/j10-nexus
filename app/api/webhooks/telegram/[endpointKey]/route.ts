@@ -2,6 +2,7 @@ import { POST as processIntegrationWebhook } from "@/app/api/webhooks/integratio
 import { NextResponse } from "next/server";
 import { createWebhookServiceClient } from "@/lib/integrations/webhooks/service-client";
 import { getIntegrationWebhookEndpointByKey } from "@/lib/integrations/webhooks/database";
+import { runTelegramAiJobsAfterResponse } from "@/lib/telegram/run-ai-jobs";
 import { persistCanonicalTelegramInbound } from "@/lib/omnichannel/provider-contract";
 
 export const runtime = "nodejs";
@@ -40,7 +41,7 @@ export async function POST(request: Request, context: { params: Promise<{ endpoi
 
         if (chatId) {
           // Transactional ingress: commits thread, message, and durable AI job atomically
-          await supabase.rpc("ingest_telegram_update_transactional", {
+          const { data: ingested, error: ingestError } = await supabase.rpc("ingest_telegram_update_transactional", {
             p_workspace_id: endpoint.workspaceId,
             p_receiving_bot_id: endpoint.integrationId || endpointKey,
             p_update_id: update.update_id,
@@ -50,7 +51,9 @@ export async function POST(request: Request, context: { params: Promise<{ endpoi
             p_message_text: text || null,
             p_business_connection_id: null,
             p_is_business_message: false,
-            p_external_message_id: String(rawMsg?.message_id || ""),
+            p_external_message_id: update.edited_message
+              ? `${rawMsg.message_id}:edit:${update.update_id}`
+              : String(rawMsg?.message_id || ""),
             p_metadata: {
               raw_update: update,
               custom_endpoint_key: endpointKey,
@@ -58,31 +61,20 @@ export async function POST(request: Request, context: { params: Promise<{ endpoi
             p_integration_id: endpoint.integrationId || null,
           });
 
-          // Best-effort immediate worker invocation for low latency
-          const workerSecret = process.env.TELEGRAM_WORKER_SECRET?.trim();
-          if (workerSecret) {
-            const origin = new URL(clone.url).origin;
-            fetch(`${origin}/api/workers/telegram-ai`, {
-              method: "POST",
-              headers: {
-                "Authorization": `Bearer ${workerSecret}`,
-                "Content-Type": "application/json",
-              },
-            }).catch((wErr) => {
-              console.warn("[Custom Telegram Webhook] Worker invocation notice:", wErr?.message || wErr);
-            });
-          }
-        }
+          if (ingestError) throw ingestError;
 
-        // Canonical lead intake record
-        try {
-          await persistCanonicalTelegramInbound(supabase, {
-            workspaceId: endpoint.workspaceId,
-            update,
-            origin: new URL(clone.url).origin,
-          });
-        } catch (intakeErr) {
-          console.warn("[Custom Telegram Webhook] Canonical lead intake warning:", intakeErr);
+          runTelegramAiJobsAfterResponse(supabase);
+
+          try {
+            await persistCanonicalTelegramInbound(supabase, {
+              workspaceId: endpoint.workspaceId,
+              threadId: ingested?.thread_id,
+              update,
+              origin: new URL(clone.url).origin,
+            });
+          } catch (intakeErr) {
+            console.warn("[Custom Telegram Webhook] Canonical lead intake warning:", intakeErr);
+          }
         }
       }
     }

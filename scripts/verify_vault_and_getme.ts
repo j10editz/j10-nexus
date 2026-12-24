@@ -80,7 +80,10 @@ async function main() {
   }
 
   const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
-  const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim() || "j10_nexus_telegram_secret";
+  const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
+  if (!webhookSecret) {
+    throw new Error("TELEGRAM_WEBHOOK_SECRET missing from environment");
+  }
   if (!botToken) {
     throw new Error("TELEGRAM_BOT_TOKEN missing from environment");
   }

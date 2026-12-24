@@ -114,6 +114,7 @@ export async function persistCanonicalTelegramInbound(
   supabase: import("@supabase/supabase-js").SupabaseClient,
   args: {
     workspaceId: string;
+    threadId: string;
     update: unknown;
     origin: string;
   }
@@ -133,6 +134,16 @@ export async function persistCanonicalTelegramInbound(
     return null;
   }
 
+  // One lead per conversation: the thread already has a contact after the first message.
+  const { data: thread, error: threadError } = await supabase
+    .from("inbox_threads")
+    .select("contact_id")
+    .eq("id", args.threadId)
+    .eq("workspace_id", args.workspaceId)
+    .maybeSingle();
+  if (threadError || !thread) throw new Error("J10 could not load this Telegram conversation.");
+  if (thread.contact_id) return null;
+
   const senderName = [sender.first_name, sender.last_name]
     .filter((part) => typeof part === "string" && part.trim())
     .join(" ") || (typeof sender.username === "string" ? `@${sender.username}` : "Telegram User");
@@ -147,17 +158,20 @@ export async function persistCanonicalTelegramInbound(
 
   const idempotencyKey = `tg_${args.workspaceId}_${chatId || senderId}_${messageId}`;
 
-  return await recordCanonicalLeadIntake(
+  const text = message.text.trim();
+  let intakeError: unknown = null;
+  const lead = await recordCanonicalLeadIntake(
     supabase,
     {
       workspaceId: args.workspaceId,
       source: "telegram",
-      channel: "telegram",
+      // The message is already in the inbox; the "telegram" channel would store it a second time.
+      channel: "crm",
       name: senderName,
       email: null,
       phone: null,
-      message: message.text.trim(),
-      sourceEventId: messageId,
+      message: text.startsWith("/start") ? "Started the Telegram chat." : text,
+      sourceEventId: idempotencyKey,
       idempotencyKey,
       metadata: {
         telegram_user_id: senderId,
@@ -167,7 +181,28 @@ export async function persistCanonicalTelegramInbound(
       },
     },
     args.origin
-  );
+  ).catch((error: unknown) => {
+    intakeError = error;
+    return null;
+  });
+
+  // The lead can be saved even when its automation fails, so link whatever was stored.
+  const { data: stored } = await supabase
+    .from("lead_intakes")
+    .select("contact_id")
+    .eq("workspace_id", args.workspaceId)
+    .eq("idempotency_key", idempotencyKey)
+    .maybeSingle();
+  if (stored?.contact_id) {
+    const { error } = await supabase
+      .from("inbox_threads")
+      .update({ contact_id: stored.contact_id })
+      .eq("id", args.threadId)
+      .eq("workspace_id", args.workspaceId);
+    if (error) throw new Error("J10 could not link this conversation to its contact.");
+  }
+  if (intakeError) throw intakeError;
+  return lead;
 }
 
 /**

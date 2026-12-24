@@ -80,7 +80,8 @@ export default function ConnectionsDashboardPage() {
   const [showConnectModal, setShowConnectModal] = useState(false);
   const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
   const [showDlqDrawer, setShowDlqDrawer] = useState(false);
-  const [connectTab, setConnectTab] = useState<"business" | "official" | "custom">("business");
+  const [connectTab, setConnectTab] = useState<"business" | "official" | "custom">("official");
+  const [businessModeEnabled, setBusinessModeEnabled] = useState(false);
   const [activeDrawer, setActiveDrawer] = useState<IntegrationDrawerData | null>(null);
   const [showTwilioModal, setShowTwilioModal] = useState(false);
   const [requestedAccess, setRequestedAccess] = useState<Record<string, boolean>>({});
@@ -125,6 +126,7 @@ export default function ConnectionsDashboardPage() {
       // 2. Fetch active Telegram Business connection if any
       const bizRes = await fetch("/api/integrations/telegram/session");
       const bizData = bizRes.ok ? await bizRes.json() : { connected: false, connection: null };
+      setBusinessModeEnabled(bizData.businessModeEnabled === true);
 
       // 3. Fetch real WhatsApp connection status
       const waRes = await fetch("/api/integrations/whatsapp/status");
@@ -183,11 +185,11 @@ export default function ConnectionsDashboardPage() {
         items.push({
           id: "tg-business-ready",
           provider: "telegram",
-          name: "Telegram Business Assistant",
-          identifier: "Secretary Mode (Recommended)",
-          type: "AI Receptionist for Private Business Chats",
+          name: "Telegram Assistant",
+          identifier: "@j10_nexus_leads_bot",
+          type: "Shared Official Bot DM",
           status: "pending",
-          mode: "telegram_business",
+          mode: "shared_bot",
           aiState: "Ready to Connect",
           shareUrl: "https://t.me/j10_nexus_leads_bot",
           isOfficial: true,
@@ -336,9 +338,9 @@ export default function ConnectionsDashboardPage() {
           vipGroupChatId: vipGroupInput.trim() || undefined,
           // An official cutover is never a provider-wide upsert: bind it to the
           // exact standard Telegram integration already shown in this workspace.
-          integrationId: connectTab === "official"
-            ? connections.find((connection) => connection.provider === "telegram" && connection.mode !== "telegram_business")?.id
-            : undefined,
+          integrationId: connections.find((connection) =>
+            connection.provider === "telegram" && connection.mode !== "telegram_business" && connection.id !== "tg-business-ready"
+          )?.id,
         }),
       });
 
@@ -491,7 +493,7 @@ export default function ConnectionsDashboardPage() {
 
   function openIntegration(item: IntegrationDrawerData) {
     if (item.slug === "whatsapp") { setShowWhatsAppModal(true); return; }
-    if (item.slug === "telegram") { setShowConnectModal(true); setConnectTab("business"); return; }
+    if (item.slug === "telegram") { setShowConnectModal(true); setConnectTab("official"); return; }
     setActiveDrawer(item);
   }
 
@@ -803,7 +805,7 @@ export default function ConnectionsDashboardPage() {
                             type="button"
                             onClick={() => {
                               setShowConnectModal(true);
-                              setConnectTab("business");
+                              setConnectTab("official");
                             }}
                             className="flex h-7 items-center gap-1 rounded-md bg-blue-600 px-2.5 text-[11px] font-semibold text-white transition hover:bg-blue-500"
                           >
@@ -944,8 +946,8 @@ export default function ConnectionsDashboardPage() {
             </div>
 
             {/* Connection Mode Selection Tabs */}
-            <div className="mt-5 grid grid-cols-3 gap-1 rounded-xl bg-white/[0.04] p-1 text-center">
-              <button
+            <div className={`mt-5 grid ${businessModeEnabled ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-xl bg-white/[0.04] p-1 text-center`}>
+              {businessModeEnabled && <button
                 type="button"
                 onClick={() => setConnectTab("business")}
                 className={`rounded-lg py-2 text-xs font-semibold transition ${connectTab === "business"
@@ -954,7 +956,7 @@ export default function ConnectionsDashboardPage() {
                   }`}
               >
                 Telegram Business
-              </button>
+              </button>}
               <button
                 type="button"
                 onClick={() => setConnectTab("official")}
@@ -977,7 +979,7 @@ export default function ConnectionsDashboardPage() {
               </button>
             </div>
 
-            {/* MODE A: Telegram Business Secretary Mode (Recommended) */}
+            {/* MODE A: Telegram Business Secretary Mode */}
             {connectTab === "business" && (
               <div className="mt-5 space-y-4">
                 {/* 4-Step Connection Progress */}
@@ -1442,7 +1444,7 @@ export default function ConnectionsDashboardPage() {
                     const drawer = activeDrawer;
                     setActiveDrawer(null);
                     if (drawer.slug === "whatsapp") setShowWhatsAppModal(true);
-                    else if (drawer.slug === "telegram") { setShowConnectModal(true); setConnectTab("business"); }
+                    else if (drawer.slug === "telegram") { setShowConnectModal(true); setConnectTab("official"); }
                     else if (drawer.slug === "stripe") { window.location.href = "/dashboard/settings/billing"; }
                     else if (drawer.slug === "webhooks") { window.location.href = "/dashboard/settings/integrations/sandbox"; }
                     else if (drawer.slug === "twilio") setShowTwilioModal(true);

@@ -19,6 +19,7 @@ const literalPatterns = [
   /\bgh[pousr]_[A-Za-z0-9_-]{12,}\b/,
   /J10_INTEGRATION_ENCRYPTION_KEY\s*\|\|\s*["']/,
   /TELEGRAM_WEBHOOK_SECRET\s*\|\|\s*["']/,
+  /process\.env\.\w*(?:SECRET|ENCRYPTION_KEY|SERVICE_ROLE_KEY|BOT_TOKEN|PASSWORD)(?!_VERSION)\w*(?:\?\.trim\(\))?\s*(?:\|\||\?\?)\s*["'`][^"'`\s]/,
 ];
 
 describe("tracked-source credential guard", () => {

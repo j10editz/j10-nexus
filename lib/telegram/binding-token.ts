@@ -17,7 +17,8 @@ export function getBindingSigningKey(): Buffer {
   }
 
   // Domain-separated HKDF derivation
-  const masterKey = process.env.J10_INTEGRATION_ENCRYPTION_KEY?.trim() || "j10-default-master-key";
+  const masterKey = process.env.J10_INTEGRATION_ENCRYPTION_KEY?.trim();
+  if (!masterKey) throw new Error("Telegram binding signing key is not configured.");
   return Buffer.from(
     crypto.hkdfSync(
       "sha256",

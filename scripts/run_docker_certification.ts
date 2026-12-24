@@ -388,8 +388,18 @@ async function main() {
     },
   };
 
+  // The webhook stores the thread first, then links it to a contact
+  const externalChatId = String(testTelegramUpdate.message.chat.id);
+  const threadId = crypto.randomUUID();
+  await sql`
+    INSERT INTO public.inbox_threads (id, workspace_id, channel, external_thread_id)
+    VALUES (${threadId}, ${workspaceAId}, 'telegram', ${externalChatId})
+    ON CONFLICT (workspace_id, id) DO NOTHING
+  `;
+
   const ingressResult = await persistCanonicalTelegramInbound(serviceClient, {
     workspaceId: workspaceAId,
+    threadId,
     update: testTelegramUpdate,
     origin: "http://localhost:3000",
   });
@@ -406,23 +416,16 @@ async function main() {
   // Re-run the exact same update to test idempotency
   const duplicateResult = await persistCanonicalTelegramInbound(serviceClient, {
     workspaceId: workspaceAId,
+    threadId,
     update: testTelegramUpdate,
     origin: "http://localhost:3000",
   });
   console.log("Duplicate ingress result:", duplicateResult);
-  if (!duplicateResult.duplicate || duplicateResult.intake_id !== ingressResult.intake_id) {
-    throw new Error("IDEMPOTENCY FAILURE: Duplicate Telegram update did not match existing intake!");
+  const intakes = await sql`SELECT id FROM public.lead_intakes WHERE workspace_id = ${workspaceAId} AND source = 'telegram'`;
+  if (duplicateResult !== null || intakes.length !== 1 || intakes[0].id !== ingressResult.intake_id) {
+    throw new Error("IDEMPOTENCY FAILURE: Duplicate Telegram update created a second lead!");
   }
-  console.log("✓ PASS: Duplicate update resolved to identical intake ID (inbound idempotency preserved).");
-
-  // Create or resolve thread for this contact
-  const externalChatId = String(testTelegramUpdate.message.chat.id);
-  const threadId = crypto.randomUUID();
-  await sql`
-    INSERT INTO public.inbox_threads (id, workspace_id, contact_id, channel, external_thread_id)
-    VALUES (${threadId}, ${workspaceAId}, ${ingressResult.contact_id}, 'telegram', ${externalChatId})
-    ON CONFLICT (workspace_id, id) DO NOTHING
-  `;
+  console.log("✓ PASS: Duplicate update did not create a second lead (inbound idempotency preserved).");
 
   // Create message in thread
   const inboundMsgId = crypto.randomUUID();
