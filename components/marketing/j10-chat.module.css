@@ -5,7 +5,7 @@
 .hello button{position:absolute;right:8px;top:8px;padding:4px;color:#b8adc8}
 .chat{position:fixed;right:18px;bottom:18px;z-index:80;width:min(385px,calc(100vw - 28px));max-height:calc(100dvh - 36px);display:flex;flex-direction:column;border:1px solid #d9b85f77;border-radius:24px;padding:16px 18px;color:#fff;background:radial-gradient(circle at 15% 0,#4a1fb055,transparent 45%),#0b0817;box-shadow:0 24px 80px #000c;animation:pop .3s cubic-bezier(.2,1.2,.4,1)}
 .chat header{display:flex;align-items:center;gap:12px;border-bottom:1px solid #d9b85f33;padding-bottom:10px}.chat header div{flex:1}.chat header strong{font-size:18px}.chat header small{display:block;color:#e9c573;font-size:12px}.chat header button{padding:8px;color:#b8adc8}
-.log{flex:1;overflow:auto;min-height:130px;max-height:320px;padding:10px 0;display:flex;flex-direction:column;gap:8px}
+.log{flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#d9b85f66 transparent;min-height:130px;max-height:320px;padding:10px 0;display:flex;flex-direction:column;gap:8px}
 .log p{max-width:88%;padding:11px 14px;border-radius:4px 16px 16px;background:#1d1630;font-size:13.5px;line-height:1.55;overflow-wrap:anywhere;animation:pop .25s ease}.log p[data-user]{align-self:flex-end;border-radius:16px 4px 16px 16px;background:linear-gradient(130deg,#6b2ff0,#4a17c0)}
 .typing{display:flex;gap:4px;align-self:flex-start}.typing i{width:6px;height:6px;border-radius:50%;background:#ffe9ad;animation:dot 1.1s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
 .topics{display:flex;flex-wrap:wrap;gap:7px;padding:6px 0 12px}.topics button{padding:7px 12px;border:1px solid #d9b85f55;border-radius:20px;font-size:12px;color:#f0dca8}.topics button:hover{background:#d9b85f1f}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { describeTask } from "../../lib/assistant/activity";
 import { answerFromRecords, nextQuestion, setupSteps, type AssistantSnapshot } from "../../lib/assistant/answer";
+import { answerPublicQuestion } from "../../lib/marketing/public-faq";
 import { normalizeReviewLink, reviewRequest } from "../../lib/marketing/review-request";
 
 const empty: AssistantSnapshot = { channels: [], hasServices: false, hasHours: false, waiting: 0, newLeads: 0, upcoming: [], messagesUsed: 0, messageLimit: 1000 };
@@ -25,6 +26,15 @@ describe("dashboard assistant", () => {
   it("does not claim features that are not live", () => {
     expect(answerFromRecords("Does missed call text back work?", ready)?.text).toContain("isn't live yet");
     expect(answerFromRecords("Can you send a reminder?", ready)?.text).toContain("aren't live yet");
+  });
+
+  it("knows its CEO and how data is protected", () => {
+    for (const question of ["whos the ceo?", "who is the founder", "who made you... who built J10?"]) {
+      expect(answerFromRecords(question, ready)?.text).toContain("Jeefthe Richeder Osne");
+      expect(answerPublicQuestion(question)).toContain("Jeefthe Richeder Osne");
+    }
+    expect(answerFromRecords("is this safe?", ready)?.text).toContain("encrypted");
+    expect(answerPublicQuestion("founding price?")).toContain("$199");
   });
 
   it("refuses secrets and leaves unknown questions open", () => {

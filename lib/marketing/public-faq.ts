@@ -2,9 +2,16 @@ import { FOUNDING_SEATS, MESSAGES_PER_MONTH, OFFERS } from "@/lib/billing/offer-
 
 const { founding, standard } = OFFERS;
 
+export const FOUNDER_ANSWER = "Jeefthe Richeder Osne is the founder and CEO of J10 NEXUS. That's my boss!";
+export const SAFETY_ANSWER = "Each business only sees its own data. Saved connection keys are encrypted, and Stripe handles card payments, so J10 never stores card numbers.";
+export const asksFounder = (q: string) => /\b(ceo|founders?|founded|jeefthe|your boss)\b|who('?s| is| are)? ?(the )?(owns?|owner|made|built|created|behind)\b/i.test(q);
+export const asksSafety = (q: string) => /\b(safe|secure|security|privacy|private|encrypted|hacked)\b/i.test(q);
+
 export function answerPublicQuestion(question: string): string {
   const q = question.toLowerCase();
   if (/password|secret|token|api key|delete my|rotate/.test(q)) return "I cannot access accounts or change credentials. Please use your authenticated account settings. Never share passwords or API keys here.";
+  if (asksFounder(q)) return FOUNDER_ANSWER;
+  if (asksSafety(q)) return SAFETY_ANSWER;
   if (/price|pricing|cost|plan|setup fee|how much/.test(q)) return `One plan. The first ${FOUNDING_SEATS} clients pay $${founding.setup} for setup and $${founding.monthly}/month. After that it is $${standard.setup} and $${standard.monthly}/month. It includes ${MESSAGES_PER_MONTH.toLocaleString("en-US")} automated messages a month, with no contract. Provider usage fees, such as texting, are separate.`;
   if (/missed|call|voice|phone/.test(q)) return "Missed-call text-back is being rolled out with our founding clients, so it is not live for everyone yet. J10 does not answer phone calls with a voice. Today it answers messages on connected channels.";
   if (/review/.test(q)) return "Google review requests are being rolled out with our founding clients. J10 will help you ask every customer the same way, happy or not.";
