@@ -31,6 +31,7 @@ export async function dispatchTwilioInboundMessage(
     senderName?: string;
     origin?: string;
     metadata?: Record<string, unknown>;
+    defer?: (task: () => Promise<unknown>) => void;
   }
 ): Promise<OmnichannelDispatchResult> {
   const { workspaceId, integrationId, fromPhone, toPhone, body, messageSid, senderName, origin = "https://j10-nexus.vercel.app" } = args;
@@ -80,18 +81,22 @@ export async function dispatchTwilioInboundMessage(
         ...(args.metadata || {}),
       },
     },
-    origin
+    origin,
+    args.defer
   );
 
-  // Twilio confirms STOP and START to the customer itself, so J10 only remembers the choice.
-  if (optOut && intakeResult?.intake_id) {
+  let threadId: string | null = null;
+  if (intakeResult?.intake_id) {
     const { data: intake, error } = await supabase
       .from("lead_intakes")
       .select("thread_id")
       .eq("id", intakeResult.intake_id)
+      .eq("workspace_id", workspaceId)
       .maybeSingle();
-    if (error) throw new Error("J10 could not find the conversation for this opt-out.");
-    if (intake?.thread_id) await setThreadOptOut(supabase, workspaceId, intake.thread_id, optOut === "stop");
+    if (error) throw new Error("J10 could not find the conversation for this text.");
+    threadId = intake?.thread_id ?? null;
+    // Twilio confirms STOP and START to the customer itself, so J10 only remembers the choice.
+    if (threadId && optOut) await setThreadOptOut(supabase, workspaceId, threadId, optOut === "stop");
   }
 
   return {
@@ -99,7 +104,7 @@ export async function dispatchTwilioInboundMessage(
     channel: "twilio_sms",
     leadIntakeId: intakeResult?.intake_id || null,
     contactId: intakeResult?.contact_id || null,
-    threadId: intakeResult?.threadId || null,
+    threadId,
     messageId: intakeResult?.messageId || null,
     jobEnqueued: true,
   };

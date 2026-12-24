@@ -84,6 +84,7 @@ export async function POST(request: Request) {
       success: true,
       phoneNumber,
       webhookUrl: new URL("/api/webhooks/twilio/sms", origin).toString(),
+      voiceWebhookUrl: new URL("/api/webhooks/twilio/voice", origin).toString(),
     });
   } catch (error) {
     console.error("[Twilio Connect] Failed:", (error as { code?: string })?.code ?? "unknown");

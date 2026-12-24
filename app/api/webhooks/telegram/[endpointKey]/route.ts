@@ -63,18 +63,19 @@ export async function POST(request: Request, context: { params: Promise<{ endpoi
           if (isDuplicateMessage(ingestError)) return response;
           if (ingestError) throw ingestError;
 
-          runTelegramAiJobsAfterResponse(supabase);
-
+          const automations: Array<() => Promise<unknown>> = [];
           try {
             await persistCanonicalTelegramInbound(supabase, {
               workspaceId: endpoint.workspaceId,
               threadId: ingested?.thread_id,
               update,
               origin: new URL(clone.url).origin,
+              defer: (task) => automations.push(task),
             });
           } catch (intakeErr) {
             console.warn("[Custom Telegram Webhook] Canonical lead intake warning:", intakeErr);
           }
+          runTelegramAiJobsAfterResponse(supabase, automations);
         }
       }
     }

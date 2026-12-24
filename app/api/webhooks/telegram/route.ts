@@ -501,7 +501,8 @@ export async function POST(request: Request) {
       }
     }
 
-    // Also persist canonical lead intake if new contact
+    // Save the contact now, but run its automations after Telegram gets its answer
+    const automations: Array<() => Promise<unknown>> = [];
     try {
       const origin = new URL(request.url).origin;
       await persistCanonicalTelegramInbound(supabase, {
@@ -509,13 +510,14 @@ export async function POST(request: Request) {
         threadId: ingested?.thread_id,
         update,
         origin,
+        defer: (task) => automations.push(task),
       });
     } catch (intakeErr) {
       console.warn("[Telegram Webhook] Non-blocking canonical lead intake warning:", intakeErr);
     }
 
     // 10. Generate and send the reply after the response
-    runTelegramAiJobsAfterResponse(supabase);
+    runTelegramAiJobsAfterResponse(supabase, automations);
 
     // 11. Fast Return to Telegram: return strictly { ok: true }
     // Never expose internal workspace_id, job_id, or database results to provider

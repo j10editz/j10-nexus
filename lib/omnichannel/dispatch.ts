@@ -199,6 +199,7 @@ export async function sendChannelProviderMessage(
               "Content-Type": "application/x-www-form-urlencoded",
             },
             body: form.toString(),
+            signal: AbortSignal.timeout(8000),
           }
         );
         const data = await res.json();
@@ -449,11 +450,13 @@ export async function resolveWorkspaceChannelCredentials(
   workspaceId: string,
   channel: InboxChannel
 ): Promise<{ credentials: ChannelProviderCredentials; isSharedPlatform: boolean }> {
-  const { data: integrations } = await supabase
+  const { data: integrations, error } = await supabase
     .from("integrations")
     .select("id, provider, public_configuration, credential_reference, status, metadata")
     .eq("workspace_id", workspaceId)
     .eq("status", "connected");
+  // Without this, a database hiccup would send from the platform's own account.
+  if (error) throw new Error("J10 could not load this business's channel connections.");
 
   const creds: ChannelProviderCredentials = {};
   let isSharedPlatform = true;
@@ -573,17 +576,22 @@ export async function dispatchOmnichannelMessage(
 
   // Mandatory Correction 12: Outbound Idempotency Check
   const idempotencyKey = input.metadata?.idempotencyKey;
+  let failedMessageId: string | undefined;
   if (idempotencyKey) {
     const { data: existingMsg } = await supabase
       .from("inbox_messages")
-      .select("id, provider, external_message_id, delivery_status")
+      .select("id, provider, external_message_id, delivery_status, updated_at")
       .eq("workspace_id", input.workspaceId)
       .eq("idempotency_key", idempotencyKey)
       .maybeSingle();
 
-    if (existingMsg) {
+    // A message that never went out may be tried again.
+    if (existingMsg?.delivery_status === "failed") failedMessageId = existingMsg.id;
+    else if (existingMsg) {
+      // Still claimed after a minute: the server stopped mid-send, so nobody knows if it went out
+      const abandoned = existingMsg.provider === "pending" && Date.now() - Date.parse(existingMsg.updated_at) > 60_000;
       return {
-        success: existingMsg.delivery_status !== "failed",
+        success: !abandoned,
         messageId: existingMsg.id,
         provider: existingMsg.provider,
         externalMessageId: existingMsg.external_message_id || "",
@@ -633,6 +641,50 @@ export async function dispatchOmnichannelMessage(
     }
   }
 
+  // Claim the key before sending, so two simultaneous requests send one message
+  let claimedMessageId: string | undefined;
+  if (idempotencyKey) {
+    const claim = failedMessageId
+      ? supabase
+          .from("inbox_messages")
+          .update({ delivery_status: "pending", updated_at: new Date().toISOString() })
+          .eq("id", failedMessageId)
+          .eq("workspace_id", input.workspaceId)
+          .eq("delivery_status", "failed")
+      : supabase.from("inbox_messages").insert({
+          workspace_id: input.workspaceId,
+          thread_id: input.threadId,
+          direction: "outbound",
+          provider: "pending",
+          idempotency_key: idempotencyKey,
+          content: input.body,
+          delivery_status: "pending",
+          message_type: "text",
+        });
+    const { data: claimed, error: claimError } = await claim.select("id").maybeSingle();
+    claimedMessageId = claimed?.id;
+    if (!claimedMessageId) {
+      if (reservationId) {
+        await releaseWorkspaceQuota(credentialReader(supabase), {
+          workspaceId: input.workspaceId,
+          quantity: 1,
+          reservationId,
+          reason: "Message was already being sent, or could not be saved",
+        }).catch((error) => console.error("Quota refund failed:", error instanceof Error ? error.message : "unknown error"));
+      }
+      const alreadySending = !claimError || claimError.code === "23505";
+      return {
+        success: alreadySending,
+        messageId: "",
+        provider: "none",
+        externalMessageId: "",
+        deliveryStatus: alreadySending ? "queued" : "failed",
+        channel: input.channel,
+        error: alreadySending ? undefined : `Failed to save outbound message: ${claimError?.message}`,
+      };
+    }
+  }
+
   // 5. Dispatch to Channel Provider
   const dispatchResult = await sendChannelProviderMessage({
     channel: input.channel,
@@ -660,38 +712,40 @@ export async function dispatchOmnichannelMessage(
   const now = new Date().toISOString();
 
   // 6. Persist outbound message in public.inbox_messages
-  const { data: insertedMessage, error: msgErr } = await supabase
-    .from("inbox_messages")
-    .insert({
-      workspace_id: input.workspaceId,
-      thread_id: input.threadId,
-      direction: "outbound",
-      provider: dispatchResult.provider,
-      external_message_id:
-        input.channel === "telegram" && dispatchResult.externalId
-          ? telegramMessageKey(input.recipient, dispatchResult.externalId)
-          : dispatchResult.externalId,
-      idempotency_key: idempotencyKey || null,
-      content: input.body,
-      delivery_status:
-        dispatchResult.status === "queued"
-          ? "pending"
-          : dispatchResult.status === "unavailable"
-            ? "failed"
-            : dispatchResult.status,
-      last_delivery_error: dispatchResult.error || null,
-      retry_count: dispatchResult.status === "failed" ? 1 : 0,
-      message_type: input.metadata?.stripeCheckoutUrl ? "payment_request" : "text",
-      metadata: {
-        ...(input.metadata || {}),
-        channel: input.channel,
-        recipient: input.recipient,
-        senderName: input.senderName || "Operator",
-        isSharedPlatform,
-      },
-      created_at: now,
-      updated_at: now,
-    })
+  const messageRow = {
+    workspace_id: input.workspaceId,
+    thread_id: input.threadId,
+    direction: "outbound",
+    provider: dispatchResult.provider,
+    external_message_id:
+      input.channel === "telegram" && dispatchResult.externalId
+        ? telegramMessageKey(input.recipient, dispatchResult.externalId)
+        : dispatchResult.externalId,
+    idempotency_key: idempotencyKey || null,
+    content: input.body,
+    delivery_status:
+      dispatchResult.status === "queued"
+        ? "pending"
+        : dispatchResult.status === "unavailable"
+          ? "failed"
+          : dispatchResult.status,
+    last_delivery_error: dispatchResult.error || null,
+    retry_count: dispatchResult.status === "failed" ? 1 : 0,
+    message_type: input.metadata?.stripeCheckoutUrl ? "payment_request" : "text",
+    metadata: {
+      ...(input.metadata || {}),
+      channel: input.channel,
+      recipient: input.recipient,
+      senderName: input.senderName || "Operator",
+      isSharedPlatform,
+    },
+    created_at: now,
+    updated_at: now,
+  };
+  const { data: insertedMessage, error: msgErr } = await (claimedMessageId
+    ? supabase.from("inbox_messages").update(messageRow).eq("id", claimedMessageId).eq("workspace_id", input.workspaceId)
+    : supabase.from("inbox_messages").insert(messageRow)
+  )
     .select("id")
     .single();
 
@@ -708,13 +762,20 @@ export async function dispatchOmnichannelMessage(
   }
 
   // 7. Update thread state (last message, unread count reset)
+  // Read it again: the customer may have sent STOP, or a person taken over, while this was sending
+  const { data: latestThread } = await supabase
+    .from("inbox_threads")
+    .select("metadata")
+    .eq("id", input.threadId)
+    .eq("workspace_id", input.workspaceId)
+    .maybeSingle();
   await supabase
     .from("inbox_threads")
     .update({
       last_message_at: now,
       unread_count: 0,
       metadata: {
-        ...(thread.metadata || {}),
+        ...(latestThread?.metadata ?? thread.metadata ?? {}),
         lastMessageSnippet: input.body,
         lastOutboundChannel: input.channel,
       },

@@ -117,6 +117,7 @@ export async function persistCanonicalTelegramInbound(
     threadId: string;
     update: unknown;
     origin: string;
+    defer?: (task: () => Promise<unknown>) => void;
   }
 ) {
   const { recordCanonicalLeadIntake } = await import("@/lib/leads/intake");
@@ -180,7 +181,8 @@ export async function persistCanonicalTelegramInbound(
         ...(businessConnectionId ? { business_connection_id: businessConnectionId } : {}),
       },
     },
-    args.origin
+    args.origin,
+    args.defer
   ).catch((error: unknown) => {
     intakeError = error;
     return null;

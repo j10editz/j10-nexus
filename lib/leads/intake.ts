@@ -32,7 +32,13 @@ export function deriveLeadIdempotencyKey(input: LeadIntakeInput) {
   return `lead_${createHash("sha256").update(material).digest("hex").slice(0, 48)}`;
 }
 
-export async function recordCanonicalLeadIntake(supabase: SupabaseClient, input: LeadIntakeInput, origin: string) {
+/** Pass `defer` to run the lead's automations later, for example after the customer got a reply. */
+export async function recordCanonicalLeadIntake(
+  supabase: SupabaseClient,
+  input: LeadIntakeInput,
+  origin: string,
+  defer?: (task: () => Promise<unknown>) => void,
+) {
   const name = input.name.trim().slice(0, 160);
   const identity = normalizeLeadIdentity(input);
   if (
@@ -48,7 +54,11 @@ export async function recordCanonicalLeadIntake(supabase: SupabaseClient, input:
   const consents = (input.consents || []).map((consent) => ({ status: consent.status, communication_channel: consent.communicationChannel, purpose: consent.purpose, disclosure_version: consent.disclosureVersion, captured_at: consent.capturedAt || new Date().toISOString(), capture_source: consent.captureSource }));
   const { data, error } = await supabase.rpc("record_lead_intake", { p_workspace_id: input.workspaceId, p_source: input.source, p_channel: input.channel, p_idempotency_key: idempotencyKey, p_name: name, p_email: identity.email, p_phone: identity.phone, p_message: input.message?.trim().slice(0, 4000) || null, p_campaign: input.campaign?.trim().slice(0, 200) || null, p_attribution: input.attribution || {}, p_consents: consents, p_source_event_id: input.sourceEventId?.trim().slice(0, 256) || null, p_metadata: input.metadata || {} });
   if (error || !data?.success) throw new Error("J10 could not record this lead intake.");
-  if (data.canonical_event_id) await dispatchLeadReceivedOutbox(supabase, input.workspaceId, String(data.intake_id), String(data.canonical_event_id), origin, typeof data.contact_id === "string" ? data.contact_id : null);
+  if (data.canonical_event_id) {
+    const automate = () => dispatchLeadReceivedOutbox(supabase, input.workspaceId, String(data.intake_id), String(data.canonical_event_id), origin, typeof data.contact_id === "string" ? data.contact_id : null);
+    if (defer) defer(automate);
+    else await automate();
+  }
   return data;
 }
 

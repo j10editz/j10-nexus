@@ -39,6 +39,7 @@ import { POST as metaWebhook } from "@/app/api/webhooks/whatsapp/meta/route";
 import { generateAndSendTelegramAIResponse } from "@/lib/ai/telegram-assistant";
 import { optOutRequest } from "@/lib/messaging/opt-out";
 import { alertWorkspaceOwners } from "@/lib/notifications/owner-alerts";
+import { dispatchOmnichannelMessage } from "@/lib/omnichannel/dispatch";
 import { dispatchTwilioInboundMessage } from "@/lib/omnichannel/dispatcher";
 import { processWhatsAppPayload } from "@/lib/whatsapp/webhook-handler";
 
@@ -229,10 +230,53 @@ describe("STOP words", () => {
     expect(optOutRequest("cancel", "sms")).toBe("stop");
   });
   it("records an SMS STOP as withdrawn consent", async () => {
-    const db = database({ lead_intakes: [{ id: "intake-1", thread_id: "thread" }], inbox_threads: [{ id: "thread", workspace_id: "ws", metadata: {} }] });
+    const db = database({ lead_intakes: [{ workspace_id: "ws", id: "intake-1", thread_id: "thread" }], inbox_threads: [{ id: "thread", workspace_id: "ws", metadata: {} }] });
     await dispatchTwilioInboundMessage(db as never, { workspaceId: "ws", fromPhone: "+15551234567", toPhone: "+15550000000", body: "STOP", messageSid: "SM1" });
     const consents = db.rpcCalls[0].args.p_consents as Row[];
     expect(consents.map((consent) => [consent.purpose, consent.status])).toEqual([["operational", "revoked"], ["marketing", "revoked"]]);
+    expect(db.tables.inbox_threads[0].metadata.optedOut).toBe(true);
+  });
+});
+
+describe("automated texts", () => {
+  const text = (db: ReturnType<typeof database>) =>
+    dispatchOmnichannelMessage(db as never, {
+      workspaceId: "ws", threadId: "thread", channel: "sms", recipient: "+15551112222", body: "Sorry we missed your call", metadata: { idempotencyKey: "call-1" },
+    });
+  const tables = () => ({ inbox_threads: [{ id: "thread", workspace_id: "ws", metadata: {} as Row }] });
+  beforeEach(() => {
+    vi.stubEnv("TWILIO_ACCOUNT_SID", "AC1");
+    vi.stubEnv("TWILIO_AUTH_TOKEN", "token");
+    vi.stubEnv("TWILIO_FROM_PHONE", "+15550000001");
+  });
+
+  it("tries again after a failed text, but never sends a delivered one twice", async () => {
+    const db = database(tables());
+    network.mockResolvedValueOnce(Response.json({ message: "outage" }, { status: 503 }));
+    expect((await text(db)).success).toBe(false);
+    network.mockResolvedValueOnce(Response.json({ sid: "SM1", status: "queued" }));
+    expect((await text(db)).success).toBe(true);
+    expect((await text(db)).success).toBe(true);
+    expect(network).toHaveBeenCalledTimes(2);
+    expect(db.tables.inbox_messages).toHaveLength(1);
+    expect(db.tables.inbox_messages[0].external_message_id).toBe("SM1");
+  });
+
+  it("does not claim success for a text that was abandoned mid-send", async () => {
+    const abandoned = { id: "m", workspace_id: "ws", idempotency_key: "call-1", provider: "pending", delivery_status: "pending" };
+    const at = (age: number) => new Date(Date.now() - age).toISOString();
+    expect((await text(database({ ...tables(), inbox_messages: [{ ...abandoned, updated_at: at(120_000) }] }))).success).toBe(false);
+    expect((await text(database({ ...tables(), inbox_messages: [{ ...abandoned, updated_at: at(1_000) }] }))).success).toBe(true);
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it("keeps a STOP that arrives while a text is being sent", async () => {
+    const db = database(tables());
+    network.mockImplementationOnce(async () => {
+      db.tables.inbox_threads[0].metadata = { optedOut: true };
+      return Response.json({ sid: "SM1", status: "queued" });
+    });
+    await text(db);
     expect(db.tables.inbox_threads[0].metadata.optedOut).toBe(true);
   });
 });

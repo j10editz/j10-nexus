@@ -19,7 +19,7 @@ export default function TwilioConnectModal({
   const [values, setValues] = useState({ accountSid: "", authToken: "", phoneNumber: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [webhookUrl, setWebhookUrl] = useState("");
+  const [urls, setUrls] = useState<{ sms: string; voice: string } | null>(null);
 
   async function connect(event: React.FormEvent) {
     event.preventDefault();
@@ -33,7 +33,7 @@ export default function TwilioConnectModal({
       });
       const data = await response.json();
       if (!data.success) throw new Error(data.error);
-      setWebhookUrl(data.webhookUrl);
+      setUrls({ sms: data.webhookUrl, voice: data.voiceWebhookUrl });
       onConnected();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Twilio could not be connected.");
@@ -53,10 +53,17 @@ export default function TwilioConnectModal({
           </button>
         </div>
 
-        {webhookUrl ? (
+        {urls ? (
           <div className="mt-4 space-y-3">
-            <p>Number verified and saved. Last step: in Twilio, open the number and paste this under “A message comes in”.</p>
-            <code className="block break-all rounded-lg border border-white/10 bg-black/50 p-3 text-xs">{webhookUrl}</code>
+            <p>Number verified and saved. Now open the number in Twilio and paste these two links:</p>
+            <p className="text-xs text-white/70">1. Under “A message comes in”, to answer texts:</p>
+            <code className="block break-all rounded-lg border border-white/10 bg-black/50 p-3 text-xs">{urls.sms}</code>
+            <p className="text-xs text-white/70">2. Under “A call comes in”, to text back missed calls:</p>
+            <code className="block break-all rounded-lg border border-white/10 bg-black/50 p-3 text-xs">{urls.voice}</code>
+            <p className="text-xs text-white/70">
+              3. Ask your phone company to forward <strong className="text-white">unanswered calls only</strong> from your business line to {values.phoneNumber}.
+              Every call that reaches the Twilio number is treated as missed. US numbers must also be registered with Twilio before texts are delivered.
+            </p>
           </div>
         ) : (
           <form onSubmit={connect} className="mt-4 space-y-4">
