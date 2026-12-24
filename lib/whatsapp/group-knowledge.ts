@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { KnowledgeCategory, KnowledgeGroundingSource } from "@/types/knowledge";
-import { FOUNDING_SEATS, MESSAGES_PER_MONTH, OFFERS } from "@/lib/billing/offer-prices";
+import { CONVERSATIONS_PER_MONTH, FOUNDING_SEATS, OFFERS, SMS_SEGMENTS_PER_MONTH } from "@/lib/billing/offer-prices";
 import { KNOWLEDGE_CATEGORIES } from "@/lib/knowledge/service";
 
-const PRICE_TEXT = `J10 Front Desk is one plan. The first ${FOUNDING_SEATS} clients pay $${OFFERS.founding.setup} for setup and $${OFFERS.founding.monthly} a month. After that the cost is $${OFFERS.standard.setup} for setup and $${OFFERS.standard.monthly} a month. It includes ${MESSAGES_PER_MONTH.toLocaleString("en-US")} automated messages a month.`;
+const PRICE_TEXT = `J10 Front Desk is one plan. The first ${FOUNDING_SEATS} clients pay $${OFFERS.founding.setup} for setup and $${OFFERS.founding.monthly} a month. After that the cost is $${OFFERS.standard.setup} for setup and $${OFFERS.standard.monthly} a month. It includes ${CONVERSATIONS_PER_MONTH} AI conversations and ${SMS_SEGMENTS_PER_MONTH} text segments a month.`;
 
 export type GroundedGroupAnswer = {
   grounded: boolean;

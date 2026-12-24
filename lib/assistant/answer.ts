@@ -1,4 +1,4 @@
-import { MESSAGES_PER_MONTH } from "@/lib/billing/offer-prices";
+import { CONVERSATIONS_PER_MONTH, SMS_SEGMENTS_PER_MONTH } from "@/lib/billing/offer-prices";
 import { asksFounder, asksSafety, FOUNDER_ANSWER, SAFETY_ANSWER } from "@/lib/marketing/public-faq";
 
 /** What J10 knows about the signed-in business. Every number comes from its own records. */
@@ -9,8 +9,8 @@ export interface AssistantSnapshot {
   waiting: number;
   newLeads: number;
   upcoming: { title: string; at: string }[];
-  messagesUsed: number;
-  messageLimit: number;
+  /** Null for an older plan, or when it could not be counted. */
+  usage: { conversations: number; smsSegments: number } | null;
 }
 
 export interface AssistantReply {
@@ -82,11 +82,15 @@ export function answerFromRecords(question: string, data: AssistantSnapshot, tim
     };
   }
   if (/review/.test(q)) return { text: "You can copy a review request or print a QR code for your counter, vehicle or invoices.", link: links.reviews };
-  if (/missed.?call|text.?back/.test(q)) return { text: "Missed-call text-back isn't live yet. It is next on the list for founding clients." };
-  if (/remind/.test(q)) return { text: "Automatic reminders aren't live yet. For now, message the customer from the inbox.", link: links.inbox };
+  if (/missed.?call|text.?back/.test(q)) return { text: "With a Twilio number connected, J10 texts back callers you missed. Switch it on or off in AI Receptionist, Booking.", link: links.bot };
+  if (/remind/.test(q)) return { text: "J10 reminds customers a day and two hours before a booking made in a chat. Switch it on in AI Receptionist, Booking.", link: links.bot };
   if (!howTo && /plan|billing|usage|limit|messages.*(left|used)/.test(q)) {
-    const limit = data.messageLimit || MESSAGES_PER_MONTH;
-    return { text: `You have used ${data.messagesUsed.toLocaleString("en-US")} of ${limit.toLocaleString("en-US")} automated messages this period.`, link: links.billing };
+    return {
+      text: data.usage
+        ? `This period you have used ${data.usage.conversations} of ${CONVERSATIONS_PER_MONTH} AI conversations and ${data.usage.smsSegments} of ${SMS_SEGMENTS_PER_MONTH} text segments.`
+        : "Your plan and what you have used are in Billing.",
+      link: links.billing,
+    };
   }
   if (/connect|telegram|whatsapp|sms|twilio|channel/.test(q)) {
     return {

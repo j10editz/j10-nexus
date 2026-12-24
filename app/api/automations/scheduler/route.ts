@@ -9,6 +9,7 @@ import {
   createAutomationBridgeCookieHeader,
   createAutomationBridgeServiceClient,
 } from "@/lib/automation/bridge-auth";
+import { runBookingWorker } from "@/lib/booking/worker";
 import { runDueCampaigns } from "@/lib/marketing/broadcast";
 import { isAuthorizedWorkerRequest } from "@/lib/workers/auth";
 import { requireApiWorkspaceContext } from "@/lib/workspaces/server";
@@ -156,6 +157,8 @@ export async function POST(
         })
       : null;
 
+    const bookings = isWorker ? await runBookingWorker(supabase) : null;
+
     const schedulerStartedAt =
       new Date();
 
@@ -260,6 +263,7 @@ export async function POST(
           "No active scheduled workflows found.",
 
         campaigns,
+        bookings,
 
         scheduler: {
           checkedAt:
@@ -924,6 +928,7 @@ export async function POST(
           : "J10 scheduler scan completed. No workflows were due.",
 
       campaigns,
+      bookings,
 
       scheduler: {
         checkedAt:

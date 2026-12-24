@@ -10,6 +10,9 @@ import J10Face from "@/components/brand/J10Face";
 import J10ThinkingState from "@/components/dashboard/J10ThinkingState";
 import ui from "@/components/dashboard/ui.module.css";
 import { INDUSTRY_OPTIONS, INDUSTRY_PACKS, industryId, type IndustryPack } from "@/lib/industries/packs";
+import { bookingSettings, type BookingSettings } from "@/lib/booking/settings";
+import type { BookingState } from "@/lib/booking/flow";
+import BookingRules, { Switch } from "./BookingRules";
 import s from "./receptionist.module.css";
 
 type ServiceItem = { name: string; price: string; duration?: string; description: string };
@@ -31,6 +34,9 @@ type BotConfigForm = {
   welcome_message: string;
   ai_enabled: boolean;
   privacy_policy_url: string;
+  /** Missing until the database has the booking update. Then nothing about it is sent back. */
+  booking?: BookingSettings;
+  missed_call_text?: boolean;
 };
 
 type ChatMessage = { fromCustomer?: boolean; failed?: boolean; text: string };
@@ -88,6 +94,8 @@ function Receptionist() {
         welcome_message: saved.welcome_message || "",
         ai_enabled: saved.ai_enabled !== false,
         privacy_policy_url: saved.privacy_policy_url || "",
+        booking: bookingSettings(saved.booking),
+        missed_call_text: saved.missed_call_text !== false,
       });
     } catch {
       // No form is shown: saving an empty one would erase the real settings.
@@ -137,6 +145,14 @@ function Receptionist() {
   async function save(form: BotConfigForm) {
     if (form.services.some((service) => !service.name.trim() && (service.price || service.description || service.duration))) {
       setNotice({ text: "One service has no name. Add it, or remove the service.", bad: true });
+      return;
+    }
+    if (form.booking?.hours.some((ranges) => ranges.some(([start, end], index) => start >= end || (ranges[index + 1]?.[0] ?? 1440) < end))) {
+      setNotice({ text: "Check the booking hours. A day closes before it opens, or two times overlap.", bad: true });
+      return;
+    }
+    if (form.booking?.enabled && !form.booking.hours.some((ranges) => ranges.length)) {
+      setNotice({ text: "Booking is on but every day is closed. Open at least one day.", bad: true });
       return;
     }
     if (form.faqs.some((faq) => Boolean(faq.question.trim()) !== Boolean(faq.answer.trim()))) {
@@ -260,7 +276,9 @@ function Receptionist() {
 
             {tab === "booking" && (
               <div className={ui.form}>
-                <label className={ui.wide}>Booking page<input type="url" value={form.booking_link} onChange={(event) => set({ booking_link: event.target.value })} placeholder="https://" /><small>If you already use a booking page, J10 sends customers there.</small></label>
+                {form.booking && <BookingRules rules={form.booking} services={form.services} onChange={(booking) => set({ booking })} />}
+                <Switch on={form.missed_call_text !== false} label="Text back missed calls" hint="Needs a Twilio number in Connections. At most one text a day to the same caller." onChange={(on) => set({ missed_call_text: on })} />
+                <label className={ui.wide}>Booking page<input type="url" value={form.booking_link} onChange={(event) => set({ booking_link: event.target.value })} placeholder="https://" /><small>{form.booking?.enabled ? "Leave this empty while J10 books for you." : "If you already use a booking page, J10 sends customers there."}</small></label>
                 <label className={ui.wide}>When someone asks for a person<input value={form.escalation_instructions} onChange={(event) => set({ escalation_instructions: event.target.value })} /><small>J10 stops answering that customer and the conversation waits for you.</small></label>
                 <label className={ui.wide}>First message<textarea rows={2} value={form.welcome_message} onChange={(event) => set({ welcome_message: event.target.value })} placeholder="Leave this empty and J10 writes its own welcome." /></label>
                 <label className={ui.wide}>Privacy policy<input type="url" value={form.privacy_policy_url} onChange={(event) => set({ privacy_policy_url: event.target.value })} placeholder="https://" /></label>
@@ -298,6 +316,7 @@ function TryIt({ form }: { form: BotConfigForm }) {
   const [busy, setBusy] = useState(false);
   const log = useRef<HTMLDivElement>(null);
   const round = useRef(0);
+  const booking = useRef<BookingState | null>(null);
 
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
@@ -316,9 +335,10 @@ function TryIt({ form }: { form: BotConfigForm }) {
       const response = await fetch("/api/bot/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messageText: question, history, draftConfig: form }),
+        body: JSON.stringify({ messageText: question, history, draftConfig: form, bookingState: booking.current }),
       });
       const data = await response.json();
+      if (round.current === current && data.bookingState !== undefined) booking.current = data.bookingState;
       reply = response.ok && data.success ? { text: data.replyText } : { failed: true, text: data.error || "J10 could not answer. Try again." };
     } catch {
       reply = { failed: true, text: "No connection. Try again." };
@@ -333,7 +353,7 @@ function TryIt({ form }: { form: BotConfigForm }) {
       <header>
         <div><strong>Try it</strong><small>You are the customer. Nothing is sent.</small></div>
         {messages.length > 0 && (
-          <button type="button" className={ui.quietButton} onClick={() => { round.current += 1; setMessages([]); setBusy(false); }} aria-label="Start over"><RotateCcw size={17} /></button>
+          <button type="button" className={ui.quietButton} onClick={() => { round.current += 1; booking.current = null; setMessages([]); setBusy(false); }} aria-label="Start over"><RotateCcw size={17} /></button>
         )}
       </header>
       <div className={s.log} ref={log} role="log" aria-live="polite">

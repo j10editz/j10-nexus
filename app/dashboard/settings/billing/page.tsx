@@ -28,7 +28,10 @@ interface SubscriptionData {
   channelsQuota: number;
   channelsUsed: number;
   aiConversationsQuota: number;
-  aiConversationsUsed: number;
+  aiConversationsUsed: number | null;
+  soldByMessage?: boolean;
+  smsSegmentsQuota?: number | null;
+  smsSegmentsUsed?: number | null;
   cancelAtPeriodEnd: boolean;
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;
@@ -264,6 +267,11 @@ export default function BillingPage() {
   const limit = subscription?.aiConversationsQuota ?? 0;
   const used = subscription?.aiConversationsUsed || 0;
   const usagePercent = limit > 0 ? Math.round((used / limit) * 100) : 0;
+  const texts = subscription?.smsSegmentsUsed ?? 0;
+  const textLimit = subscription?.smsSegmentsQuota ?? 0;
+  const textPercent = textLimit > 0 ? Math.round((texts / textLimit) * 100) : 0;
+  const things = subscription?.soldByMessage ? "messages" : usagePercent >= textPercent ? "AI conversations" : "text segments";
+  const mostUsed = Math.max(usagePercent, textPercent);
   const seatsLimit = subscription?.seatsQuota ?? 0;
   const seatsUsed = subscription?.seatsUsed || 1;
 
@@ -336,11 +344,11 @@ export default function BillingPage() {
         </section>
       )}
 
-      {usagePercent >= 80 && (
+      {mostUsed >= 80 && (
         <section className={s.notice}>
           <div>
-            <h2>{usagePercent >= 100 ? "J10 has used all its messages this month" : `J10 has used ${usagePercent}% of its messages this month`}</h2>
-            <p>{usagePercent >= 100 ? "New messages still arrive in your inbox, for you to answer." : "When they run out, new messages still arrive in your inbox, for you to answer."}</p>
+            <h2>{mostUsed >= 100 ? `J10 has used all its ${things} this month` : `J10 has used ${mostUsed}% of its ${things} this month`}</h2>
+            <p>{mostUsed >= 100 ? "New messages still arrive in your inbox, for you to answer." : "When they run out, new messages still arrive in your inbox, for you to answer."}</p>
           </div>
         </section>
       )}
@@ -348,12 +356,19 @@ export default function BillingPage() {
       <div className={`${ui.stats} ${s.stats}`}>
         <div><span>Plan</span><strong>{planLabel}</strong><small>{planState}</small></div>
         <div>
-          <span>Automated messages</span>
+          <span>{subscription?.soldByMessage ? "Automated messages" : "AI conversations"}</span>
           <strong><CountUp value={used} format={(value) => value.toLocaleString("en-US")} /></strong>
           <small>{limit > 0 ? `of ${limit.toLocaleString("en-US")} this month` : "Comes with a plan"}</small>
           <i className={s.bar} data-full={usagePercent >= 100 || undefined}><b style={{ width: `${Math.min(100, usagePercent)}%` }} /></i>
         </div>
-        <div><span>Team</span><strong>{seatsUsed}</strong><small>{seatsLimit > 0 ? `of ${seatsLimit} people` : seatsUsed === 1 ? "person" : "people"}</small></div>
+        {textLimit > 0 ? (
+          <div>
+            <span>Text segments</span>
+            <strong><CountUp value={texts} format={(value) => value.toLocaleString("en-US")} /></strong>
+            <small>of {textLimit.toLocaleString("en-US")} this month</small>
+            <i className={s.bar} data-full={textPercent >= 100 || undefined}><b style={{ width: `${Math.min(100, textPercent)}%` }} /></i>
+          </div>
+        ) : <div><span>Team</span><strong>{seatsUsed}</strong><small>{seatsLimit > 0 ? `of ${seatsLimit} people` : seatsUsed === 1 ? "person" : "people"}</small></div>}
         <div>
           <span>{dateLabel}</span>
           <strong>{subscription?.currentPeriodEnd ? new Date(subscription.currentPeriodEnd).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "–"}</strong>

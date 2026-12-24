@@ -162,6 +162,7 @@ export async function processTelegramAiJobsOnce(
           threadId: job.thread_id,
           chatId: job.chat_id,
           messageText: job.message_text,
+          messageKey: job.job_id,
           senderName: job.sender_name,
           businessConnectionId: job.business_connection_id || undefined,
           onBeforeSend: async () => {

@@ -6,9 +6,9 @@ import { useEffect, useState } from "react";
 import f from "./feed.module.css";
 import ui from "./ui.module.css";
 
-type Subscription = { planName: string; status: string; trialActive: boolean; monthlyMessageLimit: number; messagesUsed: number };
+type Subscription = { planName: string; status: string; trialActive: boolean; soldByMessage?: boolean; aiConversationsQuota: number; aiConversationsUsed: number | null };
 
-/** The workspace's real plan and message use. */
+/** The workspace's real plan and use. */
 export default function PlanUsageCard() {
   const [plan, setPlan] = useState<Subscription | null>(null);
   const [failed, setFailed] = useState(false);
@@ -23,7 +23,7 @@ export default function PlanUsageCard() {
       .catch(() => setFailed(true));
   }, []);
 
-  const percent = plan?.monthlyMessageLimit ? Math.min(100, Math.round((plan.messagesUsed / plan.monthlyMessageLimit) * 100)) : 0;
+  const percent = plan?.aiConversationsQuota ? Math.min(100, Math.round(((plan.aiConversationsUsed ?? 0) / plan.aiConversationsQuota) * 100)) : 0;
   const state = plan?.trialActive ? "Free trial" : plan?.status === "active" ? "Active" : "Not active";
 
   return (
@@ -34,7 +34,7 @@ export default function PlanUsageCard() {
       {plan && (
         <>
           <div><i style={{ width: `${percent}%` }} /></div>
-          <small>{plan.messagesUsed.toLocaleString("en-US")} of {plan.monthlyMessageLimit.toLocaleString("en-US")} messages</small>
+          <small>{plan.aiConversationsUsed?.toLocaleString("en-US") ?? "–"} of {plan.aiConversationsQuota.toLocaleString("en-US")} {plan.soldByMessage ? "messages" : "AI conversations"}</small>
         </>
       )}
       <Link href="/dashboard/settings/billing" className={ui.plain}>Manage plan</Link>

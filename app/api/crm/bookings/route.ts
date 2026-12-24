@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireApiWorkspaceContext } from "@/lib/workspaces/server";
-import { createServerSupabaseClient } from "@/lib/auth";
-import {
-  createWorkspaceBooking,
-  getWorkspaceBookings,
-  updateBookingStatus,
-  type BookingStatus,
-} from "@/lib/revenue/bookings";
+import { createAdminSupabaseClient, createServerSupabaseClient } from "@/lib/auth";
+import { getWorkspaceBotConfig } from "@/lib/ai/telegram-assistant";
+import { validTimeZone } from "@/lib/ai/clock";
+import { reserveBooking } from "@/lib/booking/desk";
+import { bookingSettings } from "@/lib/booking/settings";
+import { sayWhen } from "@/lib/booking/time";
+import { tellCustomer, type BookingRow } from "@/lib/booking/worker";
+import { getWorkspaceBookings, type BookingStatus } from "@/lib/revenue/bookings";
 
 export async function GET(req: Request) {
   try {
@@ -39,69 +40,87 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const auth = await requireApiWorkspaceContext("agent");
+  if (auth.error) return auth.error;
+  const { context } = auth;
+  const body = await req.json().catch(() => ({}));
+  const text = (value: unknown, length: number) => (typeof value === "string" && value.trim() ? value.trim().slice(0, length) : null);
+  const at = new Date(body.scheduledAt);
+  const minutes = Math.round(Number(body.durationMinutes ?? 60));
+
+  if (!text(body.title, 200)) return NextResponse.json({ success: false, error: "Write what the booking is for." }, { status: 400 });
+  if (Number.isNaN(at.getTime()) || !(minutes > 0 && minutes <= 1440)) {
+    return NextResponse.json({ success: false, error: "Choose a valid date, time and length." }, { status: 400 });
+  }
   try {
-    const auth = await requireApiWorkspaceContext("agent");
-    if (auth.error) {
-      return auth.error;
-    }
-    const { context } = auth;
-    const body = await req.json().catch(() => ({}));
-
-    if (!body.title || typeof body.title !== "string") {
-      return NextResponse.json(
-        { success: false, error: "title is required." },
-        { status: 400 }
-      );
-    }
-
-    if (!body.scheduledAt || typeof body.scheduledAt !== "string") {
-      return NextResponse.json(
-        { success: false, error: "scheduledAt is required (ISO string)." },
-        { status: 400 }
-      );
-    }
-
-    const supabase = createServerSupabaseClient();
-    const booking = await createWorkspaceBooking(supabase, {
+    const { config } = await getWorkspaceBotConfig(createServerSupabaseClient(), context.workspace.id);
+    const id = await reserveBooking(createAdminSupabaseClient(), {
       workspaceId: context.workspace.id,
-      contactId: body.contactId || null,
-      threadId: body.threadId || null,
-      proposalId: body.proposalId || null,
-      title: body.title,
-      bookingType: body.bookingType,
-      scheduledAt: body.scheduledAt,
-      durationMinutes: typeof body.durationMinutes === "number" ? body.durationMinutes : undefined,
-      meetingUrl: body.meetingUrl,
-      notes: body.notes,
-      hostUserId: context.user.id,
-      metadata: body.metadata,
+      at,
+      minutes,
+      // The owner may put two things at the same time on purpose. A customer never can.
+      capacity: body.force === true ? 100_000 : bookingSettings(config.booking).capacity,
+      booking: {
+        title: text(body.title, 200), notes: text(body.notes, 1000), status: "scheduled", host_user_id: context.user.id,
+        contact_id: body.contactId || null, thread_id: body.threadId || null, metadata: { source: "dashboard" },
+      },
     });
-
-    return NextResponse.json({ success: true, booking });
+    if (!id) return NextResponse.json({ success: false, full: true, error: "Another booking already takes this time." }, { status: 409 });
+    return NextResponse.json({ success: true, booking: { id } });
   } catch (error) {
     console.error("POST /api/crm/bookings error:", error);
-    return NextResponse.json(
-      {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to create booking.",
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: "The booking was not saved. Please try again." }, { status: 500 });
   }
 }
 
-const STATUSES: BookingStatus[] = ["scheduled", "completed", "canceled", "rescheduled", "no_show"];
+/** From each status, where the owner can take a booking. */
+const NEXT: Partial<Record<BookingStatus, BookingStatus[]>> = {
+  pending: ["scheduled", "canceled"],
+  scheduled: ["completed", "canceled", "no_show"],
+};
+const NEWS = {
+  en: {
+    scheduled: (business: string, what: string) => `${business}: your booking is confirmed. ${what}. To move or cancel it, reply CHANGE.`,
+    canceled: (business: string, what: string) => `${business}: we can't take your booking for ${what}. Sorry about that. Reply BOOK to pick another time.`,
+  },
+  es: {
+    scheduled: (business: string, what: string) => `${business}: su reserva está confirmada. ${what}. Para moverla o cancelarla, responda CAMBIAR.`,
+    canceled: (business: string, what: string) => `${business}: no podemos atender su reserva de ${what}. Lo sentimos. Responda RESERVAR para elegir otra hora.`,
+  },
+};
 
 export async function PATCH(req: Request) {
   const auth = await requireApiWorkspaceContext("agent");
   if (auth.error) return auth.error;
+  const workspaceId = auth.context.workspace.id;
   const body = await req.json().catch(() => ({}));
-  if (typeof body.id !== "string" || !STATUSES.includes(body.status)) {
+  const from = (Object.keys(NEXT) as BookingStatus[]).filter((status) => NEXT[status]!.includes(body.status));
+  if (typeof body.id !== "string" || !from.length) {
     return NextResponse.json({ success: false, error: "A booking id and a valid status are required." }, { status: 400 });
   }
   try {
-    const booking = await updateBookingStatus(createServerSupabaseClient(), auth.context.workspace.id, body.id, body.status);
-    return NextResponse.json({ success: true, booking });
+    const supabase = createServerSupabaseClient();
+    // Changes only a booking that is still open, so two clicks can never tell the customer two things.
+    const { data, error } = await supabase
+      .from("crm_bookings")
+      .update({ status: body.status, updated_at: new Date().toISOString() })
+      .eq("id", body.id)
+      .eq("workspace_id", workspaceId)
+      .in("status", from)
+      .select("*")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return NextResponse.json({ success: false, error: "This booking was already changed. Refresh to see it." }, { status: 409 });
+
+    const booking = data as BookingRow;
+    let told: "sent" | "no_chat" | "failed" | null = null;
+    if ((body.status === "scheduled" || body.status === "canceled") && Date.parse(booking.scheduled_at) > Date.now()) {
+      const { config, brandName } = await getWorkspaceBotConfig(supabase, workspaceId);
+      const lang = booking.metadata?.lang === "es" ? "es" : "en";
+      const what = `${booking.metadata?.service || (lang === "es" ? "Cita" : "Appointment")}, ${sayWhen(new Date(booking.scheduled_at), validTimeZone(config.timezone) ?? "UTC", lang)}`;
+      told = await tellCustomer(createAdminSupabaseClient(), booking, NEWS[lang][body.status as "scheduled" | "canceled"](config.business_name || brandName, what), `booking:${booking.id}:${body.status}`);
+    }
+    return NextResponse.json({ success: true, booking, told });
   } catch (error) {
     console.error("PATCH /api/crm/bookings error:", error);
     return NextResponse.json({ success: false, error: "Could not update the booking." }, { status: 500 });

@@ -10,7 +10,9 @@ import {
 } from "@/lib/integrations/providers/whatsapp/transport";
 import { verifyReplyCollisionGuard } from "./collision";
 import { recordFirstResponseDelivered } from "./sla";
+import { assertPlanCaps } from "@/lib/billing/plan-caps";
 import {
+  getWorkspaceSubscription,
   reserveWorkspaceQuota,
   releaseWorkspaceQuota,
   BillingRequiredError,
@@ -613,6 +615,9 @@ export async function dispatchOmnichannelMessage(
   if (["whatsapp", "whatsapp_group", "sms", "email", "instagram", "messenger"].includes(input.channel)) {
     const metricName = resolveChannelBillableMetric(input.channel);
     try {
+      if (input.channel === "sms" && !input.senderUserId) {
+        await assertPlanCaps(supabase, await getWorkspaceSubscription(supabase, input.workspaceId), { workspaceId: input.workspaceId, sms: true, conversation: false });
+      }
       const reservation = await reserveWorkspaceQuota(supabase, {
         workspaceId: input.workspaceId,
         metricName,
@@ -773,7 +778,8 @@ export async function dispatchOmnichannelMessage(
     .from("inbox_threads")
     .update({
       last_message_at: now,
-      unread_count: 0,
+      // A reminder is not an answer: the customer's unread message still waits for the owner.
+      ...(input.metadata?.keepUnread ? {} : { unread_count: 0 }),
       metadata: {
         ...(latestThread?.metadata ?? thread.metadata ?? {}),
         lastMessageSnippet: input.body,

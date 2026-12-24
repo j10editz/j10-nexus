@@ -3,6 +3,8 @@ import { getActiveWorkspaceContext } from "@/lib/workspaces/server";
 import { createServerSupabaseClient, createAdminSupabaseClient } from "@/lib/auth";
 import { PLANS, PUBLIC_PLANS, getPlanById, isSellablePlan, type PlanId } from "@/lib/billing/plans";
 import { getOfferForWorkspace } from "@/lib/billing/offers";
+import { CONVERSATIONS_PER_MONTH, SMS_SEGMENTS_PER_MONTH } from "@/lib/billing/offer-prices";
+import { planUsage } from "@/lib/billing/plan-caps";
 import { createWorkspaceSubscriptionCheckout } from "@/lib/billing/checkout";
 import { getFounders3SlotStatus } from "@/lib/billing/invitations";
 
@@ -171,6 +173,8 @@ export async function GET(request?: Request) {
       }
     }
 
+    const usage = await planUsage(supabase, context.workspace.id);
+
     return NextResponse.json({
       success: true,
       isConfigured: sub.status === "active" || sub.status === "trialing" || sub.status === "past_due" || sub.status === "canceled_at_period_end",
@@ -187,8 +191,12 @@ export async function GET(request?: Request) {
         seatsUsed: seatsCount || 1,
         channelsQuota,
         channelsUsed: channelsCount || 0,
-        aiConversationsQuota: messageLimit,
-        aiConversationsUsed: messagesUsed,
+        // Older plans were sold by the message and keep that count. Null means it could not be counted.
+        soldByMessage: currentPlanId !== "growth",
+        aiConversationsQuota: currentPlanId === "growth" ? CONVERSATIONS_PER_MONTH : messageLimit,
+        aiConversationsUsed: currentPlanId === "growth" ? usage?.conversations ?? null : messagesUsed,
+        smsSegmentsQuota: currentPlanId === "growth" ? SMS_SEGMENTS_PER_MONTH : null,
+        smsSegmentsUsed: usage?.smsSegments ?? null,
         cancelAtPeriodEnd: Boolean(sub.cancel_at_period_end),
         currentPeriodStart: sub.current_period_start,
         currentPeriodEnd: sub.current_period_end,

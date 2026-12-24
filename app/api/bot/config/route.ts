@@ -3,6 +3,7 @@ import { getActiveWorkspaceContext } from "@/lib/workspaces/server";
 import { createServerSupabaseClient } from "@/lib/auth";
 import { getWorkspaceBotConfig } from "@/lib/ai/telegram-assistant";
 import { validTimeZone } from "@/lib/ai/clock";
+import { bookingSettings } from "@/lib/booking/settings";
 import { industryId } from "@/lib/industries/packs";
 
 export async function GET() {
@@ -67,6 +68,8 @@ export async function POST(req: Request) {
       privacy_policy_url: body.privacy_policy_url?.trim() || "",
       ...(body.industry === undefined ? {} : { industry: industryId(body.industry) }),
       ...(body.timezone === undefined ? {} : { timezone: validTimeZone(body.timezone) ?? "" }),
+      ...(body.missed_call_text === undefined ? {} : { missed_call_text: body.missed_call_text !== false }),
+      ...(body.booking === undefined ? {} : { booking: bookingSettings(body.booking) }),
       updated_at: new Date().toISOString(),
     };
 

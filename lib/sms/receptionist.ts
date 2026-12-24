@@ -10,7 +10,7 @@ import { alertWorkspaceOwners } from "@/lib/notifications/owner-alerts";
 import { dispatchOmnichannelMessage } from "@/lib/omnichannel/dispatch";
 
 /** Two auto-responders must not text each other forever. */
-const MAX_REPLIES_PER_HOUR = 10;
+const MAX_REPLIES_PER_HOUR = 20;
 /** Short codes, hidden numbers and "anonymous" cannot receive a normal text. */
 const isTextable = (phone: string) => /^\+[1-9]\d{9,14}$/.test(phone);
 
@@ -94,7 +94,7 @@ export async function textBackMissedCall(
     call.origin,
     call.defer,
   );
-  if (!config.ai_enabled) return { businessName, texted: false };
+  if (!config.ai_enabled || config.missed_call_text === false) return { businessName, texted: false };
 
   try {
     await assertWorkspaceEntitlement(supabase, workspaceId, { requiredMessages: 1 });

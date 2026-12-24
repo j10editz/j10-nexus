@@ -1,4 +1,4 @@
-import { MESSAGES_PER_MONTH, OFFERS } from "./offer-prices";
+import { CONVERSATIONS_PER_MONTH, MESSAGES_PER_MONTH, OFFERS, SMS_SEGMENTS_PER_MONTH } from "./offer-prices";
 
 export type PlanId = "starter" | "growth" | "business" | "enterprise" | "founders3";
 
@@ -113,10 +113,11 @@ export const PLANS: PlanDefinition[] = [
       "One inbox for Telegram, WhatsApp and SMS",
       "AI answers from your approved business information",
       "Take over any conversation yourself, any time",
-      "Contacts and appointments in one place",
-      "Missed-call text-back and estimate follow-up (rolling out to founding clients)",
-      "Google review requests (rolling out to founding clients)",
-      "1,000 automated messages a month",
+      "Books into your real free times, never two customers in one place",
+      "Reminders before each booking",
+      "Missed-call text-back, with your own Twilio number",
+      "Estimate follow-up and Google review requests (rolling out to founding clients)",
+      `${CONVERSATIONS_PER_MONTH} AI conversations and ${SMS_SEGMENTS_PER_MONTH} text segments a month`,
       "No contract, cancel any time",
     ],
     entitlements: {

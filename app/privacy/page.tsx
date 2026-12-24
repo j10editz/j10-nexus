@@ -91,6 +91,12 @@ export default function PrivacyPage() {
               <li><strong>Telegram, Meta (WhatsApp, Instagram), 360dialog and Twilio:</strong> carry messages on the channels a business connects.</li>
               <li><strong>Stripe:</strong> payments and invoices.</li>
               <li><strong>Resend:</strong> email, where it is set up.</li>
+              <li>
+                <strong>Google Calendar,</strong> when a business connects it: J10 reads when events start and end, to avoid booking over
+                them, and adds, or removes, the bookings J10 made. We do not send calendar data to an AI, sell it, or use it for ads. Our
+                use of information received from Google APIs follows the Google API Services User Data Policy, including the Limited Use
+                requirements.
+              </li>
               <li><strong>Google and Apple:</strong> sign-in, when you choose that button.</li>
               <li><strong>Other apps</strong> that a business connects to its own workspace.</li>
             </ul>
