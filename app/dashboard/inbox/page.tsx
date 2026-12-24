@@ -288,24 +288,24 @@ export default function UnifiedInboxPage() {
   // Sync AI bot status from active thread metadata (Requirement 8: operator resume control)
   useEffect(() => {
     if (activeThread) {
-      const meta = (activeThread as any).metadata || {};
-      const isEnabled = meta.aiBotEnabled !== false && meta.humanHandoff !== true;
-      setAiBotEnabled(isEnabled);
+      setAiBotEnabled(!activeThread.aiPaused);
     }
-  }, [activeThread?.id, (activeThread as any)?.metadata?.aiBotEnabled, (activeThread as any)?.metadata?.humanHandoff]);
+  }, [activeThread?.id, activeThread?.aiPaused]);
 
   const handleToggleAiBot = async () => {
     if (!activeThread?.id) return;
     const nextState = !aiBotEnabled;
     setAiBotEnabled(nextState);
     try {
-      await fetch(`/api/inbox/threads/${activeThread.id}`, {
+      const res = await fetch(`/api/inbox/threads/${activeThread.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ aiBotEnabled: nextState }),
       });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       void loadThreads(true);
     } catch (err) {
+      setAiBotEnabled(!nextState);
       console.error("Failed to toggle AI bot status:", err);
     }
   };
@@ -831,6 +831,11 @@ export default function UnifiedInboxPage() {
                         >
                           {stageMeta.label}
                         </span>
+                        {thread.aiPaused && (
+                          <span className="rounded border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                            AI paused
+                          </span>
+                        )}
                       </div>
 
                       {thread.slaStatus === "breached" && (

@@ -81,6 +81,7 @@ export interface InboxThread {
   slaFirstRespondedAt?: string;
   slaResolvedAt?: string;
   slaMinutesRemaining?: number;
+  aiPaused?: boolean;
   // Tier 3 Collision attributes
   lock?: ThreadLockState;
   activeViewers?: ActiveViewerPresence[];
