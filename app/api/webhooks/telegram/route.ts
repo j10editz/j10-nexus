@@ -6,6 +6,7 @@ import { persistCanonicalTelegramInbound } from "@/lib/omnichannel/provider-cont
 import { runTelegramAiJobsAfterResponse } from "@/lib/telegram/run-ai-jobs";
 import { isDuplicateMessage, telegramMessageKey } from "@/lib/telegram/message-key";
 import { parseTelegramCustomerLink } from "@/lib/telegram/customer-link";
+import { isOwnerAlertCode, connectOwnerAlerts } from "@/lib/notifications/owner-telegram";
 import { consumeTelegramBindingToken } from "@/lib/telegram/binding-token";
 import { consumeTelegramBusinessSession, findVerifiedSessionByTelegramUserId } from "@/lib/telegram/connection-session";
 import {
@@ -330,6 +331,17 @@ export async function POST(request: Request) {
           }
         }
 
+        // The owner's own alerts (/start o_...). This chat does not become a customer.
+        if (isOwnerAlertCode(param)) {
+          if (chatId && rawMsg.chat?.type === "private") {
+            const business = await connectOwnerAlerts(supabase, param, chatId);
+            await replyFromSharedBot(chatId, business
+              ? `Connected. Alerts for ${business} will arrive here. To stop them, open J10, Notifications.`
+              : "This link has expired or was already used. Open J10, Notifications, and turn on the alerts again.");
+          }
+          return NextResponse.json({ ok: true });
+        }
+
         // Permanent customer link (/start w_...): the customer chose this business, and the welcome names it.
         const customerIntegrationId = isGroup ? null : parseTelegramCustomerLink(param);
         if (customerIntegrationId) {
@@ -426,9 +438,10 @@ export async function POST(request: Request) {
     if (!resolvedWorkspaceId) {
       console.warn(`[Telegram Webhook] Unbound update for chat ${chatId} dropped without tenant assignment.`);
       if (chatId && rawMsg.chat?.type === "private" && update.message && !rawMsg.from?.is_bot) {
+        const { data: ownerChat } = await supabase.from("owner_telegram_links").select("user_id").eq("chat_id", chatId).limit(1).maybeSingle();
         await replyFromSharedBot(
           chatId,
-          text.startsWith("/start ")
+          ownerChat ? "This chat is for your alerts. To answer a customer, open J10, Inbox." : text.startsWith("/start ")
             ? "This link has expired or was already used. Create a new one in J10 NEXUS: Connections, Telegram, Shared Bot DM."
             : "This chat isn't linked to a business yet. Open the Telegram link the business gave you, then press Start.",
         );

@@ -8,6 +8,8 @@ vi.mock("@/lib/integrations/webhooks/service-client", () => ({
     from: vi.fn().mockReturnValue({
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
+          // Is this chat one that receives an owner's alerts? No.
+          limit: vi.fn().mockReturnValue({ maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) }),
           eq: vi.fn().mockReturnValue({
             or: vi.fn().mockReturnValue({
               order: vi.fn().mockReturnValue({

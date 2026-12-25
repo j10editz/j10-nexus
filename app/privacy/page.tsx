@@ -91,7 +91,7 @@ export default function PrivacyPage() {
               <li><strong>Supabase:</strong> database and sign-in.</li>
               <li><strong>Cloudflare:</strong> AI replies to customers.</li>
               <li><strong>Google Gemini</strong> and, where set up, <strong>OpenAI:</strong> writing tools for the business&apos;s team.</li>
-              <li><strong>Telegram, Meta (WhatsApp, Instagram), 360dialog and Twilio:</strong> carry messages on the channels a business connects.</li>
+              <li><strong>Telegram, Meta (WhatsApp, Instagram), 360dialog and Twilio:</strong> carry messages on the channels a business connects. Telegram also carries alerts to a business owner who turns them on, without customer names or numbers.</li>
               <li><strong>Stripe:</strong> payments and invoices.</li>
               <li><strong>Resend:</strong> email, where it is set up.</li>
               <li>
