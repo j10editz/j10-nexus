@@ -136,9 +136,14 @@ export default function BillingPage() {
     }
   }, [searchParams]);
 
-  async function handleCheckout(planId: string) {
-    if (subscription?.planId === planId && subscription?.status === "active") return;
+  // Pressing Back from Stripe can restore this page as it was left, with the button still busy.
+  useEffect(() => {
+    const ready = () => setUpgradingId(null);
+    window.addEventListener("pageshow", ready);
+    return () => window.removeEventListener("pageshow", ready);
+  }, []);
 
+  async function handleCheckout(planId: string) {
     setUpgradingId(planId);
     setStatusMessage(null);
 
@@ -322,7 +327,7 @@ export default function BillingPage() {
       </header>
 
       {checkingPortalReturn && <p className={ui.note} role="status">Checking billing status…</p>}
-      {statusMessage && <p className={statusMessage.type === "success" ? ui.good : ui.error} role={statusMessage.type === "success" ? "status" : "alert"}>{statusMessage.text}</p>}
+      {statusMessage && <p ref={(note) => note?.scrollIntoView({ block: "nearest" })} className={statusMessage.type === "success" ? ui.good : ui.error} role={statusMessage.type === "success" ? "status" : "alert"}>{statusMessage.text}</p>}
 
       {isPastDue && (
         <section className={s.notice} data-tone="bad">
