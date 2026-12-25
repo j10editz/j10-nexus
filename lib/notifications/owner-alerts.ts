@@ -1,10 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { reportProblem } from "@/lib/health/problem-alert";
+import { telegramOwners } from "./owner-telegram";
 
 export interface OwnerAlert {
   workspaceId: string;
   title: string;
-  /** Goes to the dashboard and to email, so never put customer details here. */
+  /** Goes to the dashboard, email and Telegram, so never put customer details here. */
   message: string;
   type: "handoff" | "billing" | "ai" | "booking" | "estimate" | "review" | "digest";
   href?: string;
@@ -61,7 +62,11 @@ export async function alertWorkspaceOwners(supabase: SupabaseClient, alert: Owne
       console.error("Owner alert could not be saved:", error.message);
       return false;
     }
-    await emailOwners(supabase, userIds, alert);
+    const link = new URL(alert.href ?? "/dashboard/inbox", process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://j10-nexus.vercel.app").toString();
+    await Promise.all([
+      emailOwners(supabase, userIds, alert, link),
+      telegramOwners(supabase, userIds, { workspaceId: alert.workspaceId, title: alert.title, message: alert.message, link, quiet: alert.needsAttention === false }),
+    ]);
     return true;
   } catch (error) {
     console.error("Owner alert failed:", error instanceof Error ? error.message : "unknown error");
@@ -70,12 +75,10 @@ export async function alertWorkspaceOwners(supabase: SupabaseClient, alert: Owne
 }
 
 /** Service email about the owner's own workspace. Never used for marketing. */
-async function emailOwners(supabase: SupabaseClient, userIds: string[], alert: OwnerAlert) {
+async function emailOwners(supabase: SupabaseClient, userIds: string[], alert: OwnerAlert, link: string) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.RESEND_FROM_EMAIL?.trim();
   if (!apiKey || !from) return;
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://j10-nexus.vercel.app";
-  const link = new URL(alert.href ?? "/dashboard/inbox", appUrl).toString();
   await Promise.allSettled(
     userIds.map(async (userId) => {
       const { data } = await supabase.auth.admin.getUserById(userId);

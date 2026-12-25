@@ -7,6 +7,7 @@ import f from "@/components/dashboard/feed.module.css";
 import ui from "@/components/dashboard/ui.module.css";
 import { Switch } from "@/app/dashboard/bot-setup/BookingRules";
 import { timeAgo } from "@/lib/dashboard/time-ago";
+import TelegramAlerts from "./TelegramAlerts";
 
 type NotificationItem = {
   id: string;
@@ -98,6 +99,8 @@ export default function NotificationsPage() {
           {digestFailed && <p className={ui.error} role="alert">That did not save. Only an owner, admin or manager can change it.</p>}
         </div>
       )}
+
+      <div className={f.digest}><TelegramAlerts /></div>
 
       {all.length > 0 && (
         <div className={ui.toolbar}>
