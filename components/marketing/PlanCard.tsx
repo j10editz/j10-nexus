@@ -26,7 +26,7 @@ export default function PlanCard() {
         <h4>What you get</h4>
         <ul>{plan.features.map((feature) => <li key={feature}><Check size={17} aria-hidden="true" />{feature}</li>)}</ul>
         <p className={s.note}>
-          Your 72-hour free trial starts after you complete and approve Outcome Onboarding. Your final price is shown before you pay. Texting, WhatsApp and other provider fees are billed separately by the provider.
+          Your 72-hour free trial starts after you complete and approve Outcome Onboarding. Your final price is shown before you pay. Your US text number and those texts are included. Texting starts once phone carriers approve your number, which can take days or weeks.
         </p>
       </div>
     </article>

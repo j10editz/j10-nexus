@@ -59,7 +59,12 @@ export default function TermsPage() {
                 you reach a limit: automated messages pause until the next month, new messages still arrive in your inbox, and you can
                 still reply yourself.
               </p>
-              <p>Fees from Twilio, Meta, 360dialog and other providers you connect are charged by them, not by us.</p>
+              <p>
+                One US phone number for texting, its carrier registration and the text segments above are included. We set the number up
+                in our own phone account after you subscribe. Phone companies decide on the registration, which can take days or weeks,
+                and texting starts only after they approve it.
+              </p>
+              <p>Fees for accounts you open and connect yourself, such as Meta or 360dialog, are charged by those companies, not by us.</p>
             </>
           ),
         },

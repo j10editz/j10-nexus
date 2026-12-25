@@ -24,7 +24,7 @@ describe("dashboard assistant", () => {
   });
 
   it("says what each service needs", () => {
-    expect(answerFromRecords("Does missed call text back work?", ready)?.text).toContain("With a Twilio number connected");
+    expect(answerFromRecords("Does missed call text back work?", ready)?.text).toContain("once your text number is active");
     expect(answerFromRecords("Can you send a reminder?", ready)?.text).toContain("a day and two hours before");
   });
 

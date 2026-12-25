@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { callGeminiAPI } from "@/lib/ai/telegram-assistant";
+import { askAI } from "@/lib/ai/ask";
 import { answerFromRecords, nextQuestion, PRODUCT_GUIDE, setupSteps, type AssistantSnapshot } from "@/lib/assistant/answer";
 import { createServerSupabaseClient } from "@/lib/auth";
 import { planUsage } from "@/lib/billing/plan-caps";
@@ -85,9 +85,8 @@ export async function POST(request: Request) {
     const known = answerFromRecords(question, await loadSnapshot(auth.context.workspace.id), timeZone);
     if (known) return NextResponse.json({ success: true, reply: known });
 
-    // Only the question goes to Gemini, with contact details removed. No customer records.
-    const key = process.env.GEMINI_API_KEY?.trim();
-    const text = key && mayUseAi(auth.context.workspace.id) ? await callGeminiAPI(key, question, PRODUCT_GUIDE) : null;
+    // Only the question goes to the AI, with contact details removed. No customer records.
+    const text = mayUseAi(auth.context.workspace.id) ? await askAI({ system: PRODUCT_GUIDE, message: question }) : null;
     return NextResponse.json({
       success: true,
       reply: text

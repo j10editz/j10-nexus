@@ -68,9 +68,9 @@ function botChannel(row: any): Channel {
 
 function twilioChannel(row: any): Channel {
   const base = { kind: "twilio", logo: "twilio", name: "Text messages", id: row?.id ?? undefined } as const;
-  if (row?.status === "connected") return { ...base, state: "on", detail: row.externalAccountId || "Your Twilio number" };
+  if (row?.status === "connected") return { ...base, state: "on", detail: row.externalAccountId || "Your text number" };
   if (["pending", "degraded", "error", "revoked"].includes(row?.status)) return { ...base, state: "fix", detail: "Not finished. Connect it again." };
-  return { ...base, state: "off", detail: "Text back missed calls and answer texts, with a Twilio number." };
+  return { ...base, state: "off", detail: "Text back missed calls and answer texts. Your number is included, and we set it up." };
 }
 
 function calendarChannel(row: any): Channel {

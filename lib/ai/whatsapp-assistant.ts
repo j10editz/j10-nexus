@@ -1,13 +1,13 @@
-import { geminiText, GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL } from "@/lib/ai/gemini-text";
+import { askAI } from "@/lib/ai/ask";
+import { readyAnswer } from "@/lib/ai/ready-answers";
 import { clockPrompt } from "@/lib/ai/clock";
 import { wantsPerson } from "@/lib/ai/person-request";
 import { industryPrompt } from "@/lib/industries/packs";
 import "server-only";
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import https from "node:https";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { billingAlert, getWorkspaceBotConfig, handoffAlert, NO_BOOKING_LINK, redactPii, unansweredAlert } from "@/lib/ai/telegram-assistant";
+import { billingAlert, getWorkspaceBotConfig, handoffAlert, NO_BOOKING_LINK, unansweredAlert } from "@/lib/ai/telegram-assistant";
 import { optOutConfirmation, optOutRequest, setThreadOptOut } from "@/lib/messaging/opt-out";
 import { alertWorkspaceOwners } from "@/lib/notifications/owner-alerts";
 import { assertPlanCaps } from "@/lib/billing/plan-caps";
@@ -40,97 +40,6 @@ export interface WhatsAppAIResponseResult {
   outboundWamid?: string;
   error?: string;
   skippedReason?: string;
-}
-
-/**
- * Calls Google Gemini LLM with strict 8-second timeout, primary/fallback failover,
- * and prompt guardrails.
- */
-async function callGeminiAPI(
-  apiKey: string,
-  sanitizedPrompt: string,
-  systemInstruction: string,
-  history: Array<{ role: "user" | "model"; text: string }> = []
-): Promise<string | null> {
-  const models = [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL];
-
-  for (const model of models) {
-    const contents: any[] = [];
-    for (const h of history) {
-      contents.push({
-        role: h.role,
-        parts: [{ text: redactPii(h.text) }],
-      });
-    }
-    contents.push({
-      role: "user",
-      parts: [{ text: sanitizedPrompt }],
-    });
-
-    const body = JSON.stringify({
-      contents,
-      systemInstruction: {
-        parts: [{ text: systemInstruction }],
-      },
-      generationConfig: {
-        maxOutputTokens: 500,
-        temperature: 0.3,
-        topP: 0.8,
-      },
-    });
-
-    try {
-      const reply = await new Promise<string>((resolve, reject) => {
-        const timeout = setTimeout(() => {
-          req.destroy(new Error("Gemini API timeout (8000ms exceeded)"));
-        }, 8000);
-
-        const req = https.request(
-          {
-            hostname: "generativelanguage.googleapis.com",
-            path: `/v1beta/models/${model}:generateContent?key=${apiKey}`,
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Content-Length": Buffer.byteLength(body),
-            },
-          },
-          (res) => {
-            clearTimeout(timeout);
-            let responseData = "";
-            res.on("data", (chunk) => (responseData += chunk));
-            res.on("end", () => {
-              try {
-                const json = JSON.parse(responseData);
-                if (res.statusCode === 200 && geminiText(json)) {
-                  resolve(geminiText(json));
-                } else {
-                  reject(new Error(json.error?.message || `HTTP ${res.statusCode}`));
-                }
-              } catch (e) {
-                reject(e);
-              }
-            });
-          }
-        );
-
-        req.on("error", (e) => {
-          clearTimeout(timeout);
-          reject(e);
-        });
-
-        req.write(body);
-        req.end();
-      });
-
-      if (reply) return reply;
-    } catch (err) {
-      // Failover to next model
-      continue;
-    }
-  }
-
-  return null;
 }
 
 /**
@@ -286,6 +195,14 @@ export async function generateAndSendWhatsAppAIResponse(
     return { replyText: booking, ...sent };
   }
 
+  // Plain questions about hours, prices and services need no AI.
+  const ready = readyAnswer(inboundText, botConfig, Boolean(bookingFor(botConfig)));
+  if (ready) {
+    const sent = await sendReply({ supabase, workspaceId, integrationId, threadId, recipientPhone, text: ready, inboundWamid });
+    await count(sent);
+    return { replyText: ready, ...sent };
+  }
+
   // 5. Fetch past conversation history (up to 10 messages)
   const history: Array<{ role: "user" | "model"; text: string }> = [];
   try {
@@ -308,29 +225,6 @@ export async function generateAndSendWhatsAppAIResponse(
     }
   } catch {
     // Non-fatal history retrieval
-  }
-
-  // 6. Resolve Gemini Key
-  let geminiKey = process.env.GEMINI_API_KEY?.trim() || "";
-  if (!geminiKey) {
-    const { data: integs } = await supabase
-      .from("integrations")
-      .select("id, provider")
-      .eq("workspace_id", workspaceId)
-      .eq("provider", "google_gemini");
-
-    if (integs && integs.length > 0) {
-      for (const integ of integs) {
-        try {
-          const decrypted = await getIntegrationCredentials(supabase, workspaceId, integ.id);
-          const foundKey = decrypted?.values?.gemini_api_key || decrypted?.values?.api_key;
-          if (foundKey && foundKey.trim()) {
-            geminiKey = foundKey.trim();
-            break;
-          }
-        } catch {}
-      }
-    }
   }
 
   // 7. Grounded System Prompt
@@ -378,22 +272,11 @@ ${channel === "sms"
     : "- Keep WhatsApp messages concise (2 to 4 punchy sentences or clear bullet points).\n- Do not use markdown headers (###). Simple bolding (*word*) is acceptable on WhatsApp."}
 - Proactively guide the customer to book an appointment or speak with a specialist when relevant.`;
 
-  let replyText = "";
-  if (geminiKey) {
-    try {
-      const { data: contact } = thread?.contact_id
-        ? await supabase.from("contacts").select("name").eq("id", thread.contact_id).eq("workspace_id", workspaceId).maybeSingle()
-        : { data: null };
-      const safe = (text: string) => redactCustomer(text, contact?.name || senderName);
-      const safeHistory = history.map((item) => ({ ...item, text: safe(item.text) }));
-      const aiResponse = await callGeminiAPI(geminiKey, safe(inboundText), systemInstruction, safeHistory);
-      if (aiResponse) {
-        replyText = aiResponse;
-      }
-    } catch {
-      // Non-fatal
-    }
-  }
+  const { data: contact } = thread?.contact_id
+    ? await supabase.from("contacts").select("name").eq("id", thread.contact_id).eq("workspace_id", workspaceId).maybeSingle()
+    : { data: null };
+  const safe = (text: string) => redactCustomer(text, contact?.name || senderName);
+  let replyText = (await askAI({ system: systemInstruction, message: safe(inboundText), history: history.map((item) => ({ ...item, text: safe(item.text) })) })) ?? "";
 
   // Fallover message if LLM is unavailable
   if (!replyText) {

@@ -191,7 +191,7 @@ export default function TelegramConnect({ integrationId, customerLink, ownBot = 
         </>
       ) : (
         <>
-          <p className={s.text}>J10 answers inside your own Telegram Business account. Messages from chats active in the last 24 hours are sent to Google Gemini to write the reply. Phone numbers, emails and card numbers are removed first. Messages are kept for 90 days. Send /human in a chat to stop J10 there.</p>
+          <p className={s.text}>J10 answers inside your own Telegram Business account. Messages from chats active in the last 24 hours are sent to an AI service (Cloudflare) to write the reply. Phone numbers, emails and card numbers are removed first. Messages are kept for 90 days. Send /human in a chat to stop J10 there.</p>
           <label className={s.check}><input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />I own or manage this business, and I agree to this use of an outside AI service.</label>
           {error && <p role="alert" className={ui.error}>{error}</p>}
           <div className={ui.sheetFoot}><button type="button" className="j10-gold-button" disabled={busy || !agreed} onClick={() => void startBusiness()}>{busy ? "Connecting…" : "Continue"}</button></div>
