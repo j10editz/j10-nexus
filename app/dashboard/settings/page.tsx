@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/auth";
 const LINKS = [
   { icon: User, title: "Your account", note: "Name, phone, time zone and email", href: "/dashboard/settings/account" },
   { icon: CreditCard, title: "Billing", note: "Plan, card and invoices", href: "/dashboard/settings/billing" },
-  { icon: Plug, title: "Connections", note: "WhatsApp, Telegram and text messages", href: "/dashboard/connections" },
+  { icon: Plug, title: "Connections", note: "Website chat, text messages, WhatsApp and Telegram", href: "/dashboard/connections" },
   { icon: Bell, title: "Notifications", note: "What J10 told you", href: "/dashboard/notifications" },
   { icon: History, title: "Activity", note: "What changed in this workspace", href: "/dashboard/activity" },
 ];

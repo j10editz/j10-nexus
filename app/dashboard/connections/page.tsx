@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { MessageCircle } from "lucide-react";
 
 import IntegrationBrandLogo from "@/components/integrations/IntegrationBrandLogo";
 import TwilioConnectModal from "@/components/integrations/TwilioConnectModal";
@@ -10,11 +11,12 @@ import { getTelegramCustomerLink } from "@/lib/telegram/customer-link";
 import { useCopy } from "./CopyLink";
 import Disconnect from "./Disconnect";
 import TelegramConnect from "./TelegramConnect";
+import WebChatSheet from "./WebChatSheet";
 import s from "./connections.module.css";
 
 export interface Channel {
-  kind: "whatsapp" | "bot" | "business" | "twilio" | "calendar";
-  logo: "whatsapp" | "telegram" | "twilio" | "googlecalendar";
+  kind: "whatsapp" | "bot" | "business" | "twilio" | "calendar" | "webchat";
+  logo: "webchat" | "whatsapp" | "telegram" | "twilio" | "googlecalendar";
   id?: string;
   name: string;
   /** on: J10 answers here. fix: connected, but the owner must do something. off: not connected. */
@@ -35,7 +37,7 @@ async function read(url: string) {
   return data;
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- three APIs without shared response types */
+/* eslint-disable @typescript-eslint/no-explicit-any -- four APIs without shared response types */
 function whatsappChannel(wa: any, qr: any): Channel {
   const base = { kind: "whatsapp", logo: "whatsapp", name: "WhatsApp", id: wa?.id } as const;
   // A QR link lives on the owner's phone, so it is ended there and has no Disconnect here.
@@ -73,6 +75,13 @@ function twilioChannel(row: any): Channel {
   return { ...base, state: "off", detail: "Text back missed calls and answer texts. Your number is included, and we set it up." };
 }
 
+function webChatChannel(chat: any): Channel {
+  const base = { kind: "webchat", logo: "webchat", name: "Website chat", id: chat.id ?? undefined } as const;
+  return chat.on
+    ? { ...base, state: "on", detail: "J10 answers visitors on your website." }
+    : { ...base, state: "off", detail: "A chat button for your website. No website? Share a link." };
+}
+
 function calendarChannel(row: any): Channel {
   const base = { kind: "calendar", logo: "googlecalendar", name: "Google Calendar", id: row?.id ?? undefined } as const;
   if (row?.status === "connected") return { ...base, state: "on", detail: "J10 never books over your events, and adds each booking to your calendar." };
@@ -98,19 +107,21 @@ export default function ConnectionsPage() {
   const [open, setOpen] = useState<Channel["kind"] | null>(null);
   const [leaving, setLeaving] = useState<Channel | null>(null);
 
-  const [calendarNote, setCalendarNote] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [all, business, whatsapp] = await Promise.all([
+      const [all, business, whatsapp, webChat] = await Promise.all([
         read("/api/integrations"),
         read("/api/integrations/telegram/session"),
         read("/api/integrations/whatsapp/status"),
+        read("/api/web-chat"),
       ]);
       const row = (provider: string) => all.integrations?.find((item: { provider: string }) => item.provider === provider);
       setBusinessAvailable(business.businessModeEnabled === true);
       setChannels([
         twilioChannel(row("twilio")),
+        webChatChannel(webChat),
         whatsappChannel(whatsapp.data, row("whatsapp")),
         ...(business.connection ? [businessChannel(business.connection)] : []),
         botChannel(row("telegram")),
@@ -130,14 +141,14 @@ export default function ConnectionsPage() {
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     if (query.get("provider") !== "google-calendar") return;
-    setCalendarNote(query.get("integration_oauth") === "success"
+    setNote(query.get("integration_oauth") === "success"
       ? { text: "Google Calendar is connected. Turn on Take bookings in AI Receptionist, Booking." }
       : { text: "Google Calendar was not connected. Try again, and allow both permissions Google asks for.", bad: true });
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
 
   async function connectCalendar() {
-    setCalendarNote(null);
+    setNote(null);
     let id = channels?.find((channel) => channel.kind === "calendar")?.id;
     try {
       if (!id) {
@@ -155,11 +166,31 @@ export default function ConnectionsPage() {
       }
       window.location.assign(url);
     } catch (error) {
-      setCalendarNote({ text: (error instanceof Error && error.message) || "Google Calendar could not be opened. Try again.", bad: true });
+      setNote({ text: (error instanceof Error && error.message) || "Google Calendar could not be opened. Try again.", bad: true });
     }
   }
 
+  async function connectWebChat() {
+    setNote(null);
+    try {
+      const response = await fetch("/api/web-chat", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: true }) });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error);
+      await load();
+      setOpen("webchat");
+    } catch (error) {
+      setNote({ text: (error instanceof Error && error.message) || "Website chat was not turned on. Try again.", bad: true });
+    }
+  }
+
+  function connect(channel: Channel) {
+    if (channel.kind === "calendar") void connectCalendar();
+    else if (channel.kind === "webchat" && channel.state === "off") void connectWebChat();
+    else setOpen(channel.kind);
+  }
+
   const close = useCallback(() => setOpen(null), []);
+  const webChatId = channels?.find((channel) => channel.kind === "webchat")?.id;
   const bot = channels?.find((channel) => channel.kind === "bot");
 
   return (
@@ -173,12 +204,12 @@ export default function ConnectionsPage() {
 
       {failed && channels && <p className={ui.error} role="alert">This list could not be refreshed. <button type="button" onClick={() => void load()}><u>Try again</u></button></p>}
 
-      {calendarNote && <p className={calendarNote.bad ? ui.error : ui.good} role={calendarNote.bad ? "alert" : "status"}>{calendarNote.text}</p>}
+      {note && <p className={note.bad ? ui.error : ui.good} role={note.bad ? "alert" : "status"}>{note.text}</p>}
 
       <div className={s.list}>
         {channels ? (
           <div className={`${ui.panel} ${ui.rows}`}>
-            {channels.map((channel) => <Row key={channel.kind} channel={channel} onConnect={() => (channel.kind === "calendar" ? void connectCalendar() : setOpen(channel.kind))} onDisconnect={() => setLeaving(channel)} />)}
+            {channels.map((channel) => <Row key={channel.kind} channel={channel} onConnect={() => connect(channel)} onDisconnect={() => setLeaving(channel)} />)}
           </div>
         ) : failed ? (
           <div className={`${ui.panel} ${ui.empty}`}>
@@ -194,6 +225,7 @@ export default function ConnectionsPage() {
       <p className={s.later}>Coming later: {LATER.map(([slug, name]) => <span key={slug}><IntegrationBrandLogo slug={slug} name={name} />{name}</span>)}</p>
 
       {open === "twilio" && <TwilioConnectModal onClose={close} onConnected={load} />}
+      {open === "webchat" && webChatId && <WebChatSheet id={webChatId} onClose={close} />}
       {open === "whatsapp" && <WhatsAppConnectionChoice onMetaSuccess={() => { close(); void load(); }} onDialog360Connected={() => void load()} onCancel={close} />}
       {(open === "bot" || open === "business") && <TelegramConnect integrationId={bot?.id} customerLink={bot?.state === "on" ? bot.customerLink : undefined} ownBot={bot?.ownBot} businessAvailable={businessAvailable} onClose={close} onChanged={load} />}
       {leaving && <Disconnect channel={leaving} onClose={() => setLeaving(null)} onChanged={load} />}
@@ -206,7 +238,7 @@ function Row({ channel, onConnect, onDisconnect }: { channel: Channel; onConnect
   const [tone, label] = STATE[channel.state];
   return (
     <div className={s.row}>
-      <span className={s.logo}><IntegrationBrandLogo slug={channel.logo} name={channel.name} /></span>
+      <span className={s.logo}>{channel.logo === "webchat" ? <MessageCircle size={24} aria-hidden="true" /> : <IntegrationBrandLogo slug={channel.logo} name={channel.name} />}</span>
       <div className={s.about}>
         <strong>{channel.name}</strong>
         <p data-warn={channel.state === "fix" || undefined}>{channel.detail}</p>
@@ -216,7 +248,7 @@ function Row({ channel, onConnect, onDisconnect }: { channel: Channel; onConnect
         {channel.customerLink && <button type="button" className={ui.plain} onClick={() => void copy(channel.customerLink!)}>{copied ? "Copied" : "Copy link"}</button>}
         {channel.state === "off" && <button type="button" className="j10-gold-button" onClick={onConnect}>Connect</button>}
         {channel.state === "fix" && channel.kind !== "business" && <button type="button" className={ui.plain} onClick={onConnect}>Connect again</button>}
-        {channel.state === "on" && channel.kind === "bot" && <button type="button" className={ui.plain} onClick={onConnect}>Manage</button>}
+        {channel.state === "on" && ["bot", "webchat"].includes(channel.kind) && <button type="button" className={ui.plain} onClick={onConnect}>Manage</button>}
         {channel.state !== "off" && channel.id && <button type="button" className={s.leave} onClick={onDisconnect}>Disconnect</button>}
       </div>
     </div>

@@ -30,8 +30,8 @@ export interface WhatsAppAIMessageInput {
   senderName: string;
   /** The provider's ID of the customer's message. */
   inboundWamid: string;
-  /** Text messages use the same receptionist, sent through Twilio. */
-  channel?: "whatsapp" | "sms";
+  /** Texts and website chat use the same receptionist. */
+  channel?: "whatsapp" | "sms" | "webchat";
 }
 
 export interface WhatsAppAIResponseResult {
@@ -60,7 +60,7 @@ export async function generateAndSendWhatsAppAIResponse(
     inboundWamid,
     channel = "whatsapp",
   } = input;
-  const sendReply = channel === "sms" ? sendSmsOutbound : sendWhatsAppOutbound;
+  const sendReply = channel === "whatsapp" ? sendWhatsAppOutbound : sendThrough(channel);
 
   // 1. Thread-level AI-off and Human Handoff Enforcement
   const { data: thread } = await supabase
@@ -73,7 +73,9 @@ export async function generateAndSendWhatsAppAIResponse(
   const threadMeta = (thread?.metadata || {}) as Record<string, any>;
 
   // STOP and START always work, even while a person is handling the chat.
-  const optOut = optOutRequest(inboundText);
+  // Nobody is written to on a website, so STOP means nothing there.
+  const asked = optOutRequest(inboundText);
+  const optOut = channel === "webchat" && asked === "stop" ? null : asked;
   if (optOut === "stop" && threadMeta.optedOut !== true) {
     await setThreadOptOut(supabase, workspaceId, threadId, true);
     const { config, brandName: name } = await getWorkspaceBotConfig(supabase, workspaceId);
@@ -133,7 +135,7 @@ export async function generateAndSendWhatsAppAIResponse(
       .eq("id", threadId)
       .eq("workspace_id", workspaceId);
 
-    const alerted = await alertWorkspaceOwners(supabase, handoffAlert(workspaceId, threadId, channel === "sms" ? "text message" : "WhatsApp"));
+    const alerted = await alertWorkspaceOwners(supabase, handoffAlert(workspaceId, threadId, { sms: "text message", whatsapp: "WhatsApp", webchat: "your website" }[channel]));
     const handoffNotice = alerted
       ? `Our team at ${businessName} has been alerted and will reply to you here. Send START to use the automated assistant again.`
       : `Your request is saved for our team at ${businessName}, who will reply to you here. Send START to use the automated assistant again.`;
@@ -169,26 +171,26 @@ export async function generateAndSendWhatsAppAIResponse(
 
   /** Texts are counted when sent. */
   const count = async (sendResult: Awaited<ReturnType<typeof sendReply>>) => {
-    if (channel !== "whatsapp" || sendResult.deliveryStatus !== "sent") return;
+    if (channel === "sms" || sendResult.deliveryStatus !== "sent") return;
     try {
       await recordVerifiedWorkspaceUsage(supabase, {
         workspaceId,
-        metricName: "whatsapp_outbound",
+        metricName: channel === "webchat" ? "webchat_outbound" : "whatsapp_outbound",
         quantity: 1,
         idempotencyKey: `usage_${sendResult.outboundWamid || inboundWamid}`,
         metadata: {
           wamid: sendResult.outboundWamid,
           inboundWamid,
-          channel: "whatsapp",
+          channel,
         },
       });
     } catch (usageErr) {
-      console.error("WhatsApp usage was not recorded:", usageErr instanceof Error ? usageErr.message : "unknown error");
+      console.error("Reply usage was not recorded:", usageErr instanceof Error ? usageErr.message : "unknown error");
     }
   };
 
   // Booking runs on fixed rules, so it is free and customer details never reach an AI.
-  const booking = await bookingReply({ supabase, workspaceId, threadId, contactId: thread?.contact_id, config: botConfig, messageKey: inboundWamid }, inboundText);
+  const booking = await bookingReply({ supabase, workspaceId, threadId, contactId: thread?.contact_id, config: botConfig, messageKey: inboundWamid, thisChatOnly: channel === "webchat" }, inboundText);
   if (booking) {
     const sent = await sendReply({ supabase, workspaceId, integrationId, threadId, recipientPhone, text: booking, inboundWamid, booking: true });
     await count(sent);
@@ -238,7 +240,7 @@ export async function generateAndSendWhatsAppAIResponse(
 
   const { groundingPrompt } = await getWorkspaceKnowledgeGrounding(supabase, workspaceId, { customerFacing: true });
 
-  const systemInstruction = `You are the official 24/7 AI Receptionist & Business Assistant representing "${businessName}" on ${channel === "sms" ? "text messages (SMS)" : "WhatsApp"}.
+  const systemInstruction = `You are the official 24/7 AI Receptionist & Business Assistant representing "${businessName}" on ${{ sms: "text messages (SMS)", whatsapp: "WhatsApp", webchat: "the chat on its website" }[channel]}.
 
 CRITICAL IDENTITY RULES:
 1. You represent "${businessName}". You MUST NOT mention J10 NEXUS unless "${businessName}" is explicitly J10 NEXUS.
@@ -269,6 +271,8 @@ ${industryPrompt(botConfig.industry, Boolean(bookingFor(botConfig)))}
 RESPONSE GUIDELINES:
 ${channel === "sms"
     ? "- Keep each text under 300 characters. Plain text only: no markdown, no emoji."
+    : channel === "webchat"
+    ? "- Keep each reply to 1 to 3 short sentences. Plain text only: no markdown, no emoji."
     : "- Keep WhatsApp messages concise (2 to 4 punchy sentences or clear bullet points).\n- Do not use markdown headers (###). Simple bolding (*word*) is acceptable on WhatsApp."}
 - Proactively guide the customer to book an appointment or speak with a specialist when relevant.`;
 
@@ -305,11 +309,11 @@ ${channel === "sms"
 }
 
 /** Sends a text through the business's own Twilio number. Quota, STOP and the inbox copy are handled there. */
-async function sendSmsOutbound(args: Parameters<typeof sendWhatsAppOutbound>[0]): ReturnType<typeof sendWhatsAppOutbound> {
+const sendThrough = (channel: "sms" | "webchat") => async (args: Parameters<typeof sendWhatsAppOutbound>[0]): ReturnType<typeof sendWhatsAppOutbound> => {
   const sent = await dispatchOmnichannelMessage(args.supabase, {
     workspaceId: args.workspaceId,
     threadId: args.threadId,
-    channel: "sms",
+    channel,
     recipient: args.recipientPhone,
     body: args.text,
     senderName: "AI Receptionist",
@@ -318,7 +322,7 @@ async function sendSmsOutbound(args: Parameters<typeof sendWhatsAppOutbound>[0])
   return sent.success
     ? { deliveryStatus: "sent", outboundWamid: sent.externalMessageId || undefined }
     : { deliveryStatus: "failed", error: sent.error || "send_failed" };
-}
+};
 
 /**
  * Sends outbound message to WhatsApp via WHATSAPP_RUNTIME_ADAPTER or direct Graph API.

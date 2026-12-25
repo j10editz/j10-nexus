@@ -111,7 +111,7 @@ export async function GET(
       id: thread.id,
       workspaceId: thread.workspace_id,
       contactName: contact.name || "Unknown Contact",
-      contactIdentifier: contact.phone || contact.email || thread.external_thread_id || "",
+      contactIdentifier: contact.phone || contact.email || thread.metadata?.visitorContact || thread.external_thread_id || "",
       company: contact.company || "",
       channel: thread.channel,
       priority: thread.priority,

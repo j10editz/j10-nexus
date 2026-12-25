@@ -12,6 +12,7 @@ const AFTER = {
   bot: "J10 stops answering on Telegram and your customer link stops working. Your conversations and customers stay. Connect again and the same link works.",
   business: "J10 stops answering in your Telegram Business chats. Your customers stay.",
   calendar: "J10 stops reading your calendar and adding bookings to it. Events already there stay.",
+  webchat: "The chat button disappears from your website and the link closes. Your conversations and customers stay. Connect again and the same code works.",
   twilio: "J10 stops answering texts and missed calls. Your conversations and customers stay.",
 };
 
@@ -48,6 +49,8 @@ export default function Disconnect({ channel, onClose, onChanged }: { channel: C
     setError("");
     const [url, method, body] = business
       ? ["/api/integrations/telegram/disconnect", "POST", { deleteMessages: erase, token, businessConnectionId: channel.id }]
+      : channel.kind === "webchat"
+        ? ["/api/web-chat", "PATCH", { on: false }]
       : channel.kind === "whatsapp"
         ? ["/api/integrations/whatsapp/disconnect", "POST", { integrationId: channel.id, reason: "Disconnected in Connections" }]
         : [`/api/integrations/${channel.id}`, "PATCH", { status: "disconnected", reason: "Disconnected in Connections" }];

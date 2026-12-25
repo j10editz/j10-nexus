@@ -366,14 +366,14 @@ export async function GET(request: Request) {
     }
 
     const hasTelegram = connectedIntegrations.some((i: any) => i.provider === "telegram" && i.status === "connected");
-    const hasChannel = connectedIntegrations.some((item: any) => /telegram|whatsapp|twilio|sms|messenger|instagram/.test(item.provider) && ["connected", "active"].includes(item.status));
+    const hasChannel = botConfig?.web_chat_on === true || connectedIntegrations.some((item: any) => /telegram|whatsapp|twilio|sms|messenger|instagram/.test(item.provider) && ["connected", "active"].includes(item.status));
     if (!hasChannel) {
       recommendedActions.push({
         id: "rec-connect-channel",
         priority: "high",
         category: "setup",
         title: "Connect a way for customers to reach you",
-        reason: "Telegram, WhatsApp, or text messages. J10 answers there.",
+        reason: "Website chat, text messages, WhatsApp, or Telegram. J10 answers there.",
         actionLabel: "Open Connections",
         actionHref: "/dashboard/connections",
         dismissible: true,

@@ -110,7 +110,8 @@ export default function PrivacyPage() {
           body: (
             <p>
               We use only what the service needs: cookies that keep you signed in, protect sign-in, and remember your current
-              workspace, plus browser storage for choices such as read notifications and unfinished forms. We do not use
+              workspace, plus browser storage for choices such as read notifications and unfinished forms. On a business&apos;s website chat, your browser
+              keeps a random code so you can see your own conversation again. We do not use
               advertising cookies, analytics trackers or session recording. If that changes, we will ask for your consent
               first where the law requires it.
             </p>

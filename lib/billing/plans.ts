@@ -110,7 +110,7 @@ export const PLANS: PlanDefinition[] = [
     stripePriceLookupKey: OFFERS.standard.monthlyKey,
     features: [
       "Done-for-you setup of your services, prices and rules",
-      "One inbox for Telegram, WhatsApp and SMS",
+      "One inbox for website chat, text messages, WhatsApp and Telegram",
       "AI answers from your approved business information",
       "Take over any conversation yourself, any time",
       "Books into your real free times, never two customers in one place",

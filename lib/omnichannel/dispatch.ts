@@ -329,7 +329,7 @@ export async function sendChannelProviderMessage(
     }
 
     case "webchat": {
-      // In-app webchat WebSocket broker: live delivery
+      // Saving it is the delivery: the visitor's chat window reads its own conversation.
       const timestamp = Date.now();
       return {
         provider: "internal_websocket",

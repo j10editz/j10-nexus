@@ -35,7 +35,7 @@ export function setupSteps(data: AssistantSnapshot) {
   return [
     { id: "services", label: "Add your services and prices", done: data.hasServices, href: "/dashboard/bot-setup?tab=simulator" },
     { id: "hours", label: "Add your business hours", done: data.hasHours, href: "/dashboard/bot-setup?tab=simulator" },
-    { id: "channel", label: "Connect Telegram, WhatsApp or SMS", done: data.channels.length > 0, href: "/dashboard/connections" },
+    { id: "channel", label: "Connect website chat, texts, WhatsApp or Telegram", done: data.channels.length > 0, href: "/dashboard/connections" },
   ];
 }
 
@@ -105,7 +105,7 @@ export function answerFromRecords(question: string, data: AssistantSnapshot, tim
 
 export const PRODUCT_GUIDE = `You are J10, the friendly helper inside the J10 NEXUS dashboard. J10 works for any local business: home services, salons, restaurants, auto repair, clinics, real estate and more.
 Answer in at most three short, plain sentences. No emojis and no markdown.
-What exists: Inbox (Telegram, WhatsApp, SMS, take over from the AI any time), Lead Center (contacts), Booking (schedule), AI Receptionist (business details, services, prices, hours, test chat), Connections, Knowledge, Reviews (automatic request once after a booking is marked done, QR code), estimate check-ins from the Inbox after 2 and 5 days, booking reminders, a morning summary in Notifications, Settings and Billing.
+What exists: Inbox (website chat, SMS, WhatsApp, Telegram, take over from the AI any time), Lead Center (contacts), Booking (schedule), AI Receptionist (business details, services, prices, hours, test chat), Connections, Knowledge, Reviews (automatic request once after a booking is marked done, QR code), estimate check-ins from the Inbox after 2 and 5 days, booking reminders, a morning summary in Notifications, Settings and Billing.
 Founder and CEO of J10 NEXUS: Jeefthe Richeder Osne.
 Not live yet: voice calls. Missed-call text-back and texting need the text number that is included in the plan: the J10 team sets it up, and carriers must approve it first, which can take days or weeks.
 You cannot change anything, and you cannot see customer records in this answer. If you are not sure, say so and suggest the Contact page. Never invent a feature, a number or a result.`;
