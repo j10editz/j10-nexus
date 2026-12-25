@@ -1,3 +1,4 @@
+import { redactCustomer } from "@/lib/booking/desk";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/auth";
 import { requireApiWorkspaceContext } from "@/lib/workspaces/server";
@@ -1854,7 +1855,8 @@ Department: ${agent.department}
         task:
           "sales_decision",
 
-        input,
+        // Names stay here. This tool may use a provider that keeps what it reads.
+        input: redactCustomer(input, getFullName(contact)),
 
         instructions: `
 You are the J10 NEXUS AI Sales Agent.

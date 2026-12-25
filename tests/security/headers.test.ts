@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { securityHeaders } from "../../lib/security/headers";
 
-const [pages, embed] = securityHeaders({ supabaseUrl: "https://abc.supabase.co" });
+const [pages, embed, chat] = securityHeaders({ supabaseUrl: "https://abc.supabase.co" });
 const value = (rule: typeof pages, key: string) => rule.headers.find((header) => header.key === key)?.value ?? "";
 
 describe("security headers", () => {
@@ -10,6 +10,9 @@ describe("security headers", () => {
     expect(value(pages, "X-Frame-Options")).toBe("DENY");
     expect(value(embed, "Content-Security-Policy")).toContain("frame-ancestors *");
     expect(value(embed, "X-Frame-Options")).toBe("");
+    expect(chat.source).toBe("/chat/:path*");
+    expect(value(chat, "Content-Security-Policy")).toContain("frame-ancestors *");
+    expect(pages.source).toContain("(?!site/|chat/)");
   });
 
   it("forces HTTPS and never allows eval in production", () => {

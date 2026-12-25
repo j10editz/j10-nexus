@@ -116,7 +116,7 @@ export default function BookingPage() {
     if (!response?.ok) setError(data?.error || "That change was not saved. Please try again.");
     else if (data.told === "sent") setNotice("Done. The customer was told in the chat.");
     else if (data.told === "failed") setError("Saved, but J10 could not write to the customer. Call or message them yourself.");
-    else if (data.told === "no_chat" && status === "canceled") setNotice("Canceled. This booking has no chat, so tell the customer yourself.");
+    else if (data.told === "no_chat") setNotice(`${status === "canceled" ? "Canceled" : "Saved"}. J10 cannot reach this customer, so tell them yourself.`);
     await load();
   }
 

@@ -277,7 +277,7 @@ function Receptionist() {
             {tab === "booking" && (
               <div className={ui.form}>
                 {form.booking && <BookingRules rules={form.booking} services={form.services} onChange={(booking) => set({ booking })} />}
-                <Switch on={form.missed_call_text !== false} label="Text back missed calls" hint="Needs a Twilio number in Connections. At most one text a day to the same caller." onChange={(on) => set({ missed_call_text: on })} />
+                <Switch on={form.missed_call_text !== false} label="Text back missed calls" hint="Works once your text number is active. At most one text a day to the same caller." onChange={(on) => set({ missed_call_text: on })} />
                 <label className={ui.wide}>Booking page<input type="url" value={form.booking_link} onChange={(event) => set({ booking_link: event.target.value })} placeholder="https://" /><small>{form.booking?.enabled ? "Leave this empty while J10 books for you." : "If you already use a booking page, J10 sends customers there."}</small></label>
                 <label className={ui.wide}>When someone asks for a person<input value={form.escalation_instructions} onChange={(event) => set({ escalation_instructions: event.target.value })} /><small>J10 stops answering that customer and the conversation waits for you.</small></label>
                 <label className={ui.wide}>First message<textarea rows={2} value={form.welcome_message} onChange={(event) => set({ welcome_message: event.target.value })} placeholder="Leave this empty and J10 writes its own welcome." /></label>

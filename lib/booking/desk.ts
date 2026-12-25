@@ -66,6 +66,8 @@ interface Chat {
   config: BotConfiguration;
   /** The provider's id of the customer's message. */
   messageKey: string;
+  /** A website visitor can type anybody's number, so they only see what was booked in their own chat. */
+  thisChatOnly?: boolean;
 }
 
 function realDesk(chat: Chat, settings: ReturnType<typeof bookingSettings>, zone: string): BookingDesk {
@@ -135,7 +137,7 @@ function realDesk(chat: Chat, settings: ReturnType<typeof bookingSettings>, zone
         .gt("scheduled_at", new Date().toISOString())
         .order("scheduled_at")
         .limit(9);
-      query = contactId ? query.or(`thread_id.eq.${threadId},contact_id.eq.${contactId}`) : query.eq("thread_id", threadId);
+      query = contactId && !chat.thisChatOnly ? query.or(`thread_id.eq.${threadId},contact_id.eq.${contactId}`) : query.eq("thread_id", threadId);
       const { data, error } = await query;
       if (error) throw new Error(`The customer's bookings could not be read: ${error.message}`);
       return data.map((row) => ({ id: row.id, title: row.title, service: row.metadata?.service || row.title, at: new Date(row.scheduled_at), minutes: row.duration_minutes }));

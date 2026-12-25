@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 
 import Sheet from "@/components/dashboard/Sheet";
 import ui from "@/components/dashboard/ui.module.css";
@@ -9,12 +10,13 @@ import s from "@/app/dashboard/connections/connections.module.css";
 const FIELDS = [
   { key: "accountSid", label: "Account SID", placeholder: "AC…", type: "text" },
   { key: "authToken", label: "Auth Token", placeholder: "", type: "password" },
-  { key: "phoneNumber", label: "Your Twilio number", placeholder: "+15551234567", type: "tel" },
+  { key: "phoneNumber", label: "Phone number", placeholder: "+15551234567", type: "tel" },
 ] as const;
 
 export default function TwilioConnectModal({ onClose, onConnected }: { onClose: () => void; onConnected: () => void }) {
   const [values, setValues] = useState({ accountSid: "", authToken: "", phoneNumber: "" });
   const [saving, setSaving] = useState(false);
+  const [byHand, setByHand] = useState(false);
   const [error, setError] = useState("");
   const [urls, setUrls] = useState<{ sms: string; voice: string } | null>(null);
 
@@ -54,8 +56,21 @@ export default function TwilioConnectModal({ onClose, onConnected }: { onClose: 
     );
   }
 
+  if (!byHand) {
+    return (
+      <Sheet title="Text messages" note="Your number is included in your plan." onClose={onClose}>
+        <p className={s.text}>We set up your text number for you. There is no other account to open and nothing else to pay.</p>
+        <p className={s.text}>Phone carriers must approve the number before texts work. That can take days or weeks. Everything else in J10 works meanwhile.</p>
+        <div className={ui.sheetFoot}>
+          <button type="button" className={ui.plain} onClick={() => setByHand(true)}>I have the number details</button>
+          <Link href="/contact?topic=support" className="j10-gold-button">Ask for my number</Link>
+        </div>
+      </Sheet>
+    );
+  }
+
   return (
-    <Sheet title="Text messages" note="You find these three in your Twilio account." onClose={onClose}>
+    <Sheet title="Text messages" note="You find these three in the Twilio account." onClose={onClose}>
       <form onSubmit={connect}>
         {FIELDS.map((field) => (
           <label key={field.key} className={`${ui.field} ${s.field}`}>

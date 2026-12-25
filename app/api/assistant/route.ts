@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { callGeminiAPI } from "@/lib/ai/telegram-assistant";
+import { askAI } from "@/lib/ai/ask";
 import { answerFromRecords, nextQuestion, PRODUCT_GUIDE, setupSteps, type AssistantSnapshot } from "@/lib/assistant/answer";
 import { createServerSupabaseClient } from "@/lib/auth";
 import { planUsage } from "@/lib/billing/plan-caps";
@@ -31,7 +31,7 @@ async function loadSnapshot(workspaceId: string): Promise<AssistantSnapshot> {
   const supabase = createServerSupabaseClient();
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const [bot, integrations, unread, leads, bookings, subscription] = await Promise.all([
-    supabase.from("bot_configurations").select("services, business_hours").eq("workspace_id", workspaceId).maybeSingle(),
+    supabase.from("bot_configurations").select("*").eq("workspace_id", workspaceId).maybeSingle(),
     supabase.from("integrations").select("provider").eq("workspace_id", workspaceId).eq("status", "connected"),
     supabase.from("inbox_threads").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).gt("unread_count", 0),
     supabase.from("contacts").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).gte("created_at", weekAgo),
@@ -44,6 +44,7 @@ async function loadSnapshot(workspaceId: string): Promise<AssistantSnapshot> {
   if (failed?.error) throw new Error(failed.error.message);
 
   const channels = (integrations.data ?? []).map((row) => CHANNELS[row.provider]).filter(Boolean);
+  if (bot.data?.web_chat_on) channels.push("Website chat");
   return {
     channels: [...new Set(channels)],
     hasServices: Array.isArray(bot.data?.services) && bot.data.services.length > 0,
@@ -85,9 +86,8 @@ export async function POST(request: Request) {
     const known = answerFromRecords(question, await loadSnapshot(auth.context.workspace.id), timeZone);
     if (known) return NextResponse.json({ success: true, reply: known });
 
-    // Only the question goes to Gemini, with contact details removed. No customer records.
-    const key = process.env.GEMINI_API_KEY?.trim();
-    const text = key && mayUseAi(auth.context.workspace.id) ? await callGeminiAPI(key, question, PRODUCT_GUIDE) : null;
+    // Only the question goes to the AI, with contact details removed. No customer records.
+    const text = mayUseAi(auth.context.workspace.id) ? await askAI({ system: PRODUCT_GUIDE, message: question }) : null;
     return NextResponse.json({
       success: true,
       reply: text

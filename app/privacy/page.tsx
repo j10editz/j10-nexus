@@ -66,8 +66,9 @@ export default function PrivacyPage() {
           body: (
             <>
               <p>
-                Messages sent to an AI assistant, the business&apos;s setup text and recent conversation are sent to an AI
-                provider, mainly Google Gemini, to write a reply. Some workspace tools can use OpenAI when it is set up.
+                Messages sent to an AI assistant, the business&apos;s setup text and recent conversation are sent to
+                Cloudflare Workers AI to write a reply. Simple questions about hours, prices and services, and bookings, are answered
+                without an AI. Some workspace tools for the business&apos;s own team can use Google Gemini or OpenAI.
               </p>
               <p>
                 Before a customer message goes to the AI, we try to remove phone numbers, email addresses and card numbers.
@@ -75,8 +76,9 @@ export default function PrivacyPage() {
                 included, so please do not send sensitive information to an AI assistant.
               </p>
               <p>
-                The provider handles the text under its own terms. Depending on the provider plan in use, those terms may
-                allow the provider to review text and use it to improve its products.
+                Cloudflare states that it does not use this content to train AI models. Google Gemini and OpenAI handle text from the
+                team tools under their own terms, which, depending on the plan in use, may allow them to review it and use it to
+                improve their products.
               </p>
             </>
           ),
@@ -87,7 +89,8 @@ export default function PrivacyPage() {
             <ul className="space-y-2">
               <li><strong>Vercel:</strong> hosts the website and app.</li>
               <li><strong>Supabase:</strong> database and sign-in.</li>
-              <li><strong>Google Gemini</strong> and, where set up, <strong>OpenAI:</strong> AI replies and writing tools.</li>
+              <li><strong>Cloudflare:</strong> AI replies to customers.</li>
+              <li><strong>Google Gemini</strong> and, where set up, <strong>OpenAI:</strong> writing tools for the business&apos;s team.</li>
               <li><strong>Telegram, Meta (WhatsApp, Instagram), 360dialog and Twilio:</strong> carry messages on the channels a business connects.</li>
               <li><strong>Stripe:</strong> payments and invoices.</li>
               <li><strong>Resend:</strong> email, where it is set up.</li>
@@ -107,7 +110,8 @@ export default function PrivacyPage() {
           body: (
             <p>
               We use only what the service needs: cookies that keep you signed in, protect sign-in, and remember your current
-              workspace, plus browser storage for choices such as read notifications and unfinished forms. We do not use
+              workspace, plus browser storage for choices such as read notifications and unfinished forms. On a business&apos;s website chat, your browser
+              keeps a random code so you can see your own conversation again. We do not use
               advertising cookies, analytics trackers or session recording. If that changes, we will ask for your consent
               first where the law requires it.
             </p>

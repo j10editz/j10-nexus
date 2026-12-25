@@ -18,7 +18,7 @@ const stages=[
 const trades: IndustryPack[]=Object.values(INDUSTRY_PACKS);
 const products=[
   {title:"Command Center",detail:"See leads, conversations, bookings and activity together.",icon:LayoutDashboard},
-  {title:"Unified Inbox",detail:"Telegram, WhatsApp and SMS in one place, with instant takeover.",icon:Inbox},
+  {title:"Unified Inbox",detail:"Website chat, texts, WhatsApp and Telegram in one place, with instant takeover.",icon:Inbox},
   {title:"AI Receptionist",detail:"Answers from your services, prices and rules. Nothing invented.",icon:Cpu},
   {title:"Lead Center",detail:"Every customer and conversation, saved with contact details.",icon:Target},
   {title:"Booking",detail:"Your appointments on one simple schedule. You confirm every time.",icon:CalendarCheck},

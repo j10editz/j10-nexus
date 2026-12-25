@@ -580,6 +580,7 @@ export default function InboxPage() {
             </div>
 
             <footer className={s.composer}>
+              {activeThread.channel === "webchat" && <p className={s.notice} data-quiet>They see your reply while your website is open. If they left, call or email them.</p>}
               {notice && (
                 <p className={s.notice} data-bad={notice.bad || undefined} role={notice.bad ? "alert" : "status"}>
                   {notice.text}
@@ -622,7 +623,7 @@ export default function InboxPage() {
             <span className={s.avatar}>{initials(activeThread.contactName)}</span>
             <strong>{activeThread.contactName}</strong>
             {activeThread.company && activeThread.company !== activeThread.contactName && <small>{activeThread.company}</small>}
-            {isPhone(activeThread.contactIdentifier) && ["whatsapp", "sms"].includes(activeThread.channel) && (
+            {isPhone(activeThread.contactIdentifier) && ["whatsapp", "sms", "webchat"].includes(activeThread.channel) && (
               <a href={`tel:${activeThread.contactIdentifier.replace(/[^\d+]/g, "")}`}><Phone size={15} /> Call</a>
             )}
           </div>

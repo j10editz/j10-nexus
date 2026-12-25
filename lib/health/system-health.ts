@@ -1,3 +1,4 @@
+import { aiConfigured } from "@/lib/ai/ask";
 import { probeDatabaseReachability } from "./probe";
 
 export type ComponentStatus =
@@ -392,7 +393,9 @@ async function checkAI(checkedAt: string): Promise<ComponentHealth> {
     process.env.GOOGLE_API_KEY;
   const openAIKey = process.env.OPENAI_API_KEY;
 
-  if (!geminiKey && !openAIKey) {
+  const cloudflare = aiConfigured();
+
+  if (!cloudflare && !geminiKey && !openAIKey) {
     return {
       id: "ai",
       name: "AI Model Gateway",
@@ -406,7 +409,14 @@ async function checkAI(checkedAt: string): Promise<ComponentHealth> {
   try {
     let res: { ok: boolean; status: number; latencyMs: number } | null = null;
 
-    if (geminiKey) {
+    if (cloudflare) {
+      // Free model list. This is the AI that answers customers.
+      res = await safeFetchPing(
+        `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID!.trim()}/ai/models/search?per_page=1`,
+        { method: "GET", headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN!.trim()}` } },
+        1500
+      );
+    } else if (geminiKey) {
       // Free metadata list probe on Google Gemini API using header without query credentials
       res = await safeFetchPing(
         "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",

@@ -113,7 +113,7 @@ export async function GET(req: Request) {
         id: t.id,
         workspaceId: t.workspace_id,
         contactName: contact.name || "Unknown Contact",
-        contactIdentifier: contact.phone || contact.email || t.external_thread_id || "",
+        contactIdentifier: contact.phone || contact.email || t.metadata?.visitorContact || t.external_thread_id || "",
         company: contact.company || "",
         channel: t.channel,
         priority: t.priority,

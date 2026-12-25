@@ -1,4 +1,4 @@
-/** Security headers for every page. The public business page at /site may be embedded by its owner. */
+/** Security headers for every page. The public business page at /site and the chat window at /chat may be embedded by their owner. */
 export function securityHeaders({ dev = false, supabaseUrl }: { dev?: boolean; supabaseUrl?: string } = {}) {
   let supabase = "https://*.supabase.co wss://*.supabase.co";
   if (supabaseUrl) {
@@ -38,9 +38,9 @@ export function securityHeaders({ dev = false, supabaseUrl }: { dev?: boolean; s
 
   return [
     {
-      source: "/((?!site/).*)",
+      source: "/((?!site/|chat/).*)",
       headers: [...shared, { key: "Content-Security-Policy", value: csp("'none'") }, { key: "X-Frame-Options", value: "DENY" }],
     },
-    { source: "/site/:path*", headers: [...shared, { key: "Content-Security-Policy", value: csp("*") }] },
+    ...["/site/:path*", "/chat/:path*"].map((source) => ({ source, headers: [...shared, { key: "Content-Security-Policy", value: csp("*") }] })),
   ];
 }

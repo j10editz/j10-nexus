@@ -65,6 +65,8 @@ export async function tellCustomer(
         ...(thread.metadata?.business_connection_id ? { business_connection_id: thread.metadata.business_connection_id } : {}),
       },
     });
+    // The visitor may have closed the page, so the owner has to reach them another way.
+    if (thread.channel === "webchat") return "no_chat";
     return sent.success ? "sent" : "failed";
   } catch (error) {
     console.error("Booking message was not sent:", error instanceof Error ? error.message : "unknown error");

@@ -76,3 +76,5 @@
 .row{padding:14px 10px}.avatar{width:44px;height:44px}}
 @media(max-width:560px){.ai span{display:none}}
 @media(prefers-reduced-motion:reduce){.shell *{animation:none!important;transition:none!important}}
+
+.notice[data-quiet]{color:#a9a1b8}
