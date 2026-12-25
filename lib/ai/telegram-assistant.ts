@@ -61,6 +61,8 @@ export interface BotConfiguration {
   booking?: unknown;
   /** On unless the owner switched it off. */
   missed_call_text?: boolean;
+  /** Reviews and the morning summary. Read with followUpSettings(). */
+  follow_ups?: unknown;
   created_at?: string;
   updated_at?: string;
 }

@@ -54,6 +54,7 @@
 .person a{display:flex;align-items:center;gap:7px;height:36px;margin-top:12px;padding:0 16px;border-radius:11px;background:#ffffff12;font-size:13.5px;font-weight:600}.person a:hover{background:#ffffff1f}
 .facts{margin:0 22px;border-top:1px solid #ffffff12}.facts>div{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:48px;border-bottom:1px solid #ffffff12;font-size:13.5px}.facts dt{color:#8f879e}.facts dd{min-width:0;text-align:right;overflow-wrap:anywhere}
 .facts select{height:34px;padding:0 6px;border-radius:9px;background:#ffffff12;font-size:13.5px;color:#fff;color-scheme:dark;cursor:pointer}
+.estimate{margin:18px 22px 0;padding:14px 15px;border-radius:14px;background:#ffffff0a;font-size:13px;line-height:1.5;color:#a9a1b8}.estimate strong{display:block;font-size:13.5px;color:#f7f4fb}.estimate button{width:100%;min-height:40px;margin-top:11px;border-radius:11px;background:#ffffff14;font-size:13.5px;font-weight:620;color:#fff}.estimate button:hover:not(:disabled){background:#ffffff24}.estimate button:disabled{opacity:.5}.estimate small{display:block;margin-top:8px;color:#fda4af}
 .more{margin:18px 22px;font-size:13.5px;font-weight:600;color:#e9c573}.more:hover{color:#ffe9ad}
 
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}

@@ -42,7 +42,6 @@ export const dashboardNavigationSections: DashboardNavigationSection[] = [
   {
     title: "Grow",
     items: [
-      { id: "campaigns", label: "Campaigns", description: "Send an offer or news to many customers.", icon: "marketing", status: "ready", href: "/dashboard/marketing" },
       { id: "reviews", label: "Reviews", description: "Ask customers for a Google review.", icon: "review", status: "ready", href: "/dashboard/reviews" },
     ],
   },

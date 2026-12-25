@@ -36,14 +36,16 @@ export async function tellCustomer(
   booking: Pick<BookingRow, "workspace_id" | "thread_id" | "contact_id">,
   body: string,
   idempotencyKey: string,
+  /** Booking messages are marked so the AI never reads them. */
+  kind: Record<string, unknown> = { booking: true },
 ): Promise<"sent" | "no_chat" | "failed"> {
   if (!booking.thread_id) return "no_chat";
   const { data: thread } = await supabase
     .from("inbox_threads").select("channel, external_thread_id, contact_id, metadata").eq("id", booking.thread_id).eq("workspace_id", booking.workspace_id).maybeSingle();
   if (!thread) return "no_chat";
   if (thread.metadata?.optedOut === true) return "failed";
-  // WhatsApp only takes a free message within 24 hours of the customer's last one.
-  if (thread.channel === "whatsapp") {
+  // Meta only takes a free message within 24 hours of the customer's last one.
+  if (["whatsapp", "messenger", "instagram"].includes(thread.channel)) {
     const { data: last } = await supabase
       .from("inbox_messages").select("created_at").eq("workspace_id", booking.workspace_id).eq("thread_id", booking.thread_id).eq("direction", "inbound")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -59,7 +61,7 @@ export async function tellCustomer(
     const sent = await dispatchOmnichannelMessage(supabase, {
       workspaceId: booking.workspace_id, threadId: booking.thread_id, channel: thread.channel as InboxChannel, recipient: String(recipient), body,
       senderName: "J10", metadata: {
-        idempotencyKey, booking: true, keepUnread: true,
+        idempotencyKey, ...kind, keepUnread: true,
         ...(thread.metadata?.business_connection_id ? { business_connection_id: thread.metadata.business_connection_id } : {}),
       },
     });

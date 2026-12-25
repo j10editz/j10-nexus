@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getActiveWorkspaceContext } from "@/lib/workspaces/server";
-import { createServerSupabaseClient } from "@/lib/auth";
+import { createAdminSupabaseClient, createServerSupabaseClient } from "@/lib/auth";
 
 export async function GET(
   req: Request,
@@ -77,6 +77,14 @@ export async function GET(
       .eq("workspace_id", wsId)
       .order("created_at", { ascending: false });
 
+    // The table is closed to browsers. The conversation was checked above.
+    const { data: estimate } = await createAdminSupabaseClient()
+      .from("estimate_follow_ups")
+      .select("sent_at, status")
+      .eq("thread_id", threadId)
+      .eq("workspace_id", wsId)
+      .maybeSingle();
+
     // 4. Mark unread_count = 0
     if (thread.unread_count > 0) {
       await supabase
@@ -116,6 +124,7 @@ export async function GET(
       metadata: thread.metadata || {},
       messages,
       checkouts: checkouts || [],
+      estimate: estimate ? { sentAt: estimate.sent_at, status: estimate.status } : null,
     };
 
     return NextResponse.json({

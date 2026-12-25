@@ -10,6 +10,7 @@ import {
   createAutomationBridgeServiceClient,
 } from "@/lib/automation/bridge-auth";
 import { runBookingWorker } from "@/lib/booking/worker";
+import { runFollowUpWorker } from "@/lib/follow-ups/worker";
 import { runDueCampaigns } from "@/lib/marketing/broadcast";
 import { isAuthorizedWorkerRequest } from "@/lib/workers/auth";
 import { requireApiWorkspaceContext } from "@/lib/workspaces/server";
@@ -157,7 +158,9 @@ export async function POST(
         })
       : null;
 
-    const bookings = isWorker ? await runBookingWorker(supabase) : null;
+    const [bookings, followUps] = isWorker
+      ? await Promise.all([runBookingWorker(supabase), runFollowUpWorker(supabase)])
+      : [null, null];
 
     const schedulerStartedAt =
       new Date();
@@ -264,6 +267,7 @@ export async function POST(
 
         campaigns,
         bookings,
+        followUps,
 
         scheduler: {
           checkedAt:
@@ -929,6 +933,7 @@ export async function POST(
 
       campaigns,
       bookings,
+      followUps,
 
       scheduler: {
         checkedAt:

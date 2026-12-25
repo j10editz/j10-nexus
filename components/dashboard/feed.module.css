@@ -9,3 +9,4 @@
 @keyframes grow{from{transform:scaleX(0)}}
 @media(max-width:899px){.links{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.item,.link{padding-left:18px;padding-right:16px}}
+.digest{margin-top:20px}.digest>button{width:100%}

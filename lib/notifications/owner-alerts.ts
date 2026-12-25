@@ -6,7 +6,7 @@ export interface OwnerAlert {
   title: string;
   /** Goes to the dashboard and to email, so never put customer details here. */
   message: string;
-  type: "handoff" | "billing" | "ai" | "booking";
+  type: "handoff" | "billing" | "ai" | "booking" | "estimate" | "review" | "digest";
   href?: string;
   needsAttention?: boolean;
   /** The same alert is sent once per window. */

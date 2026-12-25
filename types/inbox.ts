@@ -75,6 +75,7 @@ export interface InboxThread {
   lastMessageSnippet: string;
   lastMessageTimestamp: string;
   messages: InboxMessage[];
+  estimate?: { sentAt: string; status: "open" | "answered" | "closed" } | null;
   // Tier 3 SLA attributes
   slaStatus?: SlaStatus;
   slaPolicyId?: string;

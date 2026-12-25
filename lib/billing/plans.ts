@@ -116,7 +116,7 @@ export const PLANS: PlanDefinition[] = [
       "Books into your real free times, never two customers in one place",
       "Reminders before each booking",
       "Missed-call text-back, with your own Twilio number",
-      "Estimate follow-up and Google review requests (rolling out to founding clients)",
+      "Estimate follow-up, Google review requests, and a morning summary",
       `${CONVERSATIONS_PER_MONTH} AI conversations and ${SMS_SEGMENTS_PER_MONTH} text segments a month`,
       "No contract, cancel any time",
     ],

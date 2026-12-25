@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import f from "@/components/dashboard/feed.module.css";
 import ui from "@/components/dashboard/ui.module.css";
+import { Switch } from "@/app/dashboard/bot-setup/BookingRules";
 import { timeAgo } from "@/lib/dashboard/time-ago";
 
 type NotificationItem = {
@@ -33,6 +34,9 @@ export default function NotificationsPage() {
   const [failed, setFailed] = useState(false);
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [onlyOpen, setOnlyOpen] = useState(false);
+  /** Null until the saved choice is known. */
+  const [digest, setDigest] = useState<boolean | null>(null);
+  const [digestFailed, setDigestFailed] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -49,7 +53,20 @@ export default function NotificationsPage() {
   useEffect(() => {
     setReadIds(savedReadIds());
     void load();
+    void fetch("/api/follow-ups", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((data) => data.success && setDigest(data.settings.digest))
+      .catch(() => undefined);
   }, [load]);
+
+  async function saveDigest(on: boolean) {
+    setDigest(on);
+    const saved = await fetch("/api/follow-ups", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ digest: on }) })
+      .then((response) => response.ok)
+      .catch(() => false);
+    if (!saved) setDigest(!on);
+    setDigestFailed(!saved);
+  }
 
   function markRead(ids: string[]) {
     const next = new Set([...readIds, ...ids]);
@@ -74,6 +91,13 @@ export default function NotificationsPage() {
         </div>
         {unread.length > 0 && <button type="button" className={ui.plain} onClick={() => markRead(all.map((item) => item.id))}>Mark all as read</button>}
       </header>
+
+      {digest !== null && (
+        <div className={f.digest}>
+          <Switch on={digest} label="Morning summary" hint="Today's bookings, yesterday's numbers and what waits for you. Around 8 AM, skipped on quiet days." onChange={(on) => void saveDigest(on)} />
+          {digestFailed && <p className={ui.error} role="alert">That did not save. Only an owner, admin or manager can change it.</p>}
+        </div>
+      )}
 
       {all.length > 0 && (
         <div className={ui.toolbar}>

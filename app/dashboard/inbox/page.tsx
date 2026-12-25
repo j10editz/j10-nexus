@@ -20,6 +20,11 @@ const SHOW: { id: Show; label: string }[] = [
   { id: "yours", label: "Needs you" },
 ];
 
+/** Where J10 can write to a customer, or remind the owner to. */
+const ESTIMATE_CHANNELS: InboxChannel[] = ["telegram", "sms", "whatsapp", "messenger", "instagram"];
+const META_CHANNELS: InboxChannel[] = ["whatsapp", "messenger", "instagram"];
+const DAY = 86_400_000;
+
 /** While someone types, the server is told at most this often. */
 const TYPING_EVERY_MS = 4000;
 
@@ -55,7 +60,7 @@ function when(value: string) {
 /** Replies written by the assistant are marked when they are stored. Older ones only carry its name. */
 function isFromAI(message: InboxMessage) {
   const { isAiGenerated, is_ai_generated } = message.metadata ?? {};
-  return Boolean(isAiGenerated || is_ai_generated) || /^(AI Receptionist|Missed-call text-back)$|\(24\/7 Assistant\)$/.test(message.senderName);
+  return Boolean(isAiGenerated || is_ai_generated) || /^(AI Receptionist|Missed-call text-back|J10)$|\(24\/7 Assistant\)$/.test(message.senderName);
 }
 
 export default function InboxPage() {
@@ -75,6 +80,8 @@ export default function InboxPage() {
   const [isSending, setIsSending] = useState(false);
   const [notice, setNotice] = useState<{ text: string; bad?: boolean } | null>(null);
   const [aiBotEnabled, setAiBotEnabled] = useState(true);
+  const [savingEstimate, setSavingEstimate] = useState(false);
+  const [estimateFailed, setEstimateFailed] = useState(false);
 
   const stream = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -285,6 +292,7 @@ export default function InboxPage() {
   useEffect(() => {
     setIsLockOverridden(false);
     setNotice(null);
+    setEstimateFailed(false);
   }, [selectedThreadId]);
 
   useEffect(() => {
@@ -351,6 +359,27 @@ export default function InboxPage() {
     } catch {
       place(before);
       setNotice({ text: "The stage did not save. Try again.", bad: true });
+    }
+  }
+
+  async function handleEstimate(action: "sent" | "stop") {
+    if (!activeThread || savingEstimate) return;
+    const { id } = activeThread;
+    setSavingEstimate(true);
+    try {
+      const res = await fetch(`/api/inbox/threads/${id}/estimate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error();
+      setThreads((prev) => prev.map((t) => (t.id === id ? { ...t, estimate: data.estimate, ...(action === "sent" ? { dealStage: "proposal" as const } : {}) } : t)));
+      setEstimateFailed(false);
+    } catch {
+      setEstimateFailed(true);
+    } finally {
+      setSavingEstimate(false);
     }
   }
 
@@ -609,6 +638,22 @@ export default function InboxPage() {
               </dd>
             </div>
           </dl>
+          {ESTIMATE_CHANNELS.includes(activeThread.channel) && (
+            <div className={s.estimate}>
+              {activeThread.estimate?.status === "open" ? (
+                <>
+                  <p><strong>Waiting on your estimate</strong>{META_CHANNELS.includes(activeThread.channel) ? "J10 reminds you" : "J10 checks in"} on {day(new Date(Date.parse(activeThread.estimate.sentAt) + 2 * DAY).toISOString())} and {day(new Date(Date.parse(activeThread.estimate.sentAt) + 5 * DAY).toISOString())}, unless they answer first.</p>
+                  <button type="button" disabled={savingEstimate} onClick={() => void handleEstimate("stop")}>Stop</button>
+                </>
+              ) : (
+                <>
+                  <p>{activeThread.estimate?.status === "answered" && <strong>They answered your estimate</strong>}{META_CHANNELS.includes(activeThread.channel) ? `J10 reminds you after 2 and 5 days. ${channelName(activeThread.channel)} does not let it write first.` : "J10 checks in after 2 and 5 days, and stops when they answer."}</p>
+                  <button type="button" disabled={savingEstimate} onClick={() => void handleEstimate("sent")}>I sent an estimate</button>
+                </>
+              )}
+              {estimateFailed && <small role="alert">That did not save. Try again.</small>}
+            </div>
+          )}
           <Link href="/dashboard/crm" className={s.more}>Open in Lead Center</Link>
         </aside>
       )}
