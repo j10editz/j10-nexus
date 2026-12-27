@@ -9,7 +9,7 @@ vi.mock("@/lib/notifications/owner-alerts", () => ({ alertWorkspaceOwners: alert
 
 import { openChat, readReach, receiveChat } from "@/lib/web-chat/service";
 
-const chat = { id: "c", workspaceId: "w", business: "Glow", privacyUrl: "/privacy" };
+const chat = { id: "c", workspaceId: "w", business: "Glow", privacyUrl: "/privacy", services: ["Haircut"] };
 const visitor = "a".repeat(64);
 const key = "11111111-1111-4111-8111-111111111111";
 
@@ -76,6 +76,22 @@ describe("website chat", () => {
     await receiveChat(client, chat, { visitor, key, text: "hi", name: "Ana", reach: "305-555-0177" });
     expect(written[0].row).toMatchObject({ phone: "+13055550177", source: "webchat" });
     expect(answer).toHaveBeenCalledWith(expect.objectContaining({ channel: "webchat", inboundText: "hi" }));
+  });
+
+  it("sends a quote request to the owner, never to the AI", async () => {
+    const { client, written } = database();
+    const person = { visitor, key, name: "Ana", reach: "305-555-0177" };
+    await receiveChat(client, chat, { ...person, text: "Long hair", quote: { service: "Haircut" } });
+    expect(written.find((item) => item.table === "inbox_messages")!.row.content).toBe("Quote request: Haircut\nLong hair");
+    expect(answer).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledWith(client, expect.objectContaining({ title: "New quote request" }));
+    // Alerts leave J10, so they never carry what the customer wrote.
+    expect(JSON.stringify(alert.mock.calls[0][1])).not.toMatch(/Ana|0177|Long hair/);
+
+    const other = database();
+    await receiveChat(other.client, chat, { ...person, text: "Hi", quote: { service: "Something made up" } });
+    expect(other.written.find((item) => item.table === "inbox_messages")!.row.content).toBe("Quote request\nHi");
+    await expect(receiveChat(client, chat, { ...person, text: " ", quote: { service: "Haircut" } })).rejects.toThrow("message");
   });
 
   it("asks who is writing before it saves anything", async () => {

@@ -16,3 +16,10 @@
 .closed{display:grid;place-content:center;gap:6px;min-height:100dvh;padding:24px;background:#fff;text-align:center;color:#1d1926}.closed h1{font-size:21px;font-weight:680}.closed p{font-size:15px;color:#6f677d}
 @keyframes dot{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-4px);opacity:1}}
 @media(prefers-reduced-motion:reduce){.typing i{animation:none}}
+.quote{width:100%;min-height:100dvh;padding:24px max(20px,calc(50% - 260px));background:#fff;color:#1d1926;color-scheme:light}.quote h1{font-size:23px;font-weight:680;letter-spacing:-.02em}.quote>p{margin-top:3px;font-size:15px;color:#6f677d;overflow-wrap:anywhere}
+.fields{position:relative;display:grid;gap:14px;margin-top:20px}.fields label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.fields :is(input,select,textarea){width:100%;min-width:0;padding:11px 14px;border:1px solid #cfc9d9;border-radius:14px;background:#fff;font-size:16px;font-weight:400;line-height:1.4;color:#1d1926}.fields textarea{resize:vertical}
+.fields :is(input,select,textarea,button,a):focus-visible,.next:focus-visible{outline:2px solid #6b4fc4;outline-offset:1px}
+.fields button,.next{min-height:48px;padding:12px 18px;border-radius:14px;background:#1b1526;font-size:16px;font-weight:650;color:#fff}.fields button:disabled{opacity:.6}.fields .error{text-align:left}
+.fields .trap{position:absolute;left:-9999px;width:1px;height:1px}
+.next{justify-self:center;margin-top:14px}

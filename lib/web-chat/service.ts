@@ -23,6 +23,7 @@ export interface WebChat {
   workspaceId: string;
   business: string;
   privacyUrl: string;
+  services: string[];
 }
 
 export interface ChatLine {
@@ -36,7 +37,7 @@ export interface ChatLine {
 export async function openChat(supabase: SupabaseClient, id: string): Promise<WebChat | null> {
   if (!UUID.test(id)) return null;
   const { data, error } = await supabase
-    .from("bot_configurations").select("workspace_id, business_name, privacy_policy_url, workspaces(name, brand_name)")
+    .from("bot_configurations").select("workspace_id, business_name, privacy_policy_url, services, workspaces(name, brand_name)")
     .eq("web_chat_id", id).eq("web_chat_on", true).maybeSingle();
   if (error) throw new Error(`The chat could not be read: ${error.message}`);
   if (!data) return null;
@@ -44,6 +45,7 @@ export async function openChat(supabase: SupabaseClient, id: string): Promise<We
   return {
     id, workspaceId: data.workspace_id, business: data.business_name || owner?.brand_name || owner?.name || "Our team",
     privacyUrl: /^https:\/\//.test(data.privacy_policy_url ?? "") ? data.privacy_policy_url : "/privacy",
+    services: [...new Set((Array.isArray(data.services) ? data.services : []).map((service: { name?: unknown }) => String(service?.name ?? "").trim()).filter(Boolean))].slice(0, 40),
   };
 }
 
@@ -123,9 +125,11 @@ async function startThread(supabase: SupabaseClient, chat: WebChat, visitor: str
 export async function receiveChat(
   supabase: SupabaseClient,
   chat: WebChat,
-  message: { visitor: string; key: string; text: string; name?: string; reach?: string },
+  message: { visitor: string; key: string; text: string; name?: string; reach?: string; quote?: { service: string } },
 ) {
-  const text = message.text.trim().slice(0, 1000);
+  const typed = message.text.trim().slice(0, 1000);
+  const service = message.quote && chat.services.includes(message.quote.service) ? `: ${message.quote.service}` : "";
+  const text = message.quote && typed ? `Quote request${service}\n${typed}` : typed;
   if (!text || !UUID.test(message.key)) throw new ChatError("Write a message first.", 400);
   let thread = await threadOf(supabase, chat, message.visitor);
   if (!thread) {
@@ -154,6 +158,15 @@ export async function receiveChat(
     .from("inbox_threads")
     .update({ last_message_at: now, updated_at: now, unread_count: (thread.unread_count ?? 0) + 1, status: "active", metadata: { ...thread.metadata, lastMessageSnippet: text.slice(0, 140) } })
     .eq("id", thread.id).eq("workspace_id", chat.workspaceId);
+
+  // A price is the business's to give, so a quote request waits for a person.
+  if (message.quote) {
+    await alertWorkspaceOwners(supabase, {
+      workspaceId: chat.workspaceId, type: "estimate", title: "New quote request",
+      message: "Someone asked for a price on your website. Open your inbox to reply.", dedupeKey: `quote:${externalId}`,
+    });
+    return;
+  }
 
   try {
     const result = await generateAndSendWhatsAppAIResponse({

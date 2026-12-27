@@ -54,7 +54,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const chat = await openChat(supabase, (await params).id);
     if (!chat) return reply({ success: false, error: "This chat is closed." }, 404);
     const visitor = request.headers.get("x-j10-visitor") ?? "";
-    await receiveChat(supabase, chat, { visitor, key: text("key"), text: text("text"), name: text("name"), reach: text("reach") });
+    await receiveChat(supabase, chat, { visitor, key: text("key"), text: text("text"), name: text("name"), reach: text("reach"), quote: body.quote === true ? { service: text("service") } : undefined });
     return reply({ success: true, messages: await readChat(supabase, chat, visitor) });
   } catch (error) {
     return failed(error);
