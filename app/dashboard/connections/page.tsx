@@ -143,7 +143,9 @@ export default function ConnectionsPage() {
     if (query.get("provider") !== "google-calendar") return;
     setNote(query.get("integration_oauth") === "success"
       ? { text: "Google Calendar is connected. Turn on Take bookings in AI Receptionist, Booking." }
-      : { text: "Google Calendar was not connected. Try again, and allow both permissions Google asks for.", bad: true });
+      : ["INTEGRATION_OAUTH_PERMISSION_MISSING", "INTEGRATION_OAUTH_PROVIDER_ERROR"].includes(query.get("integration_oauth_code") ?? "")
+        ? { text: "Google Calendar was not connected. Try again, and allow both permissions Google asks for.", bad: true }
+        : { text: "J10 could not finish connecting Google Calendar. Try again. If it happens twice, contact support.", bad: true });
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
 

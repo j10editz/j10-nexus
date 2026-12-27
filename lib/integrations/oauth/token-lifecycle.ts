@@ -830,6 +830,10 @@ export async function storeIntegrationOAuthTokenSet(
       "INTEGRATION_OAUTH_STORAGE_ERROR",
       "J10 could not securely store the OAuth token set.",
       500,
+      {
+        cause:
+          (error as { code?: unknown } | null)?.code,
+      },
     );
   }
 }

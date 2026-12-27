@@ -22,6 +22,10 @@ import type {
 } from "@/types/integration-oauth";
 
 import {
+  createAdminSupabaseClient,
+} from "@/lib/auth";
+
+import {
   createIntegrationApiClient,
   getAuthenticatedIntegrationUser,
   loadMemberIntegration,
@@ -480,8 +484,27 @@ export async function GET(
         },
       );
 
+    // Google lets people untick a permission and still returns a token.
+    const missingScopes =
+      connection.providerId.startsWith("google-") || connection.providerId === "gmail"
+        ? runtime.definition.scopes.filter((scope) => !tokenSet.scopes.includes(scope))
+        : [];
+
+    if (missingScopes.length > 0) {
+      await recordProviderAuthorizationFailure(supabase, user.id, connection, "permission_missing");
+      return createCallbackRedirect(
+        request,
+        transaction.returnTo,
+        "error",
+        connection.providerId,
+        "INTEGRATION_OAUTH_PERMISSION_MISSING",
+      );
+    }
+
+    // The admin role was checked above. The user's own client may only save secrets on
+    // connections they created, so a second admin could not reconnect.
     await storeIntegrationOAuthTokenSet(
-      supabase,
+      createAdminSupabaseClient(),
       connection.workspaceId,
       connection.id,
       tokenSet,
@@ -595,6 +618,10 @@ export async function GET(
             getPublicErrorCode(
               error,
             ),
+          cause:
+            error instanceof IntegrationOAuthTokenError
+              ? error.details?.cause
+              : undefined,
         },
       );
 
