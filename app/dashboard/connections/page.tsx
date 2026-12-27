@@ -79,7 +79,7 @@ function webChatChannel(chat: any): Channel {
   const base = { kind: "webchat", logo: "webchat", name: "Website chat", id: chat.id ?? undefined } as const;
   return chat.on
     ? { ...base, state: "on", detail: "J10 answers visitors on your website." }
-    : { ...base, state: "off", detail: "A chat button for your website. No website? Share a link." };
+    : { ...base, state: "off", detail: "A chat button and a quote form for your website. No website? Share a link." };
 }
 
 function calendarChannel(row: any): Channel {
