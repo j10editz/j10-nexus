@@ -25,7 +25,7 @@ export interface BookingState {
   detail?: string;
   /** The booking being moved or canceled. */
   booking?: string;
-  open?: { id: string; label: string; service: string; at: string; minutes: number }[];
+  open?: { id: string; label: string; service: string; at: string; minutes: number; confirmed?: boolean }[];
   move?: boolean;
   missed?: number;
 }
@@ -36,6 +36,8 @@ export interface OpenBooking {
   service: string;
   at: Date;
   minutes: number;
+  /** The customer already heard yes once, so a deposit is not asked again. */
+  confirmed?: boolean;
   name?: string;
   detail?: string;
 }
@@ -70,6 +72,11 @@ export interface BookingTurn {
   now: Date;
   desk: BookingDesk;
 }
+
+export const DEPOSIT = {
+  en: (link: string) => `Please pay the deposit here: ${link}`,
+  es: (link: string) => `Por favor, pague el depósito aquí: ${link}`,
+};
 
 const HOURS_KEPT = 24;
 const SAY = {
@@ -243,7 +250,8 @@ export async function bookingTurn(turn: BookingTurn): Promise<BookingResult | nu
     });
     if (result === "full") return next(say.taken);
     const what = `${service || say.appointment}, ${sayWhen(at, zone, state.lang)}${state.name ? `, ${say.for} ${state.name}` : ""}`;
-    return done(result === "booked" ? say.booked(what) : say.pending(what));
+    if (result === "pending") return done(say.pending(what));
+    return done(settings.depositLink && !old?.confirmed ? `${say.booked(what)}\n${DEPOSIT[state.lang](settings.depositLink)}` : say.booked(what));
   }
 
   const start = async () => {
@@ -260,7 +268,7 @@ export async function bookingTurn(turn: BookingTurn): Promise<BookingResult | nu
     const open = await desk.upcoming();
     if (!open.length) return done(say.noBooking);
     state.open = open.slice(0, 9).map((item) => ({
-      id: item.id, service: item.service, at: item.at.toISOString(), minutes: item.minutes, label: `${item.service || say.appointment}, ${sayWhen(item.at, zone, state.lang)}`,
+      id: item.id, service: item.service, at: item.at.toISOString(), minutes: item.minutes, confirmed: item.confirmed, label: `${item.service || say.appointment}, ${sayWhen(item.at, zone, state.lang)}`,
     }));
     state.move = kind === "move" ? true : kind === "cancel" ? false : undefined;
     if (open.length > 1) return ask("which", `${say.which}\n${list(state.open.map((item) => item.label))}`);

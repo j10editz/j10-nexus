@@ -3,7 +3,7 @@
 import { Plus, X } from "lucide-react";
 
 import ui from "@/components/dashboard/ui.module.css";
-import { serviceMinutes, type BookingSettings, type OpenRange } from "@/lib/booking/settings";
+import { serviceMinutes, stripeLink, type BookingSettings, type OpenRange } from "@/lib/booking/settings";
 import s from "./receptionist.module.css";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -18,6 +18,7 @@ const fromInput = (text: string) => {
   const total = hour * 60 + minute;
   return total === 1439 ? 1440 : total;
 };
+export const BAD_DEPOSIT_LINK = "This is not a live Stripe payment link. It starts with https://buy.stripe.com/ and has no \"test\" in it.";
 const options = (list: number[], current: number) => [...new Set([...list, current])].sort((a, b) => a - b);
 
 export function Switch({ on, label, hint, onChange }: { on: boolean; label: string; hint: string; onChange: (on: boolean) => void }) {
@@ -88,6 +89,13 @@ export default function BookingRules({ rules, services, onChange }: { rules: Boo
           <label>
             Shortest notice
             <select value={rules.noticeMinutes} onChange={(event) => set({ noticeMinutes: Number(event.target.value) })}>{!NOTICE.some(([minutes]) => minutes === rules.noticeMinutes) && <option value={rules.noticeMinutes}>{say(rules.noticeMinutes)}</option>}{NOTICE.map(([minutes, label]) => <option key={minutes} value={minutes}>{label}</option>)}</select>
+          </label>
+          <label className={ui.wide}>
+            Deposit link (optional)
+            <input type="url" value={rules.depositLink} placeholder="https://buy.stripe.com/..." onChange={(event) => set({ depositLink: event.target.value })} />
+            {rules.depositLink.trim() && !stripeLink(rules.depositLink)
+              ? <small role="alert">{BAD_DEPOSIT_LINK}</small>
+              : <small>In your own Stripe account, open Payment Links, create one for your deposit and paste it here. J10 sends it when a booking is confirmed. The money goes straight to you. Check in Stripe who paid.</small>}
           </label>
           <label>
             Add a day off

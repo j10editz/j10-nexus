@@ -8,6 +8,9 @@ import { visitorSecret } from "./visitor";
 
 const POLL = 4000;
 
+/** Makes web addresses from the business clickable. */
+const withLinks = (text: string) => text.split(/(https:\/\/\S*[^\s.,;:!?)\]"'])/).map((part, index) => (index % 2 ? <a key={index} href={part} target="_blank" rel="noopener noreferrer nofollow">{part}</a> : part));
+
 export default function ChatWindow({ id, business, privacyUrl }: { id: string; business: string; privacyUrl: string }) {
   const [lines, setLines] = useState<ChatLine[] | null>(null);
   const [waiting, setWaiting] = useState<ChatLine | null>(null);
@@ -92,7 +95,7 @@ export default function ChatWindow({ id, business, privacyUrl }: { id: string; b
 
       <div className={s.lines} role="log" aria-live="polite">
         <p className={s.line} data-from="business">Hi! How can we help?</p>
-        {shown.map((line) => <p key={line.id} className={s.line} data-from={line.from} data-unsent={line === unsent || undefined}>{line.text}</p>)}
+        {shown.map((line) => <p key={line.id} className={s.line} data-from={line.from} data-unsent={line === unsent || undefined}>{line.from === "visitor" ? line.text : withLinks(line.text)}</p>)}
         {waiting && <p className={`${s.line} ${s.typing}`} data-from="business" aria-label="Writing a reply"><i /><i /><i /></p>}
         {error && <p className={s.error} role="alert">{error}{unsent && <button type="button" onClick={() => void send(unsent)}>Send again</button>}</p>}
         <div ref={end} />

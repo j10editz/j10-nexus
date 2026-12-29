@@ -4,6 +4,7 @@ import { createAdminSupabaseClient, createServerSupabaseClient } from "@/lib/aut
 import { getWorkspaceBotConfig } from "@/lib/ai/telegram-assistant";
 import { validTimeZone } from "@/lib/ai/clock";
 import { reserveBooking } from "@/lib/booking/desk";
+import { DEPOSIT } from "@/lib/booking/flow";
 import { bookingSettings } from "@/lib/booking/settings";
 import { sayWhen } from "@/lib/booking/time";
 import { tellCustomer, type BookingRow } from "@/lib/booking/worker";
@@ -118,7 +119,10 @@ export async function PATCH(req: Request) {
       const { config, brandName } = await getWorkspaceBotConfig(supabase, workspaceId);
       const lang = booking.metadata?.lang === "es" ? "es" : "en";
       const what = `${booking.metadata?.service || (lang === "es" ? "Cita" : "Appointment")}, ${sayWhen(new Date(booking.scheduled_at), validTimeZone(config.timezone) ?? "UTC", lang)}`;
-      told = await tellCustomer(createAdminSupabaseClient(), booking, NEWS[lang][body.status as "scheduled" | "canceled"](config.business_name || brandName, what), `booking:${booking.id}:${body.status}`);
+      const news = NEWS[lang][body.status as "scheduled" | "canceled"](config.business_name || brandName, what);
+      const { depositLink } = bookingSettings(config.booking);
+      const deposit = body.status === "scheduled" && depositLink && !booking.metadata?.confirmed ? `\n${DEPOSIT[lang](depositLink)}` : "";
+      told = await tellCustomer(createAdminSupabaseClient(), booking, news + deposit, `booking:${booking.id}:${body.status}`);
     }
     return NextResponse.json({ success: true, booking, told });
   } catch (error) {

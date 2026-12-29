@@ -10,9 +10,9 @@ import J10Face from "@/components/brand/J10Face";
 import J10ThinkingState from "@/components/dashboard/J10ThinkingState";
 import ui from "@/components/dashboard/ui.module.css";
 import { INDUSTRY_OPTIONS, INDUSTRY_PACKS, industryId, type IndustryPack } from "@/lib/industries/packs";
-import { bookingSettings, type BookingSettings } from "@/lib/booking/settings";
+import { bookingSettings, stripeLink, type BookingSettings } from "@/lib/booking/settings";
 import type { BookingState } from "@/lib/booking/flow";
-import BookingRules, { Switch } from "./BookingRules";
+import BookingRules, { BAD_DEPOSIT_LINK, Switch } from "./BookingRules";
 import s from "./receptionist.module.css";
 
 type ServiceItem = { name: string; price: string; duration?: string; description: string };
@@ -149,6 +149,10 @@ function Receptionist() {
     }
     if (form.booking?.hours.some((ranges) => ranges.some(([start, end], index) => start >= end || (ranges[index + 1]?.[0] ?? 1440) < end))) {
       setNotice({ text: "Check the booking hours. A day closes before it opens, or two times overlap.", bad: true });
+      return;
+    }
+    if (form.booking?.depositLink.trim() && !stripeLink(form.booking.depositLink)) {
+      setNotice({ text: `Check the deposit link in Booking. ${BAD_DEPOSIT_LINK}`, bad: true });
       return;
     }
     if (form.booking?.enabled && !form.booking.hours.some((ranges) => ranges.length)) {

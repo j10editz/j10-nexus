@@ -15,6 +15,8 @@ export interface BookingSettings {
   /** One entry per weekday, Sunday first. An empty list is a closed day. */
   hours: OpenRange[][];
   daysOff: string[];
+  /** The business's own Stripe payment link. Empty: no deposit is asked. */
+  depositLink: string;
 }
 
 const WORKDAY: OpenRange[] = [[540, 1020]];
@@ -27,6 +29,7 @@ export const DEFAULT_BOOKING: BookingSettings = {
   length: 60,
   hours: [[], WORKDAY, WORKDAY, WORKDAY, WORKDAY, WORKDAY, []],
   daysOff: [],
+  depositLink: "",
 };
 
 function whole(value: unknown, min: number, max: number, otherwise: number) {
@@ -39,6 +42,12 @@ const isDay = (day: string) => {
   const date = new Date(`${day}T12:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day;
 };
+
+/** Only a live Stripe payment link is ever sent to a customer. Anything else becomes empty. */
+export function stripeLink(value: unknown) {
+  const link = String(value ?? "").trim().match(/^https:\/\/buy\.stripe\.com\/([A-Za-z0-9_]{6,100})\/?(?:\?.*)?$/);
+  return link && !link[1].startsWith("test_") ? `https://buy.stripe.com/${link[1]}` : "";
+}
 
 /** Everything saved or typed goes through here, so a damaged value can never open a wrong time. */
 export function bookingSettings(saved: unknown): BookingSettings {
@@ -63,6 +72,7 @@ export function bookingSettings(saved: unknown): BookingSettings {
     daysOff: (Array.isArray(raw.daysOff) ? raw.daysOff : [])
       .filter((day): day is string => typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) && isDay(day))
       .slice(0, 200),
+    depositLink: stripeLink(raw.depositLink),
   };
 }
 

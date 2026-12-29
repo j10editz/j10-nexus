@@ -23,7 +23,7 @@ export interface BookingRow {
   scheduled_at: string;
   duration_minutes: number;
   status: string;
-  metadata: { service?: string; lang?: Lang } | null;
+  metadata: { service?: string; lang?: Lang; confirmed?: boolean } | null;
   created_at: string;
   day_reminder_at: string | null;
   hour_reminder_at: string | null;

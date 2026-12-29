@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bookingTurn, type BookingDesk, type BookingRequest, type BookingState } from "@/lib/booking/flow";
-import { bookingSettings, serviceMinutes } from "@/lib/booking/settings";
+import { bookingSettings, serviceMinutes, stripeLink } from "@/lib/booking/settings";
 import { busiest, freeSlots, isFree, type Busy } from "@/lib/booking/slots";
 import { momentOf, sayWhen } from "@/lib/booking/time";
 
@@ -10,7 +10,7 @@ const now = new Date("2026-12-30T15:00:00Z");
 const settings = bookingSettings({ enabled: true });
 
 /** A customer talking to the bot. Keeps the state the way the inbox thread does. */
-function customer(options: { busy?: Busy[]; name?: string; industry?: string; services?: { name: string; duration?: string }[]; full?: number; upcoming?: Awaited<ReturnType<BookingDesk["upcoming"]>>; pending?: boolean } = {}) {
+function customer(options: { busy?: Busy[]; name?: string; industry?: string; services?: { name: string; duration?: string }[]; full?: number; upcoming?: Awaited<ReturnType<BookingDesk["upcoming"]>>; pending?: boolean; depositLink?: string } = {}) {
   let state: BookingState | null = null;
   let full = options.full ?? 0;
   const booked: BookingRequest[] = [];
@@ -30,7 +30,7 @@ function customer(options: { busy?: Busy[]; name?: string; industry?: string; se
     get state() { return state; },
     async say(text: string) {
       const result = await bookingTurn({
-        text, state, settings, zone, now, desk, industry: options.industry ?? "general", contactName: options.name ?? "Maria Lopez",
+        text, state, settings: { ...settings, depositLink: options.depositLink ?? "" }, zone, now, desk, industry: options.industry ?? "general", contactName: options.name ?? "Maria Lopez",
         services: options.services ?? [{ name: "Haircut", duration: "30 min" }, { name: "Color", duration: "2 hours" }],
       });
       if (result) state = result.state;
@@ -202,5 +202,44 @@ describe("booking in the chat", () => {
     await patient.say("I have a strange rash, can I get an appointment tomorrow at 3pm?");
     await patient.say("new");
     expect(patient.booked[0].detail).toBe("new");
+  });
+});
+
+describe("deposits", () => {
+  const depositLink = "https://buy.stripe.com/aEU5kD0abc123";
+  const visit = { id: "b1", title: "Haircut, Maria", service: "Haircut", at: new Date("2026-12-31T19:00:00Z"), minutes: 30 };
+  const book = async (chat: ReturnType<typeof customer>, ask = "I want to book a haircut tomorrow at 3pm", yes = "yes") => {
+    await chat.say(ask);
+    return chat.say(yes);
+  };
+  const move = async (chat: ReturnType<typeof customer>) => {
+    await chat.say("I need to move my appointment");
+    await chat.say("tomorrow at 4pm");
+    return chat.say("yes");
+  };
+
+  it("sends the link once the booking is confirmed", async () => {
+    expect(await book(customer({ depositLink }))).toMatch(/^Booked: [\s\S]*\nPlease pay the deposit here: https:\/\/buy\.stripe\.com\/aEU5kD0abc123$/);
+    expect(await book(customer({ depositLink }), "Quiero reservar un haircut mañana a las 3 pm", "sí")).toContain(`pague el depósito aquí: ${depositLink}`);
+  });
+
+  it("asks for no money without a link, or before the owner says yes", async () => {
+    expect(await book(customer())).not.toMatch(/deposit/i);
+    const waiting = await book(customer({ depositLink, pending: true }));
+    expect(waiting).toContain("not confirmed yet");
+    expect(waiting).not.toContain("stripe");
+  });
+
+  it("does not ask again when a confirmed booking is moved", async () => {
+    const moved = await move(customer({ depositLink, upcoming: [{ ...visit, confirmed: true }] }));
+    expect(moved).toMatch(/^Booked/);
+    expect(moved).not.toContain("stripe");
+    expect(await move(customer({ depositLink, upcoming: [visit] }))).toContain(depositLink);
+  });
+
+  it("accepts only a live Stripe payment link", () => {
+    expect(stripeLink(` ${depositLink}/?locale=es `)).toBe(depositLink);
+    for (const bad of ["http://buy.stripe.com/aEU5kD0abc123", "https://buy.stripe.com.evil.test/aEU5kD0abc", "https://buy.stripe.com@evil.test/aEU5kD0abc", "https://buy.stripe.com/test_aEU5kD0abc", "https://dashboard.stripe.com/x", "javascript:alert(1)", "", null, {}]) expect(stripeLink(bad)).toBe("");
+    expect(bookingSettings({ depositLink: "https://evil.test" }).depositLink).toBe("");
   });
 });
