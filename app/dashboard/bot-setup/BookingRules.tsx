@@ -95,7 +95,7 @@ export default function BookingRules({ rules, services, onChange }: { rules: Boo
             <input type="url" value={rules.depositLink} placeholder="https://buy.stripe.com/..." onChange={(event) => set({ depositLink: event.target.value })} />
             {rules.depositLink.trim() && !stripeLink(rules.depositLink)
               ? <small role="alert">{BAD_DEPOSIT_LINK}</small>
-              : <small>In your own Stripe account, open Payment Links, create one for your deposit and paste it here. J10 sends it when a booking is confirmed. The money goes straight to you. Check in Stripe who paid.</small>}
+              : <small>In your own Stripe account, open Payment Links, create one for your deposit and paste it here. Turn off &quot;Managed Payments&quot; there, or Stripe takes an extra fee. J10 sends it when a booking is confirmed. The money goes straight to you. Check in Stripe who paid.</small>}
           </label>
           <label>
             Add a day off
