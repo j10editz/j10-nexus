@@ -102,17 +102,18 @@ function realDesk(chat: Chat, settings: ReturnType<typeof bookingSettings>, zone
       if (taken >= settings.capacity) return "full";
       // A moved booking keeps its name, address and notes.
       const { data: old, error } = request.replace
-        ? await supabase.from("crm_bookings").select("title, notes, metadata").eq("id", request.replace).eq("workspace_id", workspaceId).maybeSingle()
+        ? await supabase.from("crm_bookings").select("title, notes, status, metadata").eq("id", request.replace).eq("workspace_id", workspaceId).maybeSingle()
         : { data: null, error: null };
       if (error) throw new Error(`The booking to move could not be read: ${error.message}`);
       const pending = settings.approveFirst || calendar === "unreadable";
+      const confirmed = old?.status === "scheduled" || old?.metadata?.confirmed === true;
       const id = await reserveBooking(supabase, {
         workspaceId, at: request.at, minutes: request.minutes, capacity: settings.capacity - taken, replace: request.replace,
         booking: {
           contact_id: contactId ?? null, thread_id: threadId, status: pending ? "pending" : "scheduled",
           title: old?.title ?? [request.service || (request.lang === "es" ? "Cita" : "Appointment"), request.name].filter(Boolean).join(", ").slice(0, 200),
           notes: request.detail || old?.notes || null,
-          metadata: { source: "chat", lang: request.lang, service: request.service, name: request.name || old?.metadata?.name, request_key: `${threadId}:${chat.messageKey}` },
+          metadata: { source: "chat", lang: request.lang, service: request.service, name: request.name || old?.metadata?.name, ...(confirmed ? { confirmed } : {}), request_key: `${threadId}:${chat.messageKey}` },
         },
       });
       if (!id) return "full";
@@ -131,7 +132,7 @@ function realDesk(chat: Chat, settings: ReturnType<typeof bookingSettings>, zone
     async upcoming() {
       let query = supabase
         .from("crm_bookings")
-        .select("id, title, scheduled_at, duration_minutes, metadata")
+        .select("id, title, scheduled_at, duration_minutes, status, metadata")
         .eq("workspace_id", workspaceId)
         .in("status", OPEN)
         .gt("scheduled_at", new Date().toISOString())
@@ -140,7 +141,7 @@ function realDesk(chat: Chat, settings: ReturnType<typeof bookingSettings>, zone
       query = contactId && !chat.thisChatOnly ? query.or(`thread_id.eq.${threadId},contact_id.eq.${contactId}`) : query.eq("thread_id", threadId);
       const { data, error } = await query;
       if (error) throw new Error(`The customer's bookings could not be read: ${error.message}`);
-      return data.map((row) => ({ id: row.id, title: row.title, service: row.metadata?.service || row.title, at: new Date(row.scheduled_at), minutes: row.duration_minutes }));
+      return data.map((row) => ({ id: row.id, title: row.title, service: row.metadata?.service || row.title, at: new Date(row.scheduled_at), minutes: row.duration_minutes, confirmed: row.status === "scheduled" || row.metadata?.confirmed === true }));
     },
     async cancel(id) {
       const { data, error } = await supabase
