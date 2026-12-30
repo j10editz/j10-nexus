@@ -23,6 +23,8 @@ export interface Channel {
   state: "on" | "fix" | "off";
   detail: string;
   customerLink?: string;
+  /** The short address of the website chat. */
+  path?: string;
   /** The business runs its own Telegram bot instead of J10's. */
   ownBot?: boolean;
 }
@@ -76,7 +78,7 @@ function twilioChannel(row: any): Channel {
 }
 
 function webChatChannel(chat: any): Channel {
-  const base = { kind: "webchat", logo: "webchat", name: "Website chat", id: chat.id ?? undefined } as const;
+  const base = { kind: "webchat", logo: "webchat", name: "Website chat", id: chat.id ?? undefined, path: chat.path } as const;
   return chat.on
     ? { ...base, state: "on", detail: "J10 answers visitors on your website." }
     : { ...base, state: "off", detail: "A chat button and a quote form for your website. No website? Share a link." };
@@ -192,7 +194,7 @@ export default function ConnectionsPage() {
   }
 
   const close = useCallback(() => setOpen(null), []);
-  const webChatId = channels?.find((channel) => channel.kind === "webchat")?.id;
+  const webChat = channels?.find((channel) => channel.kind === "webchat");
   const bot = channels?.find((channel) => channel.kind === "bot");
 
   return (
@@ -227,7 +229,7 @@ export default function ConnectionsPage() {
       <p className={s.later}>Coming later: {LATER.map(([slug, name]) => <span key={slug}><IntegrationBrandLogo slug={slug} name={name} />{name}</span>)}</p>
 
       {open === "twilio" && <TwilioConnectModal onClose={close} onConnected={load} />}
-      {open === "webchat" && webChatId && <WebChatSheet id={webChatId} onClose={close} />}
+      {open === "webchat" && webChat?.id && webChat.path && <WebChatSheet id={webChat.id} path={webChat.path} onClose={close} />}
       {open === "whatsapp" && <WhatsAppConnectionChoice onMetaSuccess={() => { close(); void load(); }} onDialog360Connected={() => void load()} onCancel={close} />}
       {(open === "bot" || open === "business") && <TelegramConnect integrationId={bot?.id} customerLink={bot?.state === "on" ? bot.customerLink : undefined} ownBot={bot?.ownBot} businessAvailable={businessAvailable} onClose={close} onChanged={load} />}
       {leaving && <Disconnect channel={leaving} onClose={() => setLeaving(null)} onChanged={load} />}

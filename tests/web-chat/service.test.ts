@@ -7,6 +7,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/ai/whatsapp-assistant", () => ({ generateAndSendWhatsAppAIResponse: answer }));
 vi.mock("@/lib/notifications/owner-alerts", () => ({ alertWorkspaceOwners: alert }));
 
+import { chatPath, chatRange } from "@/lib/web-chat/link";
 import { openChat, readReach, receiveChat } from "@/lib/web-chat/service";
 
 const chat = { id: "c", workspaceId: "w", business: "Glow", privacyUrl: "/privacy", services: ["Haircut"] };
@@ -120,6 +121,35 @@ describe("website chat", () => {
 
   it("does not look up an address that is not a chat", async () => {
     expect(await openChat({ from: () => { throw new Error("queried"); } } as never, "nope")).toBeNull();
+  });
+
+  describe("short address", () => {
+    const id = "2852561e-5b32-4439-9846-f567870e707d";
+    const row = { web_chat_id: id, web_chat_on: true, workspace_id: "w", business_name: "Glow", services: [], workspaces: null };
+    const find = (rows: object[], used: unknown[] = []) => {
+      const query: Record<string, unknown> = { select: () => query, gte: (_: string, value: string) => (used.push(value), query), lte: (_: string, value: string) => (used.push(value), query), limit: async () => ({ data: rows, error: null }) };
+      return { from: () => query } as never;
+    };
+
+    it("carries the business name and the code", () => {
+      expect(chatPath(id, "Peluquería Ñandú & Co.")).toBe("/chat/peluqueria-nandu-co-2852561e");
+      expect(chatPath(id, "美容院")).toBe("/chat/2852561e");
+      for (const name of ["Glow", "A very long business name that keeps going", "", "Dead Beef"]) {
+        expect(chatRange(chatPath(id, name).slice("/chat/".length))?.from).toBe("2852561e-0000-0000-0000-000000000000");
+      }
+    });
+
+    it("opens the same chat as the full id", async () => {
+      const used: unknown[] = [];
+      expect((await openChat(find([row], used), "glow-2852561e"))?.id).toBe(id);
+      expect(used).toEqual(["2852561e-0000-0000-0000-000000000000", "2852561e-ffff-ffff-ffff-ffffffffffff"]);
+      expect((await openChat(find([row]), id))?.id).toBe(id);
+    });
+
+    it("opens nothing when two businesses share the code or the chat is off", async () => {
+      expect(await openChat(find([row, { ...row, web_chat_id: "2852561e-1" }]), "glow-2852561e")).toBeNull();
+      expect(await openChat(find([{ ...row, web_chat_on: false }]), "glow-2852561e")).toBeNull();
+    });
   });
 
   it("is off until the business turns it on", () => {

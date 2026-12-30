@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { unansweredAlert } from "@/lib/ai/telegram-assistant";
 import { generateAndSendWhatsAppAIResponse } from "@/lib/ai/whatsapp-assistant";
 import { alertWorkspaceOwners } from "@/lib/notifications/owner-alerts";
+import { chatRange } from "./link";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HOUR = 3_600_000;
@@ -33,17 +34,20 @@ export interface ChatLine {
   at: string;
 }
 
-/** Null when the chat does not exist or the business switched it off. */
-export async function openChat(supabase: SupabaseClient, id: string): Promise<WebChat | null> {
-  if (!UUID.test(id)) return null;
-  const { data, error } = await supabase
-    .from("bot_configurations").select("workspace_id, business_name, privacy_policy_url, services, workspaces(name, brand_name)")
-    .eq("web_chat_id", id).eq("web_chat_on", true).maybeSingle();
+/** Null when the chat does not exist or the business switched it off. Takes the full id or the short address. */
+export async function openChat(supabase: SupabaseClient, address: string): Promise<WebChat | null> {
+  const range = UUID.test(address) ? { from: address, to: address } : chatRange(address);
+  if (!range) return null;
+  const { data: found, error } = await supabase
+    .from("bot_configurations").select("web_chat_id, web_chat_on, workspace_id, business_name, privacy_policy_url, services, workspaces(name, brand_name)")
+    .gte("web_chat_id", range.from).lte("web_chat_id", range.to).limit(2);
   if (error) throw new Error(`The chat could not be read: ${error.message}`);
+  // Two businesses with the same code: open neither, so a customer never writes to the wrong one.
+  const data = found.length === 1 && found[0].web_chat_on ? found[0] : null;
   if (!data) return null;
   const owner = data.workspaces as unknown as { name?: string; brand_name?: string } | null;
   return {
-    id, workspaceId: data.workspace_id, business: data.business_name || owner?.brand_name || owner?.name || "Our team",
+    id: data.web_chat_id, workspaceId: data.workspace_id, business: data.business_name || owner?.brand_name || owner?.name || "Our team",
     privacyUrl: /^https:\/\//.test(data.privacy_policy_url ?? "") ? data.privacy_policy_url : "/privacy",
     services: [...new Set((Array.isArray(data.services) ? data.services : []).map((service: { name?: unknown }) => String(service?.name ?? "").trim()).filter(Boolean))].slice(0, 40),
   };
