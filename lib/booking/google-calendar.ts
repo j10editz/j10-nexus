@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { evaluateIntegrationOAuthTokenLifecycle, readIntegrationOAuthTokenSet, rotateIntegrationOAuthTokenSet } from "@/lib/integrations/oauth/token-lifecycle";
 import { alertWorkspaceOwners } from "@/lib/notifications/owner-alerts";
 import type { Busy } from "./slots";
-import { momentOf } from "./time";
+import { momentOf, sayWhen } from "./time";
 
 const EVENTS = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 const TIMEOUT_MS = 8000;
@@ -116,7 +116,16 @@ export interface CalendarBooking {
 /** Google accepts our own event id, so trying again can never create a second event. */
 const eventId = (bookingId: string) => bookingId.replaceAll("-", "");
 
-export async function addCalendarEvent(supabase: SupabaseClient, workspaceId: string, connectionId: string, booking: CalendarBooking) {
+/** Google shows events in the owner's own time zone setting, which we cannot read. The words let the owner notice a wrong one. */
+export function eventNote(booking: Pick<CalendarBooking, "notes" | "scheduled_at">, zone: string | null) {
+  return [
+    booking.notes,
+    zone && `Booked for ${sayWhen(new Date(booking.scheduled_at), zone, "en")}. If your calendar shows another hour, open Google Calendar, Settings, Time zone, and choose yours.`,
+    "Booked by J10. Change it in J10, on the Booking page.",
+  ].filter(Boolean).join("\n\n");
+}
+
+export async function addCalendarEvent(supabase: SupabaseClient, workspaceId: string, connectionId: string, booking: CalendarBooking, zone: string | null) {
   const token = await accessToken(supabase, workspaceId, connectionId);
   const start = new Date(booking.scheduled_at);
   const response = await fetch(EVENTS, {
@@ -125,7 +134,7 @@ export async function addCalendarEvent(supabase: SupabaseClient, workspaceId: st
     body: JSON.stringify({
       id: eventId(booking.id),
       summary: booking.title,
-      description: [booking.notes, "Booked by J10. Change it in J10, on the Booking page."].filter(Boolean).join("\n\n"),
+      description: eventNote(booking, zone),
       start: { dateTime: start.toISOString() },
       end: { dateTime: new Date(+start + booking.duration_minutes * 60_000).toISOString() },
       extendedProperties: { private: { j10_booking: booking.id } },
