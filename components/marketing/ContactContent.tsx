@@ -88,7 +88,7 @@ export default function ContactContent({ initialTopic }: { initialTopic?: string
               </p>
               <h2 className="mt-3 text-lg font-bold text-white">Support &amp; Workspace Setup</h2>
               <p className="mt-2 text-xs leading-6 text-[#9c94aa]">
-                Need help with channel connections, WhatsApp Cloud setup, or workspace configuration? Contact us directly.
+                Need help with your connections or your workspace? Contact us directly.
               </p>
             </div>
             <div className="mt-6 flex flex-wrap gap-2.5">
