@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
 
 import Sheet from "@/components/dashboard/Sheet";
 import ui from "@/components/dashboard/ui.module.css";
+import NumberRequest from "@/app/dashboard/connections/NumberRequest";
 import s from "@/app/dashboard/connections/connections.module.css";
+import type { NumberStatus } from "@/lib/sms/number-request";
 
 const FIELDS = [
   { key: "accountSid", label: "Account SID", placeholder: "AC…", type: "text" },
@@ -13,10 +14,11 @@ const FIELDS = [
   { key: "phoneNumber", label: "Phone number", placeholder: "+15551234567", type: "tel" },
 ] as const;
 
-export default function TwilioConnectModal({ onClose, onConnected }: { onClose: () => void; onConnected: () => void }) {
+export default function TwilioConnectModal({ status, onClose, onConnected }: { status?: NumberStatus | null; onClose: () => void; onConnected: () => void }) {
   const [values, setValues] = useState({ accountSid: "", authToken: "", phoneNumber: "" });
   const [saving, setSaving] = useState(false);
   const [byHand, setByHand] = useState(false);
+  const [sent, setSent] = useState(status === "requested");
   const [error, setError] = useState("");
   const [urls, setUrls] = useState<{ sms: string; voice: string } | null>(null);
 
@@ -58,13 +60,22 @@ export default function TwilioConnectModal({ onClose, onConnected }: { onClose: 
 
   if (!byHand) {
     return (
-      <Sheet title="Text messages" note="Your number is included in your plan." onClose={onClose}>
-        <p className={s.text}>We set up your text number for you. There is no other account to open and nothing else to pay.</p>
-        <p className={s.text}>Phone carriers must approve the number before texts work. That can take days or weeks. Everything else in J10 works meanwhile.</p>
-        <div className={ui.sheetFoot}>
-          <button type="button" className={ui.plain} onClick={() => setByHand(true)}>I have the number details</button>
-          <Link href="/contact?topic=support" className="j10-gold-button">Ask for my number</Link>
-        </div>
+      <Sheet title="Text messages" onClose={onClose}>
+        {status === "waiting" || status === "approved" || sent ? (
+          <>
+            <p className={s.text}>{status === "approved"
+              ? "Phone carriers approved your number. We connect it for you now."
+              : status === "waiting"
+              ? "Your details are with the phone carriers. Texts start when they approve. That can take days or weeks."
+              : "We have your details. We set up your number once your plan is paid. Then phone carriers must approve it, which can take days or weeks."}</p>
+            <p className={s.text}>Everything else in J10 works meanwhile.</p>
+            <div className={ui.sheetFoot}>
+              <button type="button" className={ui.plain} onClick={() => setByHand(true)}>I have the number details</button>
+              <button type="button" className="j10-gold-button" onClick={onClose}>Done</button>
+            </div>
+            {!status || status === "requested" ? <button type="button" className={s.leave} onClick={() => setSent(false)}>Change my details</button> : null}
+          </>
+        ) : <NumberRequest onSent={() => { setSent(true); onConnected(); }} onByHand={() => setByHand(true)} />}
       </Sheet>
     );
   }

@@ -7,21 +7,23 @@ import IntegrationBrandLogo from "@/components/integrations/IntegrationBrandLogo
 import TwilioConnectModal from "@/components/integrations/TwilioConnectModal";
 import ui from "@/components/dashboard/ui.module.css";
 import { WhatsAppConnectionChoice } from "@/components/whatsapp/WhatsAppConnectionChoice";
+import type { NumberStatus } from "@/lib/sms/number-request";
 import { getTelegramCustomerLink } from "@/lib/telegram/customer-link";
 import AutoReplySheet from "./AutoReplySheet";
 import { useCopy } from "./CopyLink";
 import Disconnect from "./Disconnect";
 import TelegramConnect from "./TelegramConnect";
+import GoogleSheet from "./GoogleSheet";
 import WebChatSheet from "./WebChatSheet";
 import s from "./connections.module.css";
 
 export interface Channel {
-  kind: "whatsapp" | "bot" | "business" | "twilio" | "calendar" | "webchat" | "facebook" | "whatsapp-reply";
-  logo: "webchat" | "messenger" | "whatsapp" | "telegram" | "twilio" | "googlecalendar";
+  kind: "whatsapp" | "bot" | "business" | "twilio" | "calendar" | "webchat" | "facebook" | "whatsapp-reply" | "google";
+  logo: "webchat" | "messenger" | "whatsapp" | "telegram" | "twilio" | "googlecalendar" | "googlebusiness";
   id?: string;
   name: string;
-  /** on: J10 answers here. fix: connected, but the owner must do something. off: not connected. guide: the owner turns it on inside the other app, so J10 cannot know. */
-  state: "on" | "fix" | "off" | "guide";
+  /** on: J10 answers here. fix: connected, but the owner must do something. off: not connected. guide: the owner turns it on inside the other app, so J10 cannot know. wait: phone carriers have not approved yet. */
+  state: "on" | "fix" | "off" | "guide" | "wait";
   detail: string;
   customerLink?: string;
   /** The short address of the website chat. */
@@ -30,8 +32,10 @@ export interface Channel {
   ownBot?: boolean;
 }
 
-const STATE = { on: ["good", "Connected"], fix: ["warn", "Needs attention"], off: ["", "Not connected"], guide: ["", ""] } as const;
+const STATE = { on: ["good", "Connected"], fix: ["warn", "Needs attention"], off: ["", "Not connected"], guide: ["", ""], wait: ["warn", "Getting ready"] } as const;
 const FACEBOOK: Channel = { kind: "facebook", logo: "messenger", name: "Facebook and Instagram", state: "guide", detail: "New messages get an automatic reply that sends the customer to J10." };
+
+const GOOGLE: Channel = { kind: "google", logo: "googlebusiness", name: "Google profile", state: "guide", detail: "Add a Chat button to your business on Google, for free." };
 
 async function read(url: string) {
   const response = await fetch(url, { cache: "no-store" });
@@ -71,9 +75,11 @@ function botChannel(row: any): Channel {
   return { ...base, state: "off", detail: "Share a link and customers can write to you on Telegram." };
 }
 
-function twilioChannel(row: any): Channel {
+function twilioChannel(row: any, request: NumberStatus | null): Channel {
   const base = { kind: "twilio", logo: "twilio", name: "Text messages", id: row?.id ?? undefined } as const;
+  if (request === "waiting" || (request === "requested" && row?.status === "connected")) return { ...base, state: "wait", detail: "Waiting for phone carriers. Texts start when they approve, in days or weeks." };
   if (row?.status === "connected") return { ...base, state: "on", detail: row.externalAccountId || "Your text number" };
+  if (request === "requested") return { ...base, state: "wait", detail: "We have your details. We set up your number once your plan is paid." };
   if (["pending", "degraded", "error", "revoked"].includes(row?.status)) return { ...base, state: "fix", detail: "Not finished. Connect it again." };
   return { ...base, state: "off", detail: "Text back missed calls and answer texts. Your number is included, and we set it up." };
 }
@@ -105,6 +111,7 @@ function businessChannel(row: any): Channel {
 
 export default function ConnectionsPage() {
   const [channels, setChannels] = useState<Channel[] | null>(null);
+  const [numberStatus, setNumberStatus] = useState<NumberStatus | null>(null);
   const [failed, setFailed] = useState(false);
   const [businessAvailable, setBusinessAvailable] = useState(false);
   const [open, setOpen] = useState<Channel["kind"] | null>(null);
@@ -114,18 +121,21 @@ export default function ConnectionsPage() {
 
   const load = useCallback(async () => {
     try {
-      const [all, business, whatsapp, webChat] = await Promise.all([
+      const [all, business, whatsapp, webChat, number] = await Promise.all([
         read("/api/integrations"),
         read("/api/integrations/telegram/session"),
         read("/api/integrations/whatsapp/status"),
         read("/api/web-chat"),
+        read("/api/text-number"),
       ]);
       const row = (provider: string) => all.integrations?.find((item: { provider: string }) => item.provider === provider);
       setBusinessAvailable(business.businessModeEnabled === true);
+      setNumberStatus(number.status);
       setChannels([
-        twilioChannel(row("twilio")),
+        twilioChannel(row("twilio"), number.status),
         webChatChannel(webChat),
         FACEBOOK,
+        GOOGLE,
         whatsappChannel(whatsapp.data, row("whatsapp")),
         ...(business.connection ? [businessChannel(business.connection)] : []),
         botChannel(row("telegram")),
@@ -229,7 +239,8 @@ export default function ConnectionsPage() {
         )}
       </div>
 
-      {open === "twilio" && <TwilioConnectModal onClose={close} onConnected={load} />}
+      {open === "twilio" && <TwilioConnectModal status={numberStatus} onClose={close} onConnected={load} />}
+      {open === "google" && <GoogleSheet onClose={close} />}
       {open === "webchat" && webChat?.id && webChat.path && <WebChatSheet id={webChat.id} path={webChat.path} onClose={close} />}
       {(open === "facebook" || open === "whatsapp-reply") && webChat?.path && <AutoReplySheet app={open === "facebook" ? "facebook" : "whatsapp"} link={`${window.location.origin}${webChat.path}`} onApproved={() => setOpen("whatsapp")} onClose={close} />}
       {open === "whatsapp" && <WhatsAppConnectionChoice onMetaSuccess={() => { close(); void load(); }} onDialog360Connected={() => void load()} onCancel={close} />}
@@ -253,7 +264,7 @@ function Row({ channel, onConnect, onDisconnect }: { channel: Channel; onConnect
       <div className={s.buttons}>
         {channel.customerLink && <button type="button" className={ui.plain} onClick={() => void copy(channel.customerLink!)}>{copied ? "Copied" : "Copy link"}</button>}
         {channel.state === "off" && <button type="button" className="j10-gold-button" onClick={onConnect}>Connect</button>}
-        {channel.state === "guide" && <button type="button" className={ui.plain} onClick={onConnect}>Set up</button>}
+        {["guide", "wait"].includes(channel.state) && <button type="button" className={ui.plain} onClick={onConnect}>{channel.state === "wait" ? "Details" : "Set up"}</button>}
         {channel.state === "fix" && channel.kind !== "business" && <button type="button" className={ui.plain} onClick={onConnect}>Connect again</button>}
         {channel.state === "on" && ["bot", "webchat"].includes(channel.kind) && <button type="button" className={ui.plain} onClick={onConnect}>Manage</button>}
         {channel.state !== "off" && channel.id && <button type="button" className={s.leave} onClick={onDisconnect}>Disconnect</button>}
