@@ -9,7 +9,7 @@ import s from "./royal-marketing.module.css";
 import { INDUSTRY_PACKS, type IndustryPack } from "@/lib/industries/packs";
 
 const stages=[
-  {name:"Lead captured",summary:"A new inquiry arrives by text, WhatsApp or Telegram.",outcome:"The opportunity is saved instantly, with its source and contact details."},
+  {name:"Lead captured",summary:"A new inquiry arrives by website chat, text or Telegram.",outcome:"The opportunity is saved instantly, with its source and contact details."},
   {name:"J10 answers",summary:"J10 responds using the business information and rules you approved.",outcome:"The customer receives a fast, consistent answer without waiting on your team."},
   {name:"Lead qualified",summary:"The AI operator asks the right questions to understand intent and fit.",outcome:"High-value opportunities are identified and ready for action."},
   {name:"Time requested",summary:"Qualified customers share the time that suits them.",outcome:"You confirm it from your dashboard, or take over the chat yourself."},
@@ -18,10 +18,10 @@ const stages=[
 const trades: IndustryPack[]=Object.values(INDUSTRY_PACKS);
 const products=[
   {title:"Command Center",detail:"See leads, conversations, bookings and activity together.",icon:LayoutDashboard},
-  {title:"Unified Inbox",detail:"Website chat, texts, WhatsApp and Telegram in one place, with instant takeover.",icon:Inbox},
+  {title:"Unified Inbox",detail:"Website chat, texts and Telegram in one place, with instant takeover.",icon:Inbox},
   {title:"AI Receptionist",detail:"Answers from your services, prices and rules. Nothing invented.",icon:Cpu},
   {title:"Lead Center",detail:"Every customer and conversation, saved with contact details.",icon:Target},
-  {title:"Booking",detail:"Your appointments on one simple schedule. You confirm every time.",icon:CalendarCheck},
+  {title:"Booking",detail:"Your appointments on one simple schedule. J10 books your free times, or asks you first.",icon:CalendarCheck},
   {title:"Knowledge",detail:"The facts J10 may use: your services, prices and policies.",icon:BookOpen},
 ];
 const trustItems=[
@@ -33,7 +33,7 @@ const trustItems=[
 const faqs=[
   {q:"How does the 72-hour trial work?",a:"Your 72-hour trial begins after you complete and approve Outcome Onboarding."},
   {q:"How quickly can we get set up?",a:"Setup depends on your channels, provider approvals and chosen workflows. J10 guides you through every required step."},
-  {q:"Which channels are supported?",a:"Channel availability depends on your connected providers and enabled integrations. Connections shows the current status of each one."},
+  {q:"Which channels are supported?",a:"Website chat and Telegram work today. Text messages start once phone carriers approve your number, and WhatsApp once Meta approves it. Messenger and Instagram come later."},
   {q:"Can I cancel anytime?",a:"Your billing controls show the cancellation options available for your active plan."},
   {q:"How is my data protected?",a:"J10 uses workspace-scoped access, encrypted credential storage and authorization checks. See Security and Privacy for details."},
 ];
