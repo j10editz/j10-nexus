@@ -18,7 +18,7 @@ const GROUPS: { title: string; note: string; items: { slug: string; name: string
     title: "Works today",
     note: "Included in your plan. Set up with you.",
     items: [
-      { slug: "webchat", name: "Website chat and quote form", detail: "Customers write to you from your website. J10 answers and books." },
+      { slug: "webchat", name: "Website chat, quote form and QR sign", detail: "Customers write to you from your website, a link in your bio, or a printed QR sign. J10 answers and books." },
       { slug: "telegram", name: "Telegram", detail: "J10 answers your customers there, and can alert you when you are needed." },
       { slug: "stripe", name: "Stripe deposits", detail: "Add your own payment link. J10 sends it when a booking is confirmed. The money goes straight to you." },
       { slug: "google", name: "Google review link", detail: "After a visit, J10 asks the customer for a review with your link." },
