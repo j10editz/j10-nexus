@@ -163,6 +163,8 @@ export async function bookingTurn(turn: BookingTurn): Promise<BookingResult | nu
   const { text, settings, zone, now, desk } = turn;
   const pack: IndustryPack = INDUSTRY_PACKS[industryId(turn.industry)];
   const names = turn.services.map((service) => service.name.trim()).filter(Boolean);
+  /** The message plus the usual names of the services it means, so "un corte" finds "Haircut". */
+  const heard = (message: string) => [message, ...(pack.words ?? []).filter(([when]) => when.test(plain(message))).map(([, name]) => name)].join(" ");
   const today = localTime(now, zone).day;
   const active = turn.state && now.getTime() - Date.parse(turn.state.at) < HOURS_KEPT * 3_600_000 ? turn.state : null;
   const said = languageOf(text);
@@ -256,7 +258,7 @@ export async function bookingTurn(turn: BookingTurn): Promise<BookingResult | nu
 
   const start = async () => {
     if (!pack.notice && text.length > 20) state.need = text.trim().slice(0, 300);
-    state.service ??= matchService(text, names) ?? (names.length === 1 ? names[0] : undefined);
+    state.service ??= matchService(heard(text), names) ?? (names.length === 1 ? names[0] : undefined);
     if (!state.service && names.length > 1) {
       state.first = text.slice(0, 200);
       return ask("service", `${say.service}\n${list(names.slice(0, 9))}`);
@@ -285,7 +287,7 @@ export async function bookingTurn(turn: BookingTurn): Promise<BookingResult | nu
   const wants = wantsChange(text);
   if (!active) {
     if (wants) return change(wants);
-    return wantsBooking(text, names, today) ? start() : null;
+    return wantsBooking(heard(text), names, today) ? start() : null;
   }
 
   /** Repeats the question once, then leaves the message to the normal assistant. */
@@ -318,7 +320,7 @@ export async function bookingTurn(turn: BookingTurn): Promise<BookingResult | nu
   if (state.step === "service") {
     const choice = readChoice(text);
     const first = state.first ?? "";
-    state.service = (choice && names[choice - 1]) || matchService(text, names) || undefined;
+    state.service = (choice && names[choice - 1]) || matchService(heard(text), names) || undefined;
     if (!state.service) {
       if (choice || text.includes("?") || saysYes(text) || saysNo(text)) return again(`${say.service}\n${list(names.slice(0, 9))}`);
       if (!pack.notice) state.need = [state.need, text.trim().slice(0, 200)].filter(Boolean).join(". ");
@@ -356,6 +358,6 @@ export async function bookingTurn(turn: BookingTurn): Promise<BookingResult | nu
   const found = await readWhen();
   if (found) return found;
   if (saysNo(text)) return ask("when", say.when);
-  if (wantsBooking(text, names, today)) return next();
+  if (wantsBooking(heard(text), names, today)) return next();
   return again(state.step === "confirm" && state.slot ? `${say.free(capital(sayWhen(new Date(state.slot), zone, state.lang)))} ${say.confirm}` : say.when);
 }

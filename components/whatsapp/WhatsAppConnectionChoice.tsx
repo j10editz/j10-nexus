@@ -6,7 +6,6 @@ import Sheet from "@/components/dashboard/Sheet";
 import ui from "@/components/dashboard/ui.module.css";
 import s from "@/app/dashboard/connections/connections.module.css";
 import { WhatsAppEmbeddedSignup } from "@/components/whatsapp/WhatsAppEmbeddedSignup";
-import { WhatsAppQrConnection } from "@/components/whatsapp/WhatsAppQrConnection";
 
 type Dialog360Mode = "sandbox" | "production";
 
@@ -23,7 +22,7 @@ export function WhatsAppConnectionChoice(props: {
   onDialog360Connected: () => void;
   onCancel: () => void;
 }) {
-  const [step, setStep] = useState<"choose" | "meta" | "360dialog" | "qr">("choose");
+  const [step, setStep] = useState<"choose" | "meta" | "360dialog">("choose");
   const [mode, setMode] = useState<Dialog360Mode>("production");
   const [apiKey, setApiKey] = useState("");
   const [connecting, setConnecting] = useState(false);
@@ -68,8 +67,6 @@ export function WhatsAppConnectionChoice(props: {
       submissionInFlight.current = false;
     }
   }
-
-  if (step === "qr") return <WhatsAppQrConnection onSuccess={props.onMetaSuccess} onBack={back} onCancel={props.onCancel} />;
 
   if (step === "meta") {
     return (
@@ -119,7 +116,6 @@ export function WhatsAppConnectionChoice(props: {
       <div className={s.choices}>
         <button type="button" onClick={() => setStep("meta")}><strong>In the WhatsApp Business app</strong><span>Connect through Meta. You keep using the app.</span></button>
         <button type="button" onClick={() => setStep("360dialog")}><strong>With 360dialog</strong><span>Connect with your API key.</span></button>
-        <button type="button" onClick={() => setStep("qr")}><strong>Just testing</strong><span>Scan a code. Not official: WhatsApp may ban the number.</span></button>
       </div>
     </Sheet>
   );

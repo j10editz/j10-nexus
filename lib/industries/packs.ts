@@ -6,6 +6,8 @@ export interface IndustryPack {
   ask: string;
   /** The one question asked before a time is booked. */
   detail?: Record<"en" | "es", string> & { /** The first message may already answer it. */ known?: RegExp };
+  /** Other words customers use, and the usual name of that service. Matched in lower case without accents. */
+  words?: [RegExp, string][];
   /** Danger comes before booking. Matched in English and Spanish without accents. */
   danger?: { when: RegExp } & Record<"en" | "es", string>;
   /** Limits that matter in this industry. */
@@ -28,6 +30,10 @@ export const INDUSTRY_PACKS = {
   home_services: {
     label: "Plumbing & HVAC",
     services: ["Service call", "Drain cleaning", "Leak repair", "Water heater", "Heating repair", "AC repair", "Maintenance visit"],
+    words: [
+      [/\b(desague|drenaje|tuberia tapada)\b/, "drain cleaning"], [/\b(fuga|goteo|gotera)\b/, "leak repair"], [/\b(calentador|boiler)\b/, "water heater"],
+      [/\bcalefaccion\b/, "heating repair"], [/\bmantenimiento\b/, "maintenance"],
+    ],
     ask: "what is wrong, whether it is urgent, the service address, and their preferred day and time",
     detail: { en: "What is the service address, and what is going on?", es: "¿Cuál es la dirección y qué está pasando?" },
     danger: {
@@ -44,6 +50,11 @@ export const INDUSTRY_PACKS = {
   salon: {
     label: "Salon & barber",
     services: ["Haircut", "Beard trim", "Color", "Highlights", "Blowout", "Nails"],
+    words: [
+      // "Cut and color" is the longer color visit.
+      [/\b(cortes?|cortar(me|se|le)?|cut)\b(?!.*\b(color|tinte)\b)/, "haircut"], [/\bbarba\b/, "beard"], [/\b(degradado|desvanecido)\b/, "fade"],
+      [/\bninos?\b/, "kids"], [/\b(tinte|tenir(me|se)?)\b/, "color"], [/\bmechas\b/, "highlights"], [/\bmanicur[ae]\b/, "nails"],
+    ],
     ask: "which service, which stylist or barber if they have a favorite, and their preferred day and time",
     rules: ["For color, chemical or skin services, a team member confirms the final price and whether a patch test is needed. Do not promise a result."],
     example: { lead: "Can I get a cut and color on Saturday?", reply: "Saturday sounds good. Do you have a favorite stylist, and is morning or afternoon better?" },
@@ -62,6 +73,9 @@ export const INDUSTRY_PACKS = {
   auto_repair: {
     label: "Auto repair",
     services: ["Diagnostic", "Oil change", "Brakes", "Tires", "Battery", "Inspection"],
+    words: [
+      [/\baceite\b/, "oil change"], [/\bfrenos?\b/, "brakes"], [/\b(llantas?|gomas?|neumaticos?)\b/, "tires"], [/\bbateria\b/, "battery"], [/\binspeccion\b/, "inspection"],
+    ],
     ask: "year, make and model, what the car is doing, whether it still drives, and their preferred drop-off day",
     detail: { en: "What year, make and model is the car, and what is it doing?", es: "¿Qué año, marca y modelo es el auto, y qué le pasa?" },
     rules: [
@@ -73,6 +87,7 @@ export const INDUSTRY_PACKS = {
   clinic: {
     label: "Clinic & dental",
     services: ["New patient visit", "Check-up", "Cleaning", "Consultation", "Follow-up visit"],
+    words: [[/\blimpieza\b/, "cleaning"], [/\bconsulta\b/, "consultation"], [/\b(chequeo|revision)\b/, "check up"]],
     ask: "whether they are a new or returning patient, the type of visit, and their preferred day and time",
     detail: { en: "Are you a new or returning patient? Please don't send health details here.", es: "¿Es paciente nuevo o ya ha venido? Por favor, no envíe datos de salud por aquí." },
     danger: {
