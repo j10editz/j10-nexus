@@ -15,7 +15,7 @@
 .sign{display:flex;align-items:center;gap:18px}.sign>div{flex:1}.sign a{margin-top:12px}.sign img{width:112px;border-radius:8px}
 .wide{width:100%}.below{margin-top:8px}
 .qr{display:grid;place-items:center;width:248px;height:248px;margin:0 auto 14px;padding:14px;border-radius:18px;background:#fff;color:#4b4456;font-size:14px;text-align:center}.qr>svg,.qr>div{width:100%;height:100%}.qr svg{width:100%;height:100%}.qr[data-empty]{background:#ffffff0a;color:#cfc6dd}
-.code{display:block;margin:6px 0 16px;padding:12px 14px;border-radius:12px;background:#0a0711;font-size:13.5px;overflow-wrap:anywhere;color:#e9c573}
+.code{display:block;margin:6px 0 16px;padding:12px 14px;border-radius:12px;background:#0a0711;font-size:13.5px;overflow-wrap:anywhere;white-space:pre-line;color:#e9c573}
 .field+.field{margin-top:15px}
 @media(max-width:640px){.row{flex-wrap:wrap;gap:12px 14px;padding:16px}.buttons{width:100%}.buttons>:is(a,button){flex:1}.link input{font-size:16px}}
 .leave{min-height:40px;padding:0 10px;border-radius:12px;font-size:14px;color:#8f879e}.leave:hover{background:#f43f5e1f;color:#fda4af}
