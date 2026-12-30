@@ -27,7 +27,7 @@ export default function WebChatSheet({ id, onClose }: { id: string; onClose: () 
         <p>Turn on their free automatic reply and paste this message. Customers tap the link and this chat answers them.</p>
         <code className={s.code}>{reply}</code>
         <button type="button" className={`${ui.plain} ${s.wide} ${s.below}`} onClick={() => void copyReply(reply)}>{replyCopied ? "Copied" : "Copy message"}</button>
-        <p><b>Instagram and Facebook:</b> in Meta Business Suite, open Inbox, Automations, Instant reply.</p>
+        <p><b>Instagram and Facebook:</b> in Meta Business Suite, open Inbox, Automations, Create automation, Auto reply.</p>
         <p><b>WhatsApp Business app:</b> open Tools, Greeting message.</p>
       </div>
       <ScanSign link={`${origin}/chat/${id}`} />
