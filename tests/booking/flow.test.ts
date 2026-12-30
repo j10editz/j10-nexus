@@ -205,6 +205,34 @@ describe("booking in the chat", () => {
   });
 });
 
+describe("service words by type of business", () => {
+  const services = [{ name: "Haircut", duration: "30 min" }, { name: "Skin fade" }, { name: "Haircut and beard" }, { name: "Beard trim" }, { name: "Kids haircut" }, { name: "Color", duration: "2 hours" }];
+
+  it.each([
+    ["Quiero un corte mañana a las 3", "Haircut"], ["Necesito corte y barba mañana a las 3 de la tarde", "Haircut and beard"], ["¿Puedo cortarme el pelo mañana a las 3?", "Haircut"],
+    ["book a cut tomorrow at 3pm", "Haircut"], ["I want a cut and color tomorrow at 3pm", "Color"], ["Book fade tomorrow 3pm", "Skin fade"],
+  ])("%s books %s", async (text, service) => {
+    const guest = customer({ industry: "salon", services });
+    await guest.say(text);
+    await guest.say("yes");
+    expect(guest.booked[0]?.service).toBe(service);
+  });
+
+  it("answers in Spanish and leaves prices to the normal answer", async () => {
+    const guest = customer({ industry: "salon", services, name: "" });
+    expect(await guest.say("¿Cuánto cuesta un corte?")).toBeNull();
+    expect(await guest.say("Quiero un corte mañana a las 3")).toMatch(/libre|disponible/i);
+    expect(await guest.say("Carlos")).toMatch(/reserv/i);
+  });
+
+  it("uses only the words of that type of business", async () => {
+    expect(await customer({ industry: "general", services }).say("Necesito un corte mañana a las 3")).toBeNull();
+    const driver = customer({ industry: "auto_repair", services: [{ name: "Oil change" }, { name: "Brakes" }] });
+    await driver.say("Necesito cambio de aceite mañana a las 3");
+    expect(driver.state?.service).toBe("Oil change");
+  });
+});
+
 describe("deposits", () => {
   const depositLink = "https://buy.stripe.com/aEU5kD0abc123";
   const visit = { id: "b1", title: "Haircut, Maria", service: "Haircut", at: new Date("2026-12-31T19:00:00Z"), minutes: 30 };
