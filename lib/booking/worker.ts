@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { validTimeZone } from "@/lib/ai/clock";
 import { getWorkspaceBotConfig } from "@/lib/ai/telegram-assistant";
 import { assertWorkspaceEntitlement } from "@/lib/billing/entitlements";
 import { alertWorkspaceOwners } from "@/lib/notifications/owner-alerts";
@@ -158,8 +159,10 @@ export async function syncCalendars(supabase: SupabaseClient, now = new Date()) 
     try {
       const connection = await calendarConnection(supabase, booking.workspace_id);
       if (!connection?.working) continue;
-      if (booking.calendar_sync === "add") await addCalendarEvent(supabase, booking.workspace_id, connection.id, booking);
-      else await removeCalendarEvent(supabase, booking.workspace_id, connection.id, booking.id);
+      if (booking.calendar_sync === "add") {
+        const { config } = await getWorkspaceBotConfig(supabase, booking.workspace_id);
+        await addCalendarEvent(supabase, booking.workspace_id, connection.id, booking, validTimeZone(config.timezone));
+      } else await removeCalendarEvent(supabase, booking.workspace_id, connection.id, booking.id);
       await supabase
         .from("crm_bookings").update({ calendar_sync: booking.calendar_sync === "add" ? "added" : "removed" })
         .eq("id", booking.id).eq("calendar_sync", booking.calendar_sync);

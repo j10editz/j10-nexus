@@ -84,7 +84,7 @@ function webChatChannel(chat: any): Channel {
 
 function calendarChannel(row: any): Channel {
   const base = { kind: "calendar", logo: "googlecalendar", name: "Google Calendar", id: row?.id ?? undefined } as const;
-  if (row?.status === "connected") return { ...base, state: "on", detail: "J10 never books over your events, and adds each booking to your calendar." };
+  if (row?.status === "connected") return { ...base, state: "on", detail: "J10 never books over your events, and adds each booking to your calendar. Wrong hour there? Fix the time zone in Google Calendar, Settings." };
   if (["degraded", "error", "revoked"].includes(row?.status)) return { ...base, state: "fix", detail: "Google ended the permission. Until you connect it again, new bookings wait for your approval." };
   return { ...base, state: "off", detail: "Keeps J10 from booking over your own events." };
 }
@@ -142,7 +142,7 @@ export default function ConnectionsPage() {
     const query = new URLSearchParams(window.location.search);
     if (query.get("provider") !== "google-calendar") return;
     setNote(query.get("integration_oauth") === "success"
-      ? { text: "Google Calendar is connected. Turn on Take bookings in AI Receptionist, Booking." }
+      ? { text: "Google Calendar is connected. In Google Calendar, Settings, check that the time zone is yours. Then turn on Take bookings in AI Receptionist, Booking." }
       : ["INTEGRATION_OAUTH_PERMISSION_MISSING", "INTEGRATION_OAUTH_PROVIDER_ERROR"].includes(query.get("integration_oauth_code") ?? "")
         ? { text: "Google Calendar was not connected. Try again, and allow both permissions Google asks for.", bad: true }
         : { text: "J10 could not finish connecting Google Calendar. Try again. If it happens twice, contact support.", bad: true });

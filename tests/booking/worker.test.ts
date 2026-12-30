@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { redactCustomer, withoutBookings } from "@/lib/booking/desk";
-import { eventsAsBusy } from "@/lib/booking/google-calendar";
+import { eventNote, eventsAsBusy } from "@/lib/booking/google-calendar";
 import { dueReminder } from "@/lib/booking/worker";
 import { industryPrompt } from "@/lib/industries/packs";
 
@@ -44,6 +44,17 @@ describe("the owner's Google Calendar", () => {
     expect(eventsAsBusy([{ start: { date: "2026-12-31" }, end: { date: "2027-01-01" } }], zone)).toEqual([
       { start: Date.parse("2026-12-31T05:00:00Z"), end: Date.parse("2027-01-01T05:00:00Z"), all: true },
     ]);
+  });
+});
+
+describe("a booking copied to Google Calendar", () => {
+  const visit = { notes: "Side door", scheduled_at: "2026-12-31T19:00:00Z" };
+  it("says its time in words, so a wrong time zone in Google is noticed", () => {
+    expect(eventNote(visit, zone)).toMatch(/^Side door\n\nBooked for Thu, Dec 31 at 2:00 PM\. If your calendar shows another hour/);
+    expect(eventNote({ ...visit, notes: null }, "America/Los_Angeles")).toMatch(/^Booked for Thu, Dec 31 at 11:00 AM\./);
+  });
+  it("says no time when the business has no time zone", () => {
+    expect(eventNote(visit, null)).toBe("Side door\n\nBooked by J10. Change it in J10, on the Booking page.");
   });
 });
 
