@@ -865,15 +865,18 @@ export async function disconnectWhatsAppIntegration(
   // Safe Order:
   // A. Disable the webhook endpoint
   let disableRes;
+  let neverHadEndpoint = false;
   try {
     disableRes = await disableIntegrationWebhookEndpoint(supabase, workspaceId, integration.id);
+    // A setup that stopped halfway has no endpoint, so there is nothing to turn off.
+    neverHadEndpoint = !disableRes && (await getIntegrationWebhookEndpointByConnection(supabase, workspaceId, integration.id)) === null;
   } catch (err: any) {
     console.error("[Disconnect WhatsApp] endpoint_disable_failed stage: disable_endpoint code:", err?.code || "ENDPOINT_ERROR");
     throw new Error("Failed to disable webhook endpoint. Please retry disconnecting.");
   }
 
   // B. Confirm disable succeeded
-  if (!disableRes || disableRes.status !== "disabled") {
+  if (!neverHadEndpoint && disableRes?.status !== "disabled") {
     console.error("[Disconnect WhatsApp] endpoint_disable_unconfirmed stage: check_endpoint_status code: ENDPOINT_NOT_DISABLED");
     throw new Error("Failed to disable webhook endpoint. Please retry disconnecting.");
   }
