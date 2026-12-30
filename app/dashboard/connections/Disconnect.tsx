@@ -7,12 +7,12 @@ import ui from "@/components/dashboard/ui.module.css";
 import type { Channel } from "./page";
 import s from "./connections.module.css";
 
-const AFTER = {
+const AFTER: Partial<Record<Channel["kind"], string>> = {
   whatsapp: "J10 stops answering on WhatsApp. Your conversations and customers stay.",
   bot: "J10 stops answering on Telegram and your customer link stops working. Your conversations and customers stay. Connect again and the same link works.",
   business: "J10 stops answering in your Telegram Business chats. Your customers stay.",
   calendar: "J10 stops reading your calendar and adding bookings to it. Events already there stay.",
-  webchat: "The chat button disappears from your website and the link closes. Your conversations and customers stay. Connect again and the same code works.",
+  webchat: "The chat button disappears from your website and the link closes, also in your QR sign and automatic replies. Your conversations and customers stay. Connect again and the same code works.",
   twilio: "J10 stops answering texts and missed calls. Your conversations and customers stay.",
 };
 

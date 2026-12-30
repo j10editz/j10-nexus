@@ -8,6 +8,7 @@ import TwilioConnectModal from "@/components/integrations/TwilioConnectModal";
 import ui from "@/components/dashboard/ui.module.css";
 import { WhatsAppConnectionChoice } from "@/components/whatsapp/WhatsAppConnectionChoice";
 import { getTelegramCustomerLink } from "@/lib/telegram/customer-link";
+import AutoReplySheet from "./AutoReplySheet";
 import { useCopy } from "./CopyLink";
 import Disconnect from "./Disconnect";
 import TelegramConnect from "./TelegramConnect";
@@ -15,12 +16,12 @@ import WebChatSheet from "./WebChatSheet";
 import s from "./connections.module.css";
 
 export interface Channel {
-  kind: "whatsapp" | "bot" | "business" | "twilio" | "calendar" | "webchat";
-  logo: "webchat" | "whatsapp" | "telegram" | "twilio" | "googlecalendar";
+  kind: "whatsapp" | "bot" | "business" | "twilio" | "calendar" | "webchat" | "facebook" | "whatsapp-reply";
+  logo: "webchat" | "messenger" | "whatsapp" | "telegram" | "twilio" | "googlecalendar";
   id?: string;
   name: string;
-  /** on: J10 answers here. fix: connected, but the owner must do something. off: not connected. */
-  state: "on" | "fix" | "off";
+  /** on: J10 answers here. fix: connected, but the owner must do something. off: not connected. guide: the owner turns it on inside the other app, so J10 cannot know. */
+  state: "on" | "fix" | "off" | "guide";
   detail: string;
   customerLink?: string;
   /** The short address of the website chat. */
@@ -29,8 +30,8 @@ export interface Channel {
   ownBot?: boolean;
 }
 
-const STATE = { on: ["good", "Connected"], fix: ["warn", "Needs attention"], off: ["", "Not connected"] } as const;
-const LATER = [["instagram", "Instagram"], ["messenger", "Messenger"]];
+const STATE = { on: ["good", "Connected"], fix: ["warn", "Needs attention"], off: ["", "Not connected"], guide: ["", ""] } as const;
+const FACEBOOK: Channel = { kind: "facebook", logo: "messenger", name: "Facebook and Instagram", state: "guide", detail: "New messages get an automatic reply that sends the customer to J10." };
 
 async function read(url: string) {
   const response = await fetch(url, { cache: "no-store" });
@@ -46,7 +47,7 @@ function whatsappChannel(wa: any, qr: any): Channel {
   if ((!wa || ["not_connected", "disconnected"].includes(wa.status)) && qr?.status === "connected") {
     return { ...base, id: undefined, state: "on", detail: "QR link, for testing. To end it, open WhatsApp on your phone: Linked devices." };
   }
-  if (!wa || ["not_connected", "disconnected"].includes(wa.status)) return { ...base, state: "off", detail: "Answer customers on your WhatsApp Business number." };
+  if (!wa || ["not_connected", "disconnected"].includes(wa.status)) return { ...FACEBOOK, kind: "whatsapp-reply", logo: "whatsapp", name: "WhatsApp" };
   const number = wa.maskedPhone || wa.wabaName || "Your business number";
   if (["expired", "revoked", "reconnect_required"].includes(wa.credentialState)) return { ...base, state: "fix", detail: "WhatsApp ended the permission. Connect it again." };
   if (wa.status === "connecting") return { ...base, state: "fix", detail: "Not finished. Connect it again to complete the setup." };
@@ -124,6 +125,7 @@ export default function ConnectionsPage() {
       setChannels([
         twilioChannel(row("twilio")),
         webChatChannel(webChat),
+        FACEBOOK,
         whatsappChannel(whatsapp.data, row("whatsapp")),
         ...(business.connection ? [businessChannel(business.connection)] : []),
         botChannel(row("telegram")),
@@ -174,14 +176,15 @@ export default function ConnectionsPage() {
     }
   }
 
-  async function connectWebChat() {
+  /** The automatic replies lead to the website chat, so it is turned on first. */
+  async function connectWebChat(next: Channel["kind"]) {
     setNote(null);
     try {
       const response = await fetch("/api/web-chat", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: true }) });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error);
       await load();
-      setOpen("webchat");
+      setOpen(next);
     } catch (error) {
       setNote({ text: (error instanceof Error && error.message) || "Website chat was not turned on. Try again.", bad: true });
     }
@@ -189,7 +192,7 @@ export default function ConnectionsPage() {
 
   function connect(channel: Channel) {
     if (channel.kind === "calendar") void connectCalendar();
-    else if (channel.kind === "webchat" && channel.state === "off") void connectWebChat();
+    else if (["webchat", "facebook", "whatsapp-reply"].includes(channel.kind) && webChat?.state === "off") void connectWebChat(channel.kind);
     else setOpen(channel.kind);
   }
 
@@ -226,10 +229,9 @@ export default function ConnectionsPage() {
         )}
       </div>
 
-      <p className={s.later}>Coming later: {LATER.map(([slug, name]) => <span key={slug}><IntegrationBrandLogo slug={slug} name={name} />{name}</span>)}</p>
-
       {open === "twilio" && <TwilioConnectModal onClose={close} onConnected={load} />}
       {open === "webchat" && webChat?.id && webChat.path && <WebChatSheet id={webChat.id} path={webChat.path} onClose={close} />}
+      {(open === "facebook" || open === "whatsapp-reply") && webChat?.path && <AutoReplySheet app={open === "facebook" ? "facebook" : "whatsapp"} link={`${window.location.origin}${webChat.path}`} onApproved={() => setOpen("whatsapp")} onClose={close} />}
       {open === "whatsapp" && <WhatsAppConnectionChoice onMetaSuccess={() => { close(); void load(); }} onDialog360Connected={() => void load()} onCancel={close} />}
       {(open === "bot" || open === "business") && <TelegramConnect integrationId={bot?.id} customerLink={bot?.state === "on" ? bot.customerLink : undefined} ownBot={bot?.ownBot} businessAvailable={businessAvailable} onClose={close} onChanged={load} />}
       {leaving && <Disconnect channel={leaving} onClose={() => setLeaving(null)} onChanged={load} />}
@@ -247,10 +249,11 @@ function Row({ channel, onConnect, onDisconnect }: { channel: Channel; onConnect
         <strong>{channel.name}</strong>
         <p data-warn={channel.state === "fix" || undefined}>{channel.detail}</p>
       </div>
-      {channel.state !== "off" && <span className={ui.tag} data-tone={tone}>{label}</span>}
+      {label && channel.state !== "off" && <span className={ui.tag} data-tone={tone}>{label}</span>}
       <div className={s.buttons}>
         {channel.customerLink && <button type="button" className={ui.plain} onClick={() => void copy(channel.customerLink!)}>{copied ? "Copied" : "Copy link"}</button>}
         {channel.state === "off" && <button type="button" className="j10-gold-button" onClick={onConnect}>Connect</button>}
+        {channel.state === "guide" && <button type="button" className={ui.plain} onClick={onConnect}>Set up</button>}
         {channel.state === "fix" && channel.kind !== "business" && <button type="button" className={ui.plain} onClick={onConnect}>Connect again</button>}
         {channel.state === "on" && ["bot", "webchat"].includes(channel.kind) && <button type="button" className={ui.plain} onClick={onConnect}>Manage</button>}
         {channel.state !== "off" && channel.id && <button type="button" className={s.leave} onClick={onDisconnect}>Disconnect</button>}
