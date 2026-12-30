@@ -76,6 +76,27 @@ export default function BookingRules({ rules, services, onChange }: { rules: Boo
             })}
           </div>
 
+          <label className={ui.wide}>
+            Days off
+            <input type="date" onChange={(event) => {
+              const day = event.target.value;
+              // A half-typed year is not a date yet.
+              if (day < "2025" || day > "2100" || rules.daysOff.includes(day)) return;
+              set({ daysOff: [...rules.daysOff, day].sort() });
+              event.target.value = "";
+            }} />
+            <small>Holidays and vacations. Choose a date to add it. J10 offers no times on these days.</small>
+          </label>
+          {rules.daysOff.length > 0 && (
+            <div className={`${ui.wide} ${s.off}`}>
+              {rules.daysOff.map((day) => (
+                <button key={day} type="button" aria-label={`Remove ${day}`} onClick={() => set({ daysOff: rules.daysOff.filter((item) => item !== day) })}>
+                  {new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} <X size={14} />
+                </button>
+              ))}
+            </div>
+          )}
+
           <label>
             Usual length
             <select value={rules.length} onChange={(event) => set({ length: Number(event.target.value) })}>{options(LENGTHS, rules.length).map((minutes) => <option key={minutes} value={minutes}>{say(minutes)}</option>)}</select>
@@ -97,25 +118,6 @@ export default function BookingRules({ rules, services, onChange }: { rules: Boo
               ? <small role="alert">{BAD_DEPOSIT_LINK}</small>
               : <small>In your own Stripe account, open Payment Links, create one for your deposit and paste it here. Turn off &quot;Managed Payments&quot; there, or Stripe takes an extra fee. J10 sends it when a booking is confirmed. The money goes straight to you. Check in Stripe who paid.</small>}
           </label>
-          <label>
-            Add a day off
-            <input type="date" onChange={(event) => {
-              const day = event.target.value;
-              // A half-typed year is not a date yet.
-              if (day < "2025" || day > "2100" || rules.daysOff.includes(day)) return;
-              set({ daysOff: [...rules.daysOff, day].sort() });
-              event.target.value = "";
-            }} />
-          </label>
-          {rules.daysOff.length > 0 && (
-            <div className={`${ui.wide} ${s.off}`}>
-              {rules.daysOff.map((day) => (
-                <button key={day} type="button" aria-label={`Remove ${day}`} onClick={() => set({ daysOff: rules.daysOff.filter((item) => item !== day) })}>
-                  {new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} <X size={14} />
-                </button>
-              ))}
-            </div>
-          )}
         </>
       )}
     </>

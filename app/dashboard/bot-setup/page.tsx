@@ -58,14 +58,14 @@ const TABS = [
 const TRY = ["What do you offer?", "How much is it?", "Can I book for tomorrow?", "¿Hablan español?"];
 
 export default function ReceptionistPage() {
-  const operator = useSearchParams().get("tab") === "operator";
-  return operator ? <AiOperatorPage /> : <Receptionist />;
+  const wanted = useSearchParams().get("tab");
+  return wanted === "operator" ? <AiOperatorPage /> : <Receptionist start={TABS.find(({ id }) => id === wanted)?.id} />;
 }
 
-function Receptionist() {
+function Receptionist({ start = "business" }: { start?: (typeof TABS)[number]["id"] }) {
   const [form, setForm] = useState<BotConfigForm | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("business");
+  const [tab, setTab] = useState(start);
   const [changed, setChanged] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ text: string; bad?: boolean } | null>(null);

@@ -125,7 +125,7 @@ export default function BookingPage() {
       <header className={s.head}>
         <div>
           <h1>Booking</h1>
-          <p>Everything booked by J10 and by you. <Link href="/dashboard/bot-setup">Set your hours and rules</Link></p>
+          <p>Everything booked by J10 and by you. <Link href="/dashboard/bot-setup?tab=booking">Set your hours and days off</Link></p>
         </div>
         <button type="button" className="j10-gold-button" onClick={() => setAdding(true)}><Plus size={17} /> New booking</button>
       </header>
