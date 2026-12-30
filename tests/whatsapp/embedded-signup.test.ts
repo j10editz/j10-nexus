@@ -1439,6 +1439,27 @@ describe("WhatsApp Embedded Signup Flow - CTO Security Hardened", () => {
       ).rejects.toThrow("COMPENSATION_REQUIRED");
     });
 
+    it("disconnects a setup that stopped before it had an endpoint, and only then", async () => {
+      const { disconnectWhatsAppIntegration } = await import("@/lib/whatsapp/embedded-signup");
+      const { disableIntegrationWebhookEndpoint, getIntegrationWebhookEndpointByConnection } = await import("@/lib/integrations/webhooks/database");
+      const update = vi.fn();
+      const result = (data: object) => {
+        const query: any = { select: () => query, eq: () => query, update: (row: object) => (update(row), result({ id: "int-1", status: "disconnected" })), maybeSingle: async () => ({ data, error: null }) };
+        return query;
+      };
+      const supabase = { from: () => result({ id: "int-1", public_configuration: {} }) } as any;
+
+      vi.mocked(disableIntegrationWebhookEndpoint).mockResolvedValueOnce(null);
+      vi.mocked(getIntegrationWebhookEndpointByConnection).mockResolvedValueOnce({ status: "active" } as any);
+      await expect(disconnectWhatsAppIntegration(supabase, "ws-1")).rejects.toThrow("Failed to disable webhook endpoint");
+      expect(update).not.toHaveBeenCalled();
+
+      vi.mocked(disableIntegrationWebhookEndpoint).mockResolvedValueOnce(null);
+      vi.mocked(getIntegrationWebhookEndpointByConnection).mockResolvedValueOnce(null);
+      await expect(disconnectWhatsAppIntegration(supabase, "ws-1")).resolves.toEqual({ success: true, status: "disconnected" });
+      expect(update).toHaveBeenCalledWith(expect.objectContaining({ status: "disconnected" }));
+    });
+
     it("zero-row disconnect never reports success", async () => {
       const { disconnectWhatsAppIntegration } = await import("@/lib/whatsapp/embedded-signup");
       const { disableIntegrationWebhookEndpoint } = await import("@/lib/integrations/webhooks/database");
