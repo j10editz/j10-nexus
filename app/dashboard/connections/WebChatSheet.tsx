@@ -3,6 +3,7 @@
 import Sheet from "@/components/dashboard/Sheet";
 import ui from "@/components/dashboard/ui.module.css";
 import CopyLink, { useCopy } from "./CopyLink";
+import ScanSign from "./ScanSign";
 import s from "./connections.module.css";
 
 export default function WebChatSheet({ id, onClose }: { id: string; onClose: () => void }) {
@@ -18,7 +19,8 @@ export default function WebChatSheet({ id, onClose }: { id: string; onClose: () 
         <li>In your website settings, open <b>Custom code</b> and paste it before <b>&lt;/body&gt;</b>. Or send it to the person who runs your website.</li>
         <li>Open your website. The chat button is in the bottom right corner.</li>
       </ol>
-      <div className={s.box}><strong>No website?</strong><p>Share this link. It opens the same chat.</p><CopyLink link={`${origin}/chat/${id}`} /></div>
+      <div className={s.box}><strong>No website?</strong><p>Share this link. It opens the same chat. Put it in your Instagram or Facebook bio, or on your Google profile.</p><CopyLink link={`${origin}/chat/${id}`} /></div>
+      <ScanSign link={`${origin}/chat/${id}`} />
       <div className={s.box}>
         <strong>Quote form</strong><p>Customers ask for a price. It arrives in your inbox and you get an alert. Share the link, or paste the code on a page of your website.</p>
         <CopyLink link={`${origin}/chat/${id}/quote`} />
