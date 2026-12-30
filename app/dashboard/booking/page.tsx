@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Check, ChevronLeft, ChevronRight, Plus, UserX, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import J10Buddy from "@/components/brand/J10Buddy";
 import s from "./booking.module.css";
 
@@ -200,9 +200,13 @@ export default function BookingPage() {
                     </div>
                   ) : item.status === "scheduled" ? (
                     <div>
-                      <button type="button" onClick={() => void mark(item.id, "completed")} title="Mark done" aria-label={`Mark ${item.title} done`}><Check size={14} /></button>
-                      <button type="button" onClick={() => void mark(item.id, "no_show")} title="No-show" aria-label={`Mark ${item.title} as a no-show`}><UserX size={14} /></button>
-                      <button type="button" onClick={() => setCanceling(item.id)} title="Cancel" aria-label={`Cancel ${item.title}`}><X size={14} /></button>
+                      {new Date(item.scheduled_at) <= today && (
+                        <>
+                          <button type="button" disabled={busy === item.id} onClick={() => void mark(item.id, "completed")} aria-label={`Mark ${item.title} done`}>Done</button>
+                          <button type="button" disabled={busy === item.id} onClick={() => void mark(item.id, "no_show")} aria-label={`Mark ${item.title} as a no-show`}>No-show</button>
+                        </>
+                      )}
+                      <button type="button" onClick={() => setCanceling(item.id)} aria-label={`Cancel ${item.title}`}>Cancel</button>
                     </div>
                   ) : (
                     <em>{labels[item.status]}</em>

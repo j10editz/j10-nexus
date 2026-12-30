@@ -101,16 +101,21 @@ export async function PATCH(req: Request) {
   }
   try {
     const supabase = createServerSupabaseClient();
+    const now = new Date().toISOString();
+    // A visit can only end after it starts. Too early, the reminder would stop and the customer would be asked for a review.
+    const ends = body.status === "completed" || body.status === "no_show";
     // Changes only a booking that is still open, so two clicks can never tell the customer two things.
     const { data, error } = await supabase
       .from("crm_bookings")
-      .update({ status: body.status, updated_at: new Date().toISOString() })
+      .update({ status: body.status, updated_at: now })
       .eq("id", body.id)
       .eq("workspace_id", workspaceId)
       .in("status", from)
+      .lte("scheduled_at", ends ? now : "infinity")
       .select("*")
       .maybeSingle();
     if (error) throw error;
+    if (!data && ends) return NextResponse.json({ success: false, error: "This visit has not started yet, or it was already changed. Refresh to see it." }, { status: 409 });
     if (!data) return NextResponse.json({ success: false, error: "This booking was already changed. Refresh to see it." }, { status: 409 });
 
     const booking = data as BookingRow;
