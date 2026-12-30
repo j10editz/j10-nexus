@@ -12,7 +12,7 @@
 .week article{margin-bottom:8px;padding:11px;border:1px solid #7b52bd77;border-left:3px solid #d9b85f;border-radius:11px;background:#1c1230;font-size:12.5px;overflow-wrap:anywhere}
 .week article[data-status=pending]{border-style:dashed;border-left-style:solid}.week article:not([data-status=scheduled],[data-status=pending]){opacity:.62;border-left-color:#6d6780}
 .week time{display:block;font-size:11.5px;color:#e5cd88}.week article strong{display:block;margin:4px 0;font-size:13.5px;line-height:1.3}.week article span{display:block;color:#b8afc7;line-height:1.4}.week article em{display:block;margin-top:7px;font-size:11.5px;font-style:normal;color:#b8afc7}
-.week article div{display:flex;gap:5px;margin-top:10px}.week article button{flex:1;display:grid;place-items:center;height:30px;border:1px solid #ffffff1c;border-radius:8px;color:#cfc6dd}.week article button:hover{border-color:#d9b85f;color:#ffe9ad}
+.week article div{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}.week article button{flex:1;display:grid;place-items:center;height:30px;padding:0 6px;font-size:12px;white-space:nowrap;border:1px solid #ffffff1c;border-radius:8px;color:#cfc6dd}.week article button:hover{border-color:#d9b85f;color:#ffe9ad}
 .week article .sure{flex-wrap:wrap}.sure small{flex:1 0 100%;font-size:12px;color:#fcd48b}
 .form{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:22px;padding:22px;border:1px solid #d9b85f66;border-radius:20px;background:linear-gradient(150deg,#1c1230,#0d0a16)}
 .formHead{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}.formHead h2{font-size:18px;font-weight:700}.formHead button{padding:6px;color:#b8afc7}
