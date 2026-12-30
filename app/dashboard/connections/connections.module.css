@@ -3,7 +3,6 @@
 .logo{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:#ffffff0d}.logo svg{width:26px;height:26px}
 .about{flex:1;min-width:0}.about strong{display:block;font-size:15.5px;font-weight:620}.about p{margin-top:2px;font-size:14px;line-height:1.45;color:#a9a1b8;overflow-wrap:anywhere}.about p[data-warn]{color:#f0c987}
 .buttons{display:flex;align-items:center;gap:8px}
-.later{display:flex;align-items:center;flex-wrap:wrap;gap:10px 22px;margin:22px 4px 0;font-size:14px;color:#8f879e}.later span{display:inline-flex;align-items:center;gap:8px}.later svg{width:18px;height:18px;opacity:.75}
 .link{display:flex;gap:8px;margin-top:8px}.link input{flex:1;min-width:0;padding:0 13px;border:1px solid #ffffff1f;border-radius:12px;background:#0a0711;font-size:14px;color:#fff}
 .steps{display:grid;gap:12px;margin:4px 0 20px;padding:0;list-style:none;counter-reset:step}.steps li{position:relative;min-height:26px;padding:2px 0 0 38px;font-size:14.5px;line-height:1.5;color:#cfc6dd;counter-increment:step}.steps li:before{content:counter(step);position:absolute;left:0;top:0;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#ffffff14;font-size:13px;font-weight:650;color:#fff}.steps b{font-weight:620;color:#fff}
 .text{margin-bottom:16px;font-size:14.5px;line-height:1.6;color:#cfc6dd}
